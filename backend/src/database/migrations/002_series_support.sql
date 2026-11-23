@@ -43,3 +43,4 @@ CREATE TABLE IF NOT EXISTS episodes (
 );
 CREATE INDEX IF NOT EXISTS idx_episodes_series_id ON episodes(series_id);
 CREATE INDEX IF NOT EXISTS idx_episodes_season_id ON episodes(season_id);
+
