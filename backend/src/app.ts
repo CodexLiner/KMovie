@@ -52,6 +52,8 @@ export function createApp(): express.Application {
   apiV1.use('/playback', playbackRouter);
   apiV1.use('/user', userRouter);
   apiV1.use('/admin/analytics', analyticsRouter);
+  apiV1.use('/storage', storageRouter);
+  apiV1.use('/system', systemRouter);
 
   app.use('/api/v1', apiV1);
 

@@ -366,10 +366,14 @@ export class MovieService {
     params.push(limit, offset);
     const moviesRes = await Database.query(
       `SELECT m.*,
+        p_asset.storage_key as poster_storage_key,
+        b_asset.storage_key as backdrop_storage_key,
         (SELECT json_agg(json_build_object('id', g.id, 'name', g.name, 'slug', g.slug))
          FROM genres g JOIN movie_genres mg ON g.id = mg.genre_id WHERE mg.movie_id = m.id
         ) as genres
        FROM movies m
+       LEFT JOIN movie_assets p_asset ON m.poster_asset_id = p_asset.id
+       LEFT JOIN movie_assets b_asset ON m.backdrop_asset_id = b_asset.id
        ${whereClause}
        ORDER BY m.${sortBy} ${sortOrder}
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -564,5 +568,71 @@ export class MovieService {
       failed: results.filter((r) => !r.success).length,
       details: results,
     };
+  }
+
+  static async getGenres() {
+    const res = await Database.query(`SELECT id, name, slug FROM genres ORDER BY name ASC`);
+    return res.rows;
+  }
+
+  static async uploadMovieImage(
+    adminId: string,
+    movieId: string,
+    type: 'poster' | 'backdrop',
+    base64Data: string,
+    ipAddress: string,
+    userAgent?: string
+  ) {
+    const movie = await this.getMovieById(movieId);
+    const assetType = type === 'poster' ? 'POSTER' : 'BACKDROP';
+    const subfolder = type === 'poster' ? 'images/posters' : 'images/backdrops';
+
+    let ext = 'jpg';
+    if (base64Data.includes('data:image/png')) ext = 'png';
+    else if (base64Data.includes('data:image/webp')) ext = 'webp';
+
+    const saved = await StorageService.saveBase64Image(base64Data, subfolder, ext);
+
+    const client = await Database.getClient();
+    try {
+      await client.query('BEGIN');
+
+      const assetRes = await client.query(
+        `INSERT INTO movie_assets (movie_id, asset_type, storage_key, mime_type, file_size_bytes, sha256_checksum)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id`,
+        [movieId, assetType, saved.storageKey, `image/${ext}`, saved.fileSizeBytes, saved.sha256]
+      );
+      const assetId = assetRes.rows[0].id;
+
+      if (type === 'poster') {
+        await client.query(`UPDATE movies SET poster_asset_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [assetId, movieId]);
+      } else {
+        await client.query(`UPDATE movies SET backdrop_asset_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [assetId, movieId]);
+      }
+
+      await client.query('COMMIT');
+
+      await AuditService.log({
+        adminId,
+        action: AuditAction.MOVIE_UPDATE,
+        entityType: AuditEntityType.MOVIE,
+        entityId: movieId,
+        ipAddress,
+        userAgent,
+        payloadAfter: { [type]: saved.storageKey, assetId },
+      });
+
+      return {
+        assetId,
+        storageKey: saved.storageKey,
+        publicUrl: saved.publicUrl,
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 }

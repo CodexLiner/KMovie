@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ApiClient } from '../api/client';
 import { Movie, ProcessingJob } from '../types';
+import { ui } from '../theme/theme';
 import {
   UploadCloud,
   FileVideo,
@@ -11,7 +12,7 @@ import {
   Terminal,
   Clock,
   Layers,
-  Lock
+  Lock,
 } from 'lucide-react';
 
 interface Props {
@@ -52,9 +53,9 @@ export const UploadsView: React.FC<Props> = ({ initialMovieId }) => {
           clearInterval(timer);
           setPollInterval(null);
           if (job.status === 'COMPLETED') {
-            setSuccessMsg('HLS Transcoding & AES-128 Key Generation completed successfully! Movie is now in READY state.');
+            setSuccessMsg('HLS Transcoding completed successfully. Movie is now READY.');
           } else if (job.status === 'FAILED') {
-            setError(`Transcoding failed: ${job.error_message || 'Unknown processing error'}`);
+            setError(`Transcoding failed: ${job.error_message || 'Processing error'}`);
           }
         }
       } catch (e) {
@@ -109,7 +110,7 @@ export const UploadsView: React.FC<Props> = ({ initialMovieId }) => {
       // 3. Complete Upload & trigger pipeline
       const completeRes = await ApiClient.completeUpload(uploadJobId);
       setUploading(false);
-      setSuccessMsg('Upload parts assembled and validated. Background Transcoding Job dispatched!');
+      setSuccessMsg('Upload completed. Background transcoding started.');
 
       if (completeRes.processingJobId) {
         pollJobStatus(completeRes.processingJobId);
@@ -121,191 +122,188 @@ export const UploadsView: React.FC<Props> = ({ initialMovieId }) => {
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6">
       {/* Header */}
-      <div>
-        <div className="flex items-center gap-2">
-          <UploadCloud className="h-5 w-5 text-red-500" />
-          <h2 className="text-xl font-bold text-white tracking-tight">Zero-Trust Video Ingestion & HLS Transcoding</h2>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Upload & Transcoding</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Upload mezzanine masters and transcode to multi-bitrate HLS with AES-128 encryption.
+          </p>
         </div>
-        <p className="mt-1 text-xs text-slate-400">
-          Upload multi-gigabyte mezzanine video masters via chunked authorization. Videos are transcoded to multi-bitrate HLS (1080p, 720p, 480p, 360p) with AES-128 envelope encryption.
-        </p>
       </div>
 
       {/* Notifications */}
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3.5 text-xs text-red-300">
-          <AlertCircle className="h-4 w-4 text-red-400 flex-shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {successMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3.5 text-xs text-emerald-300">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
 
-      {/* Ingestion Form & Transcoding Pipeline Monitor */}
+      {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Upload Form */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 flex flex-col justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">Direct-to-Vault Upload</h3>
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+          <div className="space-y-4">
+            <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Video Upload</h3>
 
-            <div className="space-y-4">
-              <div>
-                <label className="text-xs font-medium text-slate-300">Select Target Movie</label>
-                <select
-                  value={selectedMovieId}
-                  onChange={(e) => setSelectedMovieId(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-xs text-white focus:border-red-500 focus:outline-none"
-                >
-                  <option value="">-- Choose a movie from catalog --</option>
-                  {movies.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.title} ({m.status})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-slate-300">Mezzanine Master File (MP4, MKV, MOV)</label>
-                <div className="mt-1.5 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-700 bg-slate-800/40 p-6 hover:border-slate-600 transition-colors">
-                  <FileVideo className="h-10 w-10 text-slate-500 mb-2" />
-                  <input
-                    type="file"
-                    accept="video/mp4,video/x-matroska,video/quicktime,video/*"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setFile(e.target.files[0]);
-                      }
-                    }}
-                    className="text-xs text-slate-400 file:mr-4 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-red-600 file:text-white hover:file:bg-red-500 cursor-pointer"
-                  />
-                  {file && (
-                    <p className="mt-2 text-[11px] text-emerald-400 font-semibold">
-                      Selected: {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {uploading && (
-                <div className="space-y-2 rounded-xl bg-slate-800/50 p-3.5 border border-slate-800">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-slate-400 font-medium">
-                      Uploading chunk {currentPart} of {totalParts}...
-                    </span>
-                    <span className="text-white font-bold">{uploadProgress}%</span>
-                  </div>
-                  <div className="h-2 w-full rounded-full bg-slate-700 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-red-600 to-amber-500 transition-all duration-300"
-                      style={{ width: `${uploadProgress}%` }}
-                    />
-                  </div>
-                </div>
-              )}
+            <div>
+              <label className={ui.label}>Target Movie</label>
+              <select
+                value={selectedMovieId}
+                onChange={(e) => setSelectedMovieId(e.target.value)}
+                className={ui.select}
+              >
+                <option value="">-- Select a movie --</option>
+                {movies.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title} ({m.status})
+                  </option>
+                ))}
+              </select>
             </div>
+
+            <div>
+              <label className={ui.label}>Master Video File (MP4, MKV, MOV)</label>
+              <div className="mt-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-6 hover:bg-slate-50 hover:border-slate-400 transition-colors">
+                <FileVideo className="h-8 w-8 text-slate-400 mb-2" />
+                <input
+                  type="file"
+                  accept="video/mp4,video/x-matroska,video/quicktime,video/*"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      setFile(e.target.files[0]);
+                    }
+                  }}
+                  className="text-xs text-slate-500 file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border file:border-slate-200 file:text-xs file:font-medium file:bg-white file:text-slate-700 hover:file:bg-slate-50 cursor-pointer"
+                />
+                {file && (
+                  <p className="mt-2 text-xs text-emerald-700 font-medium">
+                    {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {uploading && (
+              <div className="space-y-2 rounded-lg bg-slate-50 p-3 border border-slate-200">
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-600 font-medium">
+                    Uploading part {currentPart} of {totalParts}...
+                  </span>
+                  <span className="text-slate-900 font-bold">{uploadProgress}%</span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                  <div
+                    className="h-full bg-purple-600 transition-all duration-300"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <button
             onClick={handleStartUpload}
             disabled={uploading || !file || !selectedMovieId}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-red-700 py-3 text-xs font-bold text-white shadow-lg shadow-red-950/40 hover:from-red-500 hover:to-red-600 transition-all disabled:opacity-50"
+            className={`mt-6 w-full ${ui.btnPrimary} py-2`}
           >
             {uploading ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Ingesting Master Video...
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Ingesting Video...
               </>
             ) : (
               <>
-                <UploadCloud className="h-4 w-4" /> Start Secure Upload & Transcoding
+                <UploadCloud className="h-3.5 w-3.5" /> Start Upload & Transcoding
               </>
             )}
           </button>
         </div>
 
-        {/* Transcoder Queue & Log Terminal */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-white uppercase tracking-wider">HLS Worker Pipeline</h3>
+        {/* Transcoder Queue & Pipeline Monitor */}
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Transcoding Pipeline</h3>
               {activeJob && (
-                <span className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold">
-                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping"></span>
+                <span className="flex items-center gap-1.5 text-xs text-amber-700 font-medium bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                   Active Worker
                 </span>
               )}
             </div>
 
             {activeJob ? (
-              <div className="space-y-4">
-                <div className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
+              <div className="space-y-3">
+                <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-400">Current Stage</span>
-                    <span className="rounded-md bg-blue-500/20 px-2 py-0.5 font-bold text-blue-400 border border-blue-500/30">
+                    <span className="text-slate-500">Current Stage</span>
+                    <span className="rounded bg-white px-2 py-0.5 font-semibold text-purple-700 border border-slate-200 shadow-2xs">
                       {activeJob.current_stage}
                     </span>
                   </div>
 
-                  <div className="mt-3">
+                  <div className="mt-2.5">
                     <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-400">Transcode Progress</span>
-                      <span className="text-white font-bold">{activeJob.progress_percentage}%</span>
+                      <span className="text-slate-500">Transcode Progress</span>
+                      <span className="text-slate-800 font-bold">{activeJob.progress_percentage}%</span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-slate-700 overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
                       <div
-                        className="h-full bg-emerald-500 transition-all duration-300"
+                        className="h-full bg-emerald-600 transition-all duration-300"
                         style={{ width: `${activeJob.progress_percentage}%` }}
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Pipeline Stages Stepper */}
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                {/* Pipeline Stages */}
+                <div className="grid grid-cols-2 gap-2 text-xs">
                   {[
-                    { name: '1. Validation', icon: CheckCircle2 },
-                    { name: '2. Probe Codecs', icon: Play },
-                    { name: '3. HLS Renditions', icon: Layers },
-                    { name: '4. AES-128 Crypt', icon: Lock },
+                    { name: 'Validation', icon: CheckCircle2 },
+                    { name: 'Probe Codecs', icon: Play },
+                    { name: 'HLS Renditions', icon: Layers },
+                    { name: 'AES-128 Encryption', icon: Lock },
                   ].map((s, idx) => (
-                    <div key={idx} className="flex items-center gap-2 rounded-lg bg-slate-800/60 p-2 text-slate-300">
-                      <s.icon className="h-3.5 w-3.5 text-emerald-400" />
-                      <span>{s.name}</span>
+                    <div key={idx} className="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-100 p-2 text-slate-700">
+                      <s.icon className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      <span className="text-[11px] font-medium">{s.name}</span>
                     </div>
                   ))}
                 </div>
 
                 {/* Logs Terminal */}
                 <div>
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 mb-1.5">
-                    <Terminal className="h-3.5 w-3.5" />
-                    <span>Worker Execution Telemetry</span>
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 mb-1">
+                    <Terminal className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Worker Execution Logs</span>
                   </div>
-                  <pre className="h-36 overflow-y-auto rounded-xl border border-slate-800 bg-black/80 p-3 font-mono text-[10px] text-emerald-400 leading-relaxed">
-                    {activeJob.logs || 'Transcoder initialized. Ingesting bitstream...'}
+                  <pre className="h-32 overflow-y-auto rounded-lg border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] text-emerald-400 leading-relaxed shadow-2xs">
+                    {activeJob.logs || 'Transcoder initialized. Ingesting stream...'}
                   </pre>
                 </div>
               </div>
             ) : (
-              <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 p-8 text-center text-slate-500">
-                <Clock className="h-10 w-10 text-slate-600 mb-2" />
-                <p className="text-xs font-medium text-slate-400">Worker pipeline is idle.</p>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Upload a master video on the left to spawn an asynchronous transcoding worker.
+              <div className="flex h-56 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-400">
+                <Clock className="h-8 w-8 text-slate-300 mb-2" />
+                <p className="text-xs font-medium text-slate-600">Pipeline is idle</p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Select a movie and master video file to start transcoding.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="mt-4 rounded-xl bg-slate-800/30 border border-slate-800/60 p-3 text-[11px] text-slate-400 flex items-center justify-between">
-            <span>Renditions Target: 1080p, 720p, 480p, 360p</span>
-            <span className="text-emerald-400 font-medium">Ready</span>
+          <div className="mt-4 rounded-lg bg-slate-50 border border-slate-200/60 p-2.5 text-xs text-slate-600 flex items-center justify-between">
+            <span>Target Renditions: 1080p, 720p, 480p, 360p</span>
+            <span className="text-emerald-700 font-medium">Ready</span>
           </div>
         </div>
       </div>

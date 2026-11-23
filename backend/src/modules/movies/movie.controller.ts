@@ -290,3 +290,44 @@ movieRouter.post(
   }
 );
 
+// Get All Genres (Dynamic Catalog)
+movieRouter.get('/genres', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const genres = await MovieService.getGenres();
+    return ResponseUtil.success(res, genres, 200);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Upload Movie Poster or Backdrop directly
+movieRouter.post(
+  '/admin/:id/images',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { type, imageBase64 } = req.body;
+      if (!type || !['poster', 'backdrop'].includes(type)) {
+        return ResponseUtil.error(res, 400, 'VALIDATION_FAILED', 'type must be poster or backdrop');
+      }
+      if (!imageBase64) {
+        return ResponseUtil.error(res, 400, 'VALIDATION_FAILED', 'imageBase64 is required');
+      }
+
+      const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+      const result = await MovieService.uploadMovieImage(
+        req.user!.sub,
+        req.params.id,
+        type,
+        imageBase64,
+        ip,
+        req.headers['user-agent']
+      );
+      return ResponseUtil.success(res, result, 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+

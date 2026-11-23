@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ApiClient } from '../../api/client';
 import { Movie } from '../../types';
 import {
@@ -22,33 +22,19 @@ interface Props {
   onSaved: () => void;
 }
 
-const AVAILABLE_GENRES = [
-  { id: 28, name: 'Action' },
-  { id: 12, name: 'Adventure' },
-  { id: 16, name: 'Animation' },
-  { id: 35, name: 'Comedy' },
-  { id: 80, name: 'Crime' },
-  { id: 99, name: 'Documentary' },
-  { id: 18, name: 'Drama' },
-  { id: 10751, name: 'Family' },
-  { id: 14, name: 'Fantasy' },
-  { id: 36, name: 'History' },
-  { id: 27, name: 'Horror' },
-  { id: 10402, name: 'Music' },
-  { id: 9648, name: 'Mystery' },
-  { id: 10749, name: 'Romance' },
-  { id: 878, name: 'Science Fiction' },
-  { id: 53, name: 'Thriller' },
-  { id: 10752, name: 'War' },
-  { id: 37, name: 'Western' },
-];
-
 export const MovieEditDrawer: React.FC<Props> = ({ movie, onClose, onSaved }) => {
+  const [availableGenres, setAvailableGenres] = useState<Array<{ id: number; name: string; slug: string }>>([]);
   const [activeSection, setActiveSection] = useState<'basic' | 'images' | 'classification' | 'cast' | 'external'>('basic');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [hasChanges, setHasChanges] = useState(false);
+
+  useEffect(() => {
+    ApiClient.getGenres()
+      .then((res) => setAvailableGenres(res || []))
+      .catch((err) => console.warn('Could not load genres:', err.message));
+  }, []);
 
   // Form state
   const [title, setTitle] = useState(movie.title || '');
@@ -393,7 +379,7 @@ export const MovieEditDrawer: React.FC<Props> = ({ movie, onClose, onSaved }) =>
                   Select Genres (Multi-select)
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {AVAILABLE_GENRES.map((g) => {
+                  {availableGenres.map((g) => {
                     const isSelected = selectedGenreIds.includes(g.id);
                     return (
                       <button

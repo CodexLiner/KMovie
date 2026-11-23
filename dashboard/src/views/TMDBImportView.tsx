@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ApiClient } from '../api/client';
 import { TMDBMovieSummary } from '../types';
+import { ui } from '../theme/theme';
 import { Search, Sparkles, CheckCircle2, Film, AlertCircle, Loader2, Calendar } from 'lucide-react';
 
 interface Props {
@@ -36,10 +37,9 @@ export const TMDBImportView: React.FC<Props> = ({ onMovieImported }) => {
       setNotification(null);
       await ApiClient.importTMDB(movie.tmdbId);
       setNotification({
-        text: `Successfully imported "${movie.title}" into catalog!`,
+        text: `Successfully imported "${movie.title}" into catalog.`,
         type: 'success',
       });
-      // Mark as imported in local state
       setResults((prev) =>
         prev.map((m) => (m.tmdbId === movie.tmdbId ? { ...m, alreadyImported: true } : m))
       );
@@ -52,53 +52,52 @@ export const TMDBImportView: React.FC<Props> = ({ onMovieImported }) => {
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6">
       {/* Header */}
-      <div>
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-amber-400" />
-          <h2 className="text-xl font-bold text-white tracking-tight">TMDB Movie Catalog Importer</h2>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">TMDB Ingestion</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Search TMDB metadata registry and import metadata, images, and cast into your catalog.
+          </p>
         </div>
-        <p className="mt-1 text-xs text-slate-400">
-          Search the TMDB international metadata registry and import posters, cast, crew, backdrops, and genres with 1 click.
-        </p>
       </div>
 
       {/* Search Input Bar */}
       <form onSubmit={handleSearch} className="flex gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search TMDB by movie title (e.g. Interstellar, Oppenheimer, The Dark Knight)..."
-            className="w-full rounded-xl border border-slate-700 bg-slate-900/90 py-2.5 pl-10 pr-4 text-xs text-white placeholder-slate-500 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500 transition-all"
+            placeholder="Search movie title (e.g. Interstellar, Inception, Oppenheimer)..."
+            className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-colors shadow-2xs"
           />
         </div>
         <button
           type="submit"
           disabled={searching}
-          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-red-700 px-5 py-2.5 text-xs font-semibold text-white shadow-lg shadow-red-950/40 hover:from-red-500 hover:to-red-600 transition-all disabled:opacity-50"
+          className={ui.btnPrimary}
         >
           {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-          Search Catalog
+          Search
         </button>
       </form>
 
       {/* Notification Banner */}
       {notification && (
         <div
-          className={`flex items-center gap-2 rounded-xl border p-3.5 text-xs ${
+          className={`flex items-center gap-2 rounded-lg border px-4 py-3 text-xs ${
             notification.type === 'success'
-              ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300'
-              : 'border-red-500/20 bg-red-500/10 text-red-300'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
           }`}
         >
           {notification.type === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
           ) : (
-            <AlertCircle className="h-4 w-4 text-red-400" />
+            <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
           )}
           <span>{notification.text}</span>
         </div>
@@ -106,68 +105,68 @@ export const TMDBImportView: React.FC<Props> = ({ onMovieImported }) => {
 
       {/* Search Results Grid */}
       {results.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {results.map((m) => (
             <div
               key={m.tmdbId}
-              className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden hover:border-slate-700 transition-all group"
+              className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors"
             >
               <div>
-                <div className="relative aspect-[2/3] w-full bg-slate-800 overflow-hidden">
+                <div className="relative aspect-[2/3] w-full bg-slate-100 overflow-hidden">
                   {m.posterUrl ? (
                     <img
                       src={m.posterUrl}
                       alt={m.title}
-                      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-slate-600">
-                      <Film className="h-12 w-12" />
+                    <div className="flex h-full w-full items-center justify-center text-slate-400">
+                      <Film className="h-10 w-10" />
                     </div>
                   )}
 
                   {m.alreadyImported && (
-                    <div className="absolute top-2 right-2 flex items-center gap-1 rounded-md bg-emerald-600/90 backdrop-blur-sm px-2 py-0.5 text-[10px] font-bold text-white shadow">
-                      <CheckCircle2 className="h-3 w-3" /> Imported
+                    <div className="absolute top-2 right-2 flex items-center gap-1 rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                      <CheckCircle2 className="h-3 w-3" /> In Catalog
                     </div>
                   )}
                 </div>
 
-                <div className="p-4">
-                  <h4 className="font-bold text-white text-sm line-clamp-1 group-hover:text-red-400 transition-colors">
+                <div className="p-3.5">
+                  <h4 className="font-semibold text-slate-900 text-sm truncate">
                     {m.title}
                   </h4>
                   <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400">
                     <Calendar className="h-3 w-3" />
                     <span>{m.releaseDate ? m.releaseDate.substring(0, 4) : 'N/A'}</span>
                     <span>•</span>
-                    <span>ID: {m.tmdbId}</span>
+                    <span>TMDB {m.tmdbId}</span>
                   </div>
-                  <p className="mt-2 text-xs text-slate-400 line-clamp-3 leading-relaxed">
-                    {m.overview || 'No synopsis provided by external catalog.'}
+                  <p className="mt-2 text-xs text-slate-500 line-clamp-3 leading-relaxed">
+                    {m.overview || 'No overview provided.'}
                   </p>
                 </div>
               </div>
 
-              <div className="p-4 pt-0">
+              <div className="p-3.5 pt-0">
                 <button
                   onClick={() => handleImport(m)}
                   disabled={importingId === m.tmdbId || m.alreadyImported}
-                  className={`w-full flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-all shadow-sm ${
+                  className={`w-full flex items-center justify-center gap-2 rounded-lg py-1.5 text-xs font-semibold transition-colors shadow-2xs ${
                     m.alreadyImported
-                      ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/50'
-                      : 'bg-red-600 text-white hover:bg-red-500 shadow-red-950/40'
+                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
+                      : 'bg-purple-600 text-white hover:bg-purple-700'
                   }`}
                 >
                   {importingId === m.tmdbId ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Importing Metadata...
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Importing...
                     </>
                   ) : m.alreadyImported ? (
-                    'In Catalog'
+                    'Imported'
                   ) : (
                     <>
-                      <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Import to Catalog
+                      <Sparkles className="h-3.5 w-3.5" /> Import Title
                     </>
                   )}
                 </button>
@@ -177,11 +176,11 @@ export const TMDBImportView: React.FC<Props> = ({ onMovieImported }) => {
         </div>
       ) : (
         !searching && (
-          <div className="rounded-2xl border border-dashed border-slate-800 p-12 text-center">
-            <Film className="mx-auto h-12 w-12 text-slate-600" />
-            <p className="mt-3 text-sm font-medium text-slate-400">No TMDB search results yet.</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Type a movie title above and press Search to pull rich metadata directly from TMDB API.
+          <div className="rounded-xl border border-dashed border-slate-300 p-12 text-center bg-white shadow-2xs">
+            <Film className="mx-auto h-8 w-8 text-slate-300" />
+            <p className="mt-2 text-xs font-medium text-slate-600">No search results</p>
+            <p className="mt-1 text-xs text-slate-400">
+              Type a movie title above and press Search to find movies on TMDB.
             </p>
           </div>
         )
@@ -189,4 +188,3 @@ export const TMDBImportView: React.FC<Props> = ({ onMovieImported }) => {
     </div>
   );
 };
-

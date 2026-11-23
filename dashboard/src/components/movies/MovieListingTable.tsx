@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Movie } from '../../types';
+import { getAssetUrl } from '../../theme/theme';
 import {
   Search,
   Download,
@@ -544,7 +545,7 @@ export const MovieListingTable: React.FC<Props> = ({
                       >
                         {m.poster_storage_key ? (
                           <img
-                            src={m.poster_storage_key}
+                            src={getAssetUrl(m.poster_storage_key)}
                             alt=""
                             className="h-full w-full object-cover"
                             onError={(e) => {

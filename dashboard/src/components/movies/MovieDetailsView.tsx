@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { ApiClient } from '../../api/client';
 import { Movie, AuditLog } from '../../types';
+import { getAssetUrl } from '../../theme/theme';
 import {
   ArrowLeft,
   Film,
@@ -20,6 +21,7 @@ import {
   RotateCcw,
   Send,
   X,
+  Upload,
 } from 'lucide-react';
 import { MoviePreviewModal } from './MoviePreviewModal';
 import { ReplaceVideoModal } from './ReplaceVideoModal';
@@ -67,6 +69,40 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
   // Activity logs
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+
+  // Image upload state & refs
+  const [uploadingImage, setUploadingImage] = useState<'poster' | 'backdrop' | null>(null);
+  const posterInputRef = useRef<HTMLInputElement>(null);
+  const backdropInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageUpload = (type: 'poster' | 'backdrop', file: File) => {
+    if (!file) return;
+    setUploadingImage(type);
+    setError(null);
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const base64 = e.target?.result as string;
+        const res = await ApiClient.uploadMovieImage(movieId, type, base64);
+        setSuccessMsg(`${type === 'poster' ? 'Poster' : 'Backdrop'} updated successfully.`);
+        if (movie) {
+          setMovie({
+            ...movie,
+            [type === 'poster' ? 'poster_storage_key' : 'backdrop_storage_key']: res.storageKey,
+          });
+        }
+      } catch (err: any) {
+        setError(err.message || `Failed to upload ${type}`);
+      } finally {
+        setUploadingImage(null);
+      }
+    };
+    reader.onerror = () => {
+      setError(`Failed to read image file`);
+      setUploadingImage(null);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const fetchMovie = async () => {
     try {
@@ -408,7 +444,7 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
           <div className="h-24 w-18 shrink-0 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shadow-xs">
             {movie.poster_storage_key ? (
               <img
-                src={movie.poster_storage_key}
+                src={getAssetUrl(movie.poster_storage_key)}
                 alt={movie.title}
                 className="h-full w-full object-cover"
                 onError={(e) => {
@@ -582,14 +618,121 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
                 <span className="text-xs text-slate-500 block mb-2">Lead Cast</span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {movie.cast?.slice(0, 9).map((c, i) => (
-                    <div key={i} className="rounded-xl border border-slate-100 bg-slate-50/70 p-2 text-xs">
-                      <span className="font-semibold text-slate-800 block truncate">{c.name}</span>
-                      <span className="text-[11px] text-slate-500 block truncate">{c.character_name || 'Cast'}</span>
+                    <div key={i} className="flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-2 text-xs">
+                      <div className="w-8 h-10 rounded bg-slate-200 overflow-hidden shrink-0 border border-slate-200/80">
+                        {c.profile_path ? (
+                          <img
+                            src={getAssetUrl(c.profile_path)}
+                            alt={c.name}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-slate-400 font-bold text-[10px]">
+                            {c.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-semibold text-slate-800 block truncate">{c.name}</span>
+                        <span className="text-[11px] text-slate-500 block truncate">{c.character_name || 'Cast'}</span>
+                      </div>
                     </div>
                   ))}
                   {(!movie.cast || movie.cast.length === 0) && (
                     <p className="text-xs text-slate-400">No cast members listed.</p>
                   )}
+                </div>
+              </div>
+            </div>
+
+            {/* In-page Artwork & Media Assets Upload */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Artwork & Media Assets</h3>
+                <p className="text-xs text-slate-500">Upload or replace high-resolution posters and backdrops directly.</p>
+              </div>
+
+              <input
+                type="file"
+                ref={posterInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.[0]) handleImageUpload('poster', e.target.files[0]);
+                }}
+              />
+              <input
+                type="file"
+                ref={backdropInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.[0]) handleImageUpload('backdrop', e.target.files[0]);
+                }}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Poster Box */}
+                <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 flex flex-col items-center space-y-3">
+                  <div className="text-xs font-semibold text-slate-700 w-full flex justify-between items-center">
+                    <span>Poster (Portrait 2:3)</span>
+                    {movie.poster_storage_key && (
+                      <span className="text-[10px] text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">Available</span>
+                    )}
+                  </div>
+                  <div className="w-28 h-40 rounded-lg border border-slate-200 bg-slate-100 overflow-hidden flex items-center justify-center shadow-2xs">
+                    {movie.poster_storage_key ? (
+                      <img
+                        src={getAssetUrl(movie.poster_storage_key)}
+                        alt="Poster"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Film className="w-8 h-8 text-slate-300" />
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={uploadingImage === 'poster'}
+                    onClick={() => posterInputRef.current?.click()}
+                    className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs disabled:opacity-50"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-purple-600" />
+                    <span>{uploadingImage === 'poster' ? 'Uploading...' : 'Upload New Poster'}</span>
+                  </button>
+                </div>
+
+                {/* Backdrop Box */}
+                <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 flex flex-col items-center space-y-3">
+                  <div className="text-xs font-semibold text-slate-700 w-full flex justify-between items-center">
+                    <span>Backdrop (Landscape 16:9)</span>
+                    {movie.backdrop_storage_key && (
+                      <span className="text-[10px] text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">Available</span>
+                    )}
+                  </div>
+                  <div className="w-full h-40 rounded-lg border border-slate-200 bg-slate-100 overflow-hidden flex items-center justify-center shadow-2xs">
+                    {movie.backdrop_storage_key ? (
+                      <img
+                        src={getAssetUrl(movie.backdrop_storage_key)}
+                        alt="Backdrop"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Film className="w-8 h-8 text-slate-300" />
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={uploadingImage === 'backdrop'}
+                    onClick={() => backdropInputRef.current?.click()}
+                    className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs disabled:opacity-50"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-purple-600" />
+                    <span>{uploadingImage === 'backdrop' ? 'Uploading...' : 'Upload New Backdrop'}</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -709,6 +852,28 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
             <div>
               <span className="text-slate-400 block text-[11px]">Director</span>
               <span className="font-medium text-slate-800">{movie.director || '-'}</span>
+            </div>
+            <div>
+              <span className="text-slate-400 block text-[11px]">Poster Asset</span>
+              <button
+                type="button"
+                onClick={() => posterInputRef.current?.click()}
+                className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-purple-700 font-semibold hover:underline"
+              >
+                <Upload className="w-3 h-3" />
+                {movie.poster_storage_key ? 'Replace Poster' : 'Upload Poster'}
+              </button>
+            </div>
+            <div>
+              <span className="text-slate-400 block text-[11px]">Backdrop Asset</span>
+              <button
+                type="button"
+                onClick={() => backdropInputRef.current?.click()}
+                className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-purple-700 font-semibold hover:underline"
+              >
+                <Upload className="w-3 h-3" />
+                {movie.backdrop_storage_key ? 'Replace Backdrop' : 'Upload Backdrop'}
+              </button>
             </div>
           </div>
         </div>

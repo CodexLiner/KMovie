@@ -45,6 +45,35 @@ export class ApiClient {
     return json.data;
   }
 
+  // System Config & Branding
+  static async getSystemConfig() {
+    return this.request<{
+      platformName: string;
+      shortName: string;
+      tagline: string;
+      version: string;
+      logo: { type: string; name: string; accentColor: string };
+      theme: Record<string, string>;
+      features: Record<string, any>;
+    }>('/system/config');
+  }
+
+  // Genres (Dynamic Catalog)
+  static async getGenres() {
+    return this.request<Array<{ id: number; name: string; slug: string }>>('/movies/genres');
+  }
+
+  // Image Upload (Direct poster/backdrop)
+  static async uploadMovieImage(movieId: string, type: 'poster' | 'backdrop', imageBase64: string) {
+    return this.request<{ assetId: string; storageKey: string; publicUrl: string }>(
+      `/movies/admin/${movieId}/images`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ type, imageBase64 }),
+      }
+    );
+  }
+
   // Auth
   static async login(email: string, pass: string) {
     return this.request<{ accessToken: string; admin: any }>('/auth/admin/login', {

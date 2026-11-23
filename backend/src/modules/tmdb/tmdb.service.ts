@@ -1,9 +1,13 @@
 import https from 'https';
+import fs from 'fs';
+import path from 'path';
 import { Database } from '../../database/pool';
 import { config } from '../../config';
 import { ConflictError, NotFoundError } from '../../core/errors';
 import { AuditService } from '../audit/audit.service';
 import { logger } from '../../core/logger';
+import { StorageService } from '../storage/storage.service';
+import { CryptoUtil } from '../../core/crypto';
 
 export interface TMDBMovieSummary {
   tmdbId: number;
@@ -153,6 +157,66 @@ export class TMDBService {
     } as unknown as T;
   }
 
+  private static async downloadOrGenerateAsset(
+    url: string | null,
+    subfolder: 'images/posters' | 'images/backdrops' | 'images/cast',
+    label: string,
+    width: number,
+    height: number
+  ): Promise<{ storageKey: string; fileSizeBytes: number; mimeType: string; sha256: string }> {
+    if (url && process.env.NODE_ENV !== 'test') {
+      try {
+        const downloaded = await StorageService.downloadAndSaveImage(url, subfolder);
+        return {
+          storageKey: downloaded.storageKey,
+          fileSizeBytes: downloaded.fileSizeBytes,
+          mimeType: 'image/jpeg',
+          sha256: downloaded.sha256,
+        };
+      } catch (e: any) {
+        logger.warn(`Failed to download remote asset from ${url}: ${e.message}. Generating local fallback.`);
+      }
+    }
+
+    const dir = StorageService.getAbsolutePath(subfolder);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const token = CryptoUtil.generateRandomToken(8);
+    const filename = `asset_${token}.svg`;
+    const fullPath = path.join(dir, filename);
+
+    const safeLabel = (label || 'KMovie').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const isCast = subfolder.includes('cast');
+    const bgGradient = isCast ? '#334155' : subfolder.includes('backdrops') ? '#090d16' : '#1e1b4b';
+    const accent = '#9333ea';
+
+    const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="${width}" height="${height}" fill="${bgGradient}"/>
+  <circle cx="${width / 2}" cy="${height / 2 - 20}" r="${Math.min(width, height) / 5}" fill="${accent}" fill-opacity="0.2"/>
+  <text x="${width / 2}" y="${height / 2 - 10}" fill="#a855f7" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="${Math.min(width, height) / 8}" text-anchor="middle" dominant-baseline="middle">
+    ${safeLabel.slice(0, 2).toUpperCase()}
+  </text>
+  <text x="${width / 2}" y="${height / 2 + Math.min(width, height) / 5 + 20}" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-weight="600" font-size="${Math.max(14, Math.floor(Math.min(width, height) / 16))}" text-anchor="middle" dominant-baseline="middle">
+    ${safeLabel.length > 25 ? safeLabel.slice(0, 22) + '...' : safeLabel}
+  </text>
+  <text x="${width / 2}" y="${height - 20}" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-weight="500" font-size="12" text-anchor="middle">
+    KMovie Local Storage
+  </text>
+</svg>`;
+
+    await fs.promises.writeFile(fullPath, svgContent, 'utf-8');
+    const buffer = Buffer.from(svgContent, 'utf-8');
+    const storageKey = `${subfolder}/${filename}`;
+    return {
+      storageKey,
+      fileSizeBytes: buffer.length,
+      mimeType: 'image/svg+xml',
+      sha256: CryptoUtil.sha256(buffer),
+    };
+  }
+
   static async searchMovies(query: string, page: number = 1): Promise<TMDBMovieSummary[]> {
     const endpoint = `/search/movie?query=${encodeURIComponent(query)}&page=${page}`;
     const rawData = await this.makeRequest<any>(endpoint);
@@ -278,12 +342,53 @@ export class TMDBService {
         );
       }
 
-      // Insert Cast
+      // Download or generate Poster & Backdrop
+      const posterAsset = await this.downloadOrGenerateAsset(
+        details.posterUrl,
+        'images/posters',
+        details.title,
+        500,
+        750
+      );
+      const backdropAsset = await this.downloadOrGenerateAsset(
+        details.backdropUrl,
+        'images/backdrops',
+        details.title,
+        1280,
+        720
+      );
+
+      const pAssetRes = await client.query(
+        `INSERT INTO movie_assets (movie_id, asset_type, storage_key, mime_type, file_size_bytes, sha256_checksum)
+         VALUES ($1, 'POSTER', $2, $3, $4, $5)
+         RETURNING id`,
+        [movie.id, posterAsset.storageKey, posterAsset.mimeType, posterAsset.fileSizeBytes, posterAsset.sha256]
+      );
+      const bAssetRes = await client.query(
+        `INSERT INTO movie_assets (movie_id, asset_type, storage_key, mime_type, file_size_bytes, sha256_checksum)
+         VALUES ($1, 'BACKDROP', $2, $3, $4, $5)
+         RETURNING id`,
+        [movie.id, backdropAsset.storageKey, backdropAsset.mimeType, backdropAsset.fileSizeBytes, backdropAsset.sha256]
+      );
+
+      await client.query(
+        `UPDATE movies SET poster_asset_id = $1, backdrop_asset_id = $2 WHERE id = $3`,
+        [pAssetRes.rows[0].id, bAssetRes.rows[0].id, movie.id]
+      );
+
+      // Insert Cast with local asset keys
       for (const c of details.cast) {
+        const castAsset = await this.downloadOrGenerateAsset(
+          c.profilePath,
+          'images/cast',
+          c.name,
+          300,
+          450
+        );
         await client.query(
           `INSERT INTO movie_cast (movie_id, name, character_name, profile_path, cast_order)
            VALUES ($1, $2, $3, $4, $5)`,
-          [movie.id, c.name, c.character, c.profilePath, c.order]
+          [movie.id, c.name, c.character, castAsset.storageKey, c.order]
         );
       }
 
