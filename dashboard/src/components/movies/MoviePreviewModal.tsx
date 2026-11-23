@@ -13,7 +13,6 @@ import {
   RotateCcw,
   Music,
   Subtitles,
-  PictureInPicture2,
   Gauge,
   Settings,
   Lock,
@@ -44,6 +43,7 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
   const hlsRef = useRef<Hls | null>(null);
   const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   // Stream & Loading State
   const [loading, setLoading] = useState(true);
@@ -365,20 +365,21 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
     }
   };
 
-  // Picture in Picture
-  const togglePiP = async () => {
-    const video = videoRef.current;
-    if (!video) return;
-    try {
-      if (document.pictureInPictureElement) {
-        await document.exitPictureInPicture();
-      } else if (document.pictureInPictureEnabled) {
-        await video.requestPictureInPicture();
-      }
-    } catch (err) {
-      console.warn('PiP error', err);
-    }
-  };
+  // Close open popovers when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (activeMenu === 'none') return;
+      const target = e.target as HTMLElement;
+      if (menuRef.current && menuRef.current.contains(target)) return;
+      if (target.closest('[data-menu-trigger]')) return;
+      setActiveMenu('none');
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, [activeMenu]);
 
   // Snapshot / Frame capture
   const takeSnapshot = () => {
@@ -615,6 +616,7 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
                   <ArrowLeft className="h-5 w-5" />
                 </button>
                 <button
+                  data-menu-trigger="playlist"
                   onClick={() => setActiveMenu((prev) => (prev === 'playlist' ? 'none' : 'playlist'))}
                   title="Media Information & Versions"
                   className={`rounded-full p-2 hover:bg-white/15 active:scale-95 transition ${
@@ -686,10 +688,11 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
               </div>
             </div>
 
-            {/* Right Side Floating Quick Action Rail (Audio, Subtitles, PiP, Speed, Settings) */}
+            {/* Right Side Floating Quick Action Rail (Audio, Subtitles, Speed, Settings) */}
             <div className="self-end flex flex-col items-center gap-3.5 my-auto text-white/90">
               {/* Audio Tracks */}
               <button
+                data-menu-trigger="audio"
                 onClick={() => setActiveMenu((prev) => (prev === 'audio' ? 'none' : 'audio'))}
                 title="Audio Tracks"
                 className={`rounded-full p-2 hover:bg-white/20 active:scale-95 transition ${
@@ -701,6 +704,7 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
 
               {/* Subtitles (CC) */}
               <button
+                data-menu-trigger="subtitles"
                 onClick={() => setActiveMenu((prev) => (prev === 'subtitles' ? 'none' : 'subtitles'))}
                 title="Subtitles"
                 className={`relative flex items-center justify-center h-8 w-8 rounded-lg border border-white/60 hover:bg-white/20 active:scale-95 transition font-bold text-[10px] ${
@@ -714,17 +718,9 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
                 CC
               </button>
 
-              {/* Picture-in-Picture */}
-              <button
-                onClick={togglePiP}
-                title="Picture in Picture"
-                className="rounded-full p-2 hover:bg-white/20 active:scale-95 transition"
-              >
-                <PictureInPicture2 className="h-4.5 w-4.5" />
-              </button>
-
               {/* Playback Speed */}
               <button
+                data-menu-trigger="speed"
                 onClick={() => setActiveMenu((prev) => (prev === 'speed' ? 'none' : 'speed'))}
                 title="Playback Speed"
                 className={`rounded-full p-2 hover:bg-white/20 active:scale-95 transition ${
@@ -736,6 +732,7 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
 
               {/* Settings / Stream Quality */}
               <button
+                data-menu-trigger="quality"
                 onClick={() => setActiveMenu((prev) => (prev === 'quality' ? 'none' : 'quality'))}
                 title="Stream Quality"
                 className={`rounded-full p-2 hover:bg-white/20 active:scale-95 transition ${
@@ -866,6 +863,7 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
         {/* Popover Menus (Audio, Subtitles, Speed, Quality, Playlist) */}
         {activeMenu !== 'none' && !isLocked && (
           <div
+            ref={menuRef}
             onClick={(e) => e.stopPropagation()}
             className="absolute right-16 top-1/2 -translate-y-1/2 z-30 w-64 rounded-2xl bg-black/80 backdrop-blur-2xl border border-white/15 p-4 shadow-2xl text-white animate-scaleUp"
           >
