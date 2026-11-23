@@ -1,0 +1,192 @@
+const API_BASE = '/api/v1';
+
+export class ApiClient {
+  private static token: string | null = localStorage.getItem('kmovie_admin_token');
+
+  static setToken(token: string | null) {
+    this.token = token;
+    if (token) {
+      localStorage.setItem('kmovie_admin_token', token);
+    } else {
+      localStorage.removeItem('kmovie_admin_token');
+    }
+  }
+
+  static getToken(): string | null {
+    return this.token;
+  }
+
+  private static async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      ...(options.headers as Record<string, string>),
+    };
+
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+
+    if (!(options.body instanceof FormData) && !(options.body instanceof Blob) && options.body && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers,
+    });
+
+    const json = await response.json();
+
+    if (!response.ok || !json.success) {
+      const errorMsg = json.error?.message || `Request failed with status ${response.status}`;
+      throw new Error(errorMsg);
+    }
+
+    return json.data;
+  }
+
+  // Auth
+  static async login(email: string, pass: string) {
+    return this.request<{ accessToken: string; admin: any }>('/auth/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password: pass }),
+    });
+  }
+
+  // Analytics
+  static async getAnalytics() {
+    return this.request<any>('/admin/analytics/overview');
+  }
+
+  // Movies
+  static async listMovies(params: { status?: string; search?: string; page?: number } = {}) {
+    const qs = new URLSearchParams(params as any).toString();
+    return this.request<any[]>(`/movies/admin/list?${qs}`);
+  }
+
+  static async getMovie(id: string) {
+    return this.request<any>(`/movies/admin/${id}`);
+  }
+
+  static async createMovie(data: any) {
+    return this.request<any>('/movies/admin', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async updateMovie(id: string, data: any) {
+    return this.request<any>(`/movies/admin/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async deleteMovie(id: string) {
+    return this.request<any>(`/movies/admin/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Publishing
+  static async publishMovie(id: string) {
+    return this.request<any>(`/admin/movies/${id}/publish`, { method: 'POST' });
+  }
+
+  static async scheduleMovie(id: string, scheduledAt: string) {
+    return this.request<any>(`/admin/movies/${id}/schedule`, {
+      method: 'POST',
+      body: JSON.stringify({ scheduledAt }),
+    });
+  }
+
+  static async unpublishMovie(id: string, reason?: string) {
+    return this.request<any>(`/admin/movies/${id}/unpublish`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  }
+
+  static async archiveMovie(id: string) {
+    return this.request<any>(`/admin/movies/${id}/archive`, { method: 'POST' });
+  }
+
+  static async restoreMovie(id: string) {
+    return this.request<any>(`/admin/movies/${id}/restore`, { method: 'POST' });
+  }
+
+  // TMDB
+  static async searchTMDB(query: string, page = 1) {
+    return this.request<any[]>(`/admin/tmdb/search?query=${encodeURIComponent(query)}&page=${page}`);
+  }
+
+  static async importTMDB(tmdbId: number) {
+    return this.request<any>('/admin/tmdb/import', {
+      method: 'POST',
+      body: JSON.stringify({ tmdbId }),
+    });
+  }
+
+  static async refreshTMDB(movieId: string) {
+    return this.request<any>(`/admin/tmdb/refresh/${movieId}`, { method: 'POST' });
+  }
+
+  // Uploads
+  static async initiateUpload(data: { movieId: string; fileName: string; fileSizeBytes: number; totalParts: number }) {
+    return this.request<any>('/admin/uploads/initiate', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async uploadPart(uploadJobId: string, partNumber: number, buffer: Blob) {
+    return this.request<any>(`/admin/uploads/${uploadJobId}/part/${partNumber}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: buffer,
+    });
+  }
+
+  static async completeUpload(uploadJobId: string, expectedSha256?: string) {
+    return this.request<any>(`/admin/uploads/${uploadJobId}/complete`, {
+      method: 'POST',
+      body: JSON.stringify({ expectedSha256 }),
+    });
+  }
+
+  static async getProcessingJob(jobId: string) {
+    return this.request<any>(`/admin/processing/${jobId}`);
+  }
+
+  static async retryProcessingJob(jobId: string) {
+    return this.request<any>(`/admin/processing/${jobId}/retry`, { method: 'POST' });
+  }
+
+  // Collections
+  static async listCollections() {
+    return this.request<any[]>('/collections/public');
+  }
+
+  static async createCollection(data: any) {
+    return this.request<any>('/collections/admin', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  // Users & Audit
+  static async listUsers(page = 1) {
+    return this.request<any[]>(`/auth/admin/users?page=${page}`);
+  }
+
+  static async updateUserStatus(userId: string, status: string, reason?: string) {
+    return this.request<any>(`/auth/admin/users/${userId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, reason }),
+    });
+  }
+
+  static async listAuditLogs(page = 1) {
+    return this.request<any[]>(`/auth/admin/audit-logs?page=${page}`);
+  }
+}
