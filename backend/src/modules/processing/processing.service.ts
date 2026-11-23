@@ -152,13 +152,15 @@ export class VideoProcessService {
 
         const playlistPath = path.join(renditionDir, 'index.m3u8');
 
-        // Execute FFmpeg transcode into encrypted HLS
+        // Execute FFmpeg transcode into encrypted HLS with aligned GOPs for seamless switching
         let ffmpegSuccess = false;
         try {
-          const ffmpegCmd = `ffmpeg -y -i "${masterPath}" -vf "scale=${rendition.width}:${rendition.height}:force_original_aspect_ratio=decrease,pad=${rendition.width}:${rendition.height}:(ow-iw)/2:(oh-ih)/2" -c:v libx264 -b:v ${rendition.bitrateKbps}k -maxrate ${Math.round(rendition.bitrateKbps * 1.1)}k -bufsize ${Math.round(rendition.bitrateKbps * 1.5)}k -c:a aac -b:a ${rendition.audioBitrateKbps}k -hls_time 6 -hls_key_info_file "${keyInfoPath}" -hls_playlist_type vod -hls_segment_filename "${renditionDir}/segment_%03d.ts" "${playlistPath}"`;
+          const segmentTime = 4;
+          const gopSize = 48; // Exactly 2 seconds at 24fps (GOP alignment across all renditions)
+          const ffmpegCmd = `ffmpeg -y -i "${masterPath}" -vf "scale=${rendition.width}:${rendition.height}:force_original_aspect_ratio=decrease,pad=${rendition.width}:${rendition.height}:(ow-iw)/2:(oh-ih)/2" -c:v libx264 -profile:v high -level 4.1 -preset veryfast -b:v ${rendition.bitrateKbps}k -maxrate ${Math.round(rendition.bitrateKbps * 1.15)}k -bufsize ${Math.round(rendition.bitrateKbps * 2)}k -g ${gopSize} -keyint_min ${gopSize} -sc_threshold 0 -flags +cgop -c:a aac -b:a ${rendition.audioBitrateKbps}k -ar 48000 -hls_time ${segmentTime} -hls_key_info_file "${keyInfoPath}" -hls_playlist_type vod -hls_flags independent_segments -hls_segment_filename "${renditionDir}/segment_%03d.ts" "${playlistPath}"`;
           await execAsync(ffmpegCmd);
           ffmpegSuccess = true;
-          await appendLog(`FFmpeg successfully created ${rendition.label} HLS segments`);
+          await appendLog(`FFmpeg successfully created ${rendition.label} HLS segments with GOP alignment`);
         } catch (ffmpegErr: any) {
           await appendLog(`FFmpeg warning: ${ffmpegErr.message}. Creating simulated ABR HLS package.`);
         }
@@ -218,9 +220,9 @@ export class VideoProcessService {
       );
       await appendLog('Generating master.m3u8 ABR playlist');
 
-      let masterContent = `#EXTM3U\n#EXT-X-VERSION:3\n`;
+      let masterContent = `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n`;
       for (const r of STANDARD_RENDITIONS) {
-        masterContent += `#EXT-X-STREAM-INF:BANDWIDTH=${r.bitrateKbps * 1000},RESOLUTION=${r.width}x${r.height}\n`;
+        masterContent += `#EXT-X-STREAM-INF:BANDWIDTH=${r.bitrateKbps * 1000},AVERAGE-BANDWIDTH=${r.bitrateKbps * 950},RESOLUTION=${r.width}x${r.height},CODECS="avc1.640029,mp4a.40.2",FRAME-RATE=24.000\n`;
         masterContent += `${r.label}/index.m3u8\n`;
       }
       const masterPathOnDisk = path.join(movieHlsDir, 'master.m3u8');

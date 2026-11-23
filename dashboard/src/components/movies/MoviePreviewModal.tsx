@@ -45,7 +45,14 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
         const hls = new Hls({
           enableWorker: true,
           lowLatencyMode: false,
-          backBufferLength: 90,
+          backBufferLength: 30,
+          maxBufferLength: 30,
+          maxMaxBufferLength: 60,
+          capLevelToPlayerSize: false,
+          autoStartLoad: true,
+          abrEwmaDefaultEstimate: 5000000,
+          abrBandWidthFactor: 0.9,
+          abrBandWidthUpFactor: 0.7,
           xhrSetup: (xhr, _url) => {
             // Include token header for defense-in-depth
             xhr.setRequestHeader('Authorization', `Bearer ${ApiClient.getToken()}`);
@@ -122,7 +129,13 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
 
   const handleQualityChange = (levelIndex: number) => {
     if (hlsRef.current) {
-      hlsRef.current.currentLevel = levelIndex;
+      if (levelIndex === -1) {
+        // Auto (Adaptive Bitrate) mode
+        hlsRef.current.currentLevel = -1;
+      } else {
+        // Seamless transition at next segment boundary without buffer wipe (YouTube behavior)
+        hlsRef.current.nextLevel = levelIndex;
+      }
       setCurrentQuality(levelIndex);
     }
   };
