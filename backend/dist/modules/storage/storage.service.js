@@ -20,6 +20,7 @@ class StorageService {
             path_1.default.join(this.rootDir, 'images'),
             path_1.default.join(this.rootDir, 'subtitles'),
             path_1.default.join(this.rootDir, 'audio'),
+            path_1.default.join(this.rootDir, 'tmp', 'transcode'),
         ];
         for (const d of dirs) {
             if (!fs_1.default.existsSync(d)) {

@@ -16,6 +16,7 @@ export class StorageService {
       path.join(this.rootDir, 'images'),
       path.join(this.rootDir, 'subtitles'),
       path.join(this.rootDir, 'audio'),
+      path.join(this.rootDir, 'tmp', 'transcode'),
     ];
     for (const d of dirs) {
       if (!fs.existsSync(d)) {

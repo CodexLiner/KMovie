@@ -1,11 +1,17 @@
 import cron from 'node-cron';
 import { PublishingService } from '../modules/publishing/publishing.service';
+import { ProcessingScheduler } from '../modules/processing/processing-scheduler';
 import { Database } from '../database/pool';
 import { logger } from '../core/logger';
 import { config } from '../config';
 
 export function startBackgroundWorkers() {
   logger.info('Initializing background cron workers...');
+
+  // 0. Recover any orphaned processing jobs from previous server run
+  ProcessingScheduler.recoverOrphanedJobs().catch((err) =>
+    logger.error('[WORKER] Error recovering orphaned processing jobs:', err)
+  );
 
   // 1. Scheduled Movie Publishing Cron (runs every minute: * * * * *)
   cron.schedule('* * * * *', async () => {

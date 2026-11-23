@@ -55,11 +55,24 @@ exports.playbackRouter.get('/stream/:sessionToken/master.m3u8', async (req, res,
         next(err);
     }
 });
-// 3. Stream Variant Playlist (1080p, 720p, etc.)
+// 3. Stream Variant Playlist (1080p, 720p, audio_0, etc.)
 exports.playbackRouter.get('/stream/:sessionToken/:rendition/index.m3u8', async (req, res, next) => {
     try {
         const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
         const playlist = await playback_service_1.PlaybackService.getVariantPlaylist(req.params.sessionToken, req.params.rendition, ip);
+        res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+        res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
+        return res.status(200).send(playlist);
+    }
+    catch (err) {
+        next(err);
+    }
+});
+// 3b. Stream Subtitle Playlist (RFC 8216 WebVTT Media Playlist)
+exports.playbackRouter.get('/stream/:sessionToken/subtitles/:subtitleId/index.m3u8', async (req, res, next) => {
+    try {
+        const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
+        const playlist = await playback_service_1.PlaybackService.getSubtitlePlaylist(req.params.sessionToken, req.params.subtitleId, ip);
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
         return res.status(200).send(playlist);

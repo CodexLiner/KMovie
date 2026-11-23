@@ -362,7 +362,8 @@ export class PlaybackService {
       `SELECT vr.key_id 
        FROM video_renditions vr
        JOIN video_files vf ON vr.video_file_id = vf.id
-       WHERE vf.movie_id = $1 AND vr.resolution_label = $2`,
+       WHERE vf.movie_id = $1 AND vr.resolution_label = $2
+       ORDER BY vf.created_at DESC LIMIT 1`,
       [session.movie_id, renditionLabel]
     );
 

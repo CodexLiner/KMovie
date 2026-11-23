@@ -21,7 +21,10 @@ processingRouter.get('/:id', async (req: Request, res: Response, next: NextFunct
 // Retry Failed Processing Job
 processingRouter.post('/:id/retry', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const result = await VideoProcessService.retryJob(req.params.id);
+    const result = await VideoProcessService.retryJob(req.params.id, {
+      forceAll: req.body?.forceAll === true,
+      targetRendition: req.body?.targetRendition,
+    });
     return ResponseUtil.success(res, result, 200);
   } catch (err) {
     next(err);

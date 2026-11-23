@@ -29,6 +29,16 @@ export const config = {
     maxConcurrentStreams: parseInt(process.env.MAX_CONCURRENT_STREAMS || '2', 10),
     heartbeatTimeoutSeconds: parseInt(process.env.HEARTBEAT_TIMEOUT_SECONDS || '90', 10),
   },
+  transcoding: {
+    maxConcurrentJobs: parseInt(process.env.TRANSCODING_MAX_CONCURRENT_JOBS || '2', 10),
+    maxConcurrentRenditions: parseInt(process.env.TRANSCODING_MAX_CONCURRENT_RENDITIONS || '2', 10),
+    preset: process.env.TRANSCODING_PRESET || 'veryfast',
+    hardwareAcceleration: (process.env.TRANSCODING_HWACCEL || 'auto') as 'auto' | 'nvenc' | 'videotoolbox' | 'qsv' | 'amf' | 'vaapi' | 'none',
+    segmentDurationSeconds: parseInt(process.env.TRANSCODING_SEGMENT_DURATION || '6', 10),
+    progressiveAvailability: process.env.TRANSCODING_PROGRESSIVE !== 'false',
+    scratchDir: process.env.TRANSCODING_SCRATCH_DIR || './storage_vault/tmp/transcode',
+    forceReprocess: process.env.TRANSCODING_FORCE_REPROCESS === 'true',
+  },
 };
 
 if (config.env === 'production') {

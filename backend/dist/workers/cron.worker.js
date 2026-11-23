@@ -6,11 +6,14 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.startBackgroundWorkers = startBackgroundWorkers;
 const node_cron_1 = __importDefault(require("node-cron"));
 const publishing_service_1 = require("../modules/publishing/publishing.service");
+const processing_scheduler_1 = require("../modules/processing/processing-scheduler");
 const pool_1 = require("../database/pool");
 const logger_1 = require("../core/logger");
 const config_1 = require("../config");
 function startBackgroundWorkers() {
     logger_1.logger.info('Initializing background cron workers...');
+    // 0. Recover any orphaned processing jobs from previous server run
+    processing_scheduler_1.ProcessingScheduler.recoverOrphanedJobs().catch((err) => logger_1.logger.error('[WORKER] Error recovering orphaned processing jobs:', err));
     // 1. Scheduled Movie Publishing Cron (runs every minute: * * * * *)
     node_cron_1.default.schedule('* * * * *', async () => {
         try {
