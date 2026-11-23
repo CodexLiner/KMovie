@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "KMovie OTT Platform APIs",
-    "description": "Production OTT Streaming Backend API Collection for Admin Console and Android Streaming App",
+    "name": "KMovie OTT Platform - Complete API Suite",
+    "description": "Production OTT Streaming Backend API Collection with automated end-to-end token and movie ID chaining for testing playback and admin functions.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -22,35 +22,323 @@
     },
     {
       "key": "movieId",
+      "value": "d84fe4c0-2d1c-4326-9b45-93380bedf084",
+      "type": "string"
+    },
+    {
+      "key": "sessionToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "streamUrl",
       "value": "",
       "type": "string"
     }
   ],
   "item": [
     {
-      "name": "0. System Health",
+      "name": "🎬 1. Complete User Playback Flow (Run In Order)",
       "item": [
         {
-          "name": "Health Check",
+          "name": "Step 1 - Viewer User Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('Login Successful', () => {",
+                  "    pm.expect(res.success).to.be.true;",
+                  "    pm.expect(res.data.accessToken).to.be.a('string');",
+                  "});",
+                  "if (res.success && res.data && res.data.accessToken) {",
+                  "    pm.collectionVariables.set('userToken', res.data.accessToken);",
+                  "    console.log('✅ Auto-saved userToken:', res.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"viewer@kmovie.com\",\n  \"password\": \"ViewerSecret123!\",\n  \"deviceId\": \"android_tv_living_room\",\n  \"deviceName\": \"Sony Bravia Android TV\",\n  \"deviceType\": \"ANDROID_TV\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/user/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "user", "login"]
+            },
+            "description": "Authenticates the subscriber and auto-saves the JWT access token into {{userToken}}."
+          }
+        },
+        {
+          "name": "Step 2 - Browse Public Catalog (Auto-Saves movieId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('Catalog Loaded', () => {",
+                  "    pm.expect(res.success).to.be.true;",
+                  "    pm.expect(res.data).to.be.an('array');",
+                  "});",
+                  "if (res.success && res.data && res.data.length > 0) {",
+                  "    const firstMovie = res.data[0];",
+                  "    pm.collectionVariables.set('movieId', firstMovie.id);",
+                  "    console.log('✅ Auto-selected LIVE Movie:', firstMovie.title, '(' + firstMovie.id + ')');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:4000/health",
+              "raw": "{{baseUrl}}/movies/public/catalog?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["movies", "public", "catalog"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            },
+            "description": "Fetches published LIVE movies and automatically captures the first movie's UUID into {{movieId}}."
+          }
+        },
+        {
+          "name": "Step 3 - Start Playback Session (Watch Movie)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('Playback Session Created', () => {",
+                  "    pm.expect(res.success).to.be.true;",
+                  "    pm.expect(res.data.sessionToken).to.be.a('string');",
+                  "    pm.expect(res.data.streamUrl).to.be.a('string');",
+                  "});",
+                  "if (res.success && res.data && res.data.sessionToken) {",
+                  "    pm.collectionVariables.set('sessionToken', res.data.sessionToken);",
+                  "    pm.collectionVariables.set('streamUrl', res.data.streamUrl);",
+                  "    console.log('✅ Auto-saved sessionToken:', res.data.sessionToken);",
+                  "    console.log('✅ Auto-saved streamUrl:', res.data.streamUrl);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"movieId\": \"{{movieId}}\",\n  \"deviceId\": \"android_tv_living_room\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/playback/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["playback", "session"]
+            },
+            "description": "Authorizes playback, checks subscription and concurrent stream limit, and returns a short-lived session token with the rewritten HLS playlist URL."
+          }
+        },
+        {
+          "name": "Step 4 - Fetch Adaptive HLS Master Playlist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Valid HLS Master Playlist Returned', () => {",
+                  "    pm.expect(pm.response.code).to.equal(200);",
+                  "    pm.expect(pm.response.text()).to.include('#EXTM3U');",
+                  "    pm.expect(pm.response.text()).to.include('1080p');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:4000/api/v1/playback/stream/{{sessionToken}}/master.m3u8",
               "protocol": "http",
               "host": ["localhost"],
               "port": "4000",
-              "path": ["health"]
+              "path": ["api", "v1", "playback", "stream", "{{sessionToken}}", "master.m3u8"]
+            },
+            "description": "Returns the dynamically rewritten adaptive HLS Master playlist with 1080p, 720p, 480p, and 360p streams."
+          }
+        },
+        {
+          "name": "Step 5 - Fetch 1080p Stream Playlist & Key URI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Valid 1080p Encrypted Playlist', () => {",
+                  "    pm.expect(pm.response.code).to.equal(200);",
+                  "    pm.expect(pm.response.text()).to.include('#EXT-X-KEY:METHOD=AES-128');",
+                  "    pm.expect(pm.response.text()).to.include('.ts');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
             }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:4000/api/v1/playback/stream/{{sessionToken}}/1080p/index.m3u8",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "4000",
+              "path": ["api", "v1", "playback", "stream", "{{sessionToken}}", "1080p", "index.m3u8"]
+            },
+            "description": "Returns the 1080p variant playlist pointing to individual encrypted video segments and the short-lived key delivery endpoint."
+          }
+        },
+        {
+          "name": "Step 6 - Send Playback Heartbeat (Sync Progress)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('Heartbeat Acknowledged', () => {",
+                  "    pm.expect(res.success).to.be.true;",
+                  "    pm.expect(res.data.status).to.equal('HEARTBEAT_ACK');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionToken\": \"{{sessionToken}}\",\n  \"currentPositionSeconds\": 30,\n  \"durationDeltaSeconds\": 30\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/playback/heartbeat",
+              "host": ["{{baseUrl}}"],
+              "path": ["playback", "heartbeat"]
+            },
+            "description": "Keeps the playback session active (preventing idle timeouts) and records watch progress."
+          }
+        },
+        {
+          "name": "Step 7 - Check Continue Watching Rail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('Continue Watching Syncs Position', () => {",
+                  "    pm.expect(res.success).to.be.true;",
+                  "    pm.expect(res.data).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/continue-watching",
+              "host": ["{{baseUrl}}"],
+              "path": ["user", "continue-watching"]
+            },
+            "description": "Displays the user's resumed movies with timestamps and positions saved from the heartbeats."
+          }
+        },
+        {
+          "name": "Step 8 - Stop Playback Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('Session Ended', () => {",
+                  "    pm.expect(res.success).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionToken\": \"{{sessionToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/playback/stop",
+              "host": ["{{baseUrl}}"],
+              "path": ["playback", "stop"]
+            },
+            "description": "Closes the playback session, freeing concurrency slots for the subscriber."
           }
         }
       ]
     },
     {
-      "name": "1. Authentication",
+      "name": "👑 2. Administrator Operations",
       "item": [
         {
-          "name": "Admin Login (Super Admin)",
+          "name": "Admin Login",
           "event": [
             {
               "listen": "test",
@@ -59,7 +347,7 @@
                   "const res = pm.response.json();",
                   "if (res.success && res.data && res.data.accessToken) {",
                   "    pm.collectionVariables.set('adminToken', res.data.accessToken);",
-                  "    console.log('Saved adminToken:', res.data.accessToken);",
+                  "    console.log('✅ Auto-saved adminToken:', res.data.accessToken);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -86,68 +374,6 @@
           }
         },
         {
-          "name": "Viewer User Registration",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"subscriber@gmail.com\",\n  \"password\": \"SubscriberPass2026!\",\n  \"fullName\": \"Jane Subscriber\",\n  \"deviceId\": \"pixel_8_pro_jane\",\n  \"deviceName\": \"Google Pixel 8 Pro\",\n  \"deviceType\": \"ANDROID_MOBILE\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/auth/user/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "user", "register"]
-            }
-          }
-        },
-        {
-          "name": "Viewer User Login",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "const res = pm.response.json();",
-                  "if (res.success && res.data && res.data.accessToken) {",
-                  "    pm.collectionVariables.set('userToken', res.data.accessToken);",
-                  "    console.log('Saved userToken:', res.data.accessToken);",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"viewer@kmovie.com\",\n  \"password\": \"ViewerSecret123!\",\n  \"deviceId\": \"android_tv_alex\",\n  \"deviceName\": \"Sony Bravia Android TV\",\n  \"deviceType\": \"ANDROID_TV\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/auth/user/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "user", "login"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "2. TMDB Catalog Integration",
-      "item": [
-        {
           "name": "Search TMDB by Title",
           "request": {
             "method": "GET",
@@ -158,18 +384,18 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/admin/tmdb/search?query=Inception&page=1",
+              "raw": "{{baseUrl}}/admin/tmdb/search?query=Interstellar&page=1",
               "host": ["{{baseUrl}}"],
               "path": ["admin", "tmdb", "search"],
               "query": [
-                { "key": "query", "value": "Inception" },
+                { "key": "query", "value": "Interstellar" },
                 { "key": "page", "value": "1" }
               ]
             }
           }
         },
         {
-          "name": "Import Movie by TMDB ID",
+          "name": "Import Movie from TMDB",
           "event": [
             {
               "listen": "test",
@@ -178,7 +404,7 @@
                   "const res = pm.response.json();",
                   "if (res.success && res.data && res.data.id) {",
                   "    pm.collectionVariables.set('movieId', res.data.id);",
-                  "    console.log('Saved movieId:', res.data.id);",
+                  "    console.log('✅ Auto-saved newly imported movieId:', res.data.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -199,7 +425,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tmdbId\": 27205\n}"
+              "raw": "{\n  \"tmdbId\": 157336\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/admin/tmdb/import",
@@ -207,16 +433,11 @@
               "path": ["admin", "tmdb", "import"]
             }
           }
-        }
-      ]
-    },
-    {
-      "name": "3. Movie Catalog Management",
-      "item": [
+        },
         {
-          "name": "List Movies (Admin)",
+          "name": "Publish Movie (Make LIVE)",
           "request": {
-            "method": "GET",
+            "method": "POST",
             "header": [
               {
                 "key": "Authorization",
@@ -224,139 +445,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/movies/admin/list?page=1&limit=10",
+              "raw": "{{baseUrl}}/admin/movies/{{movieId}}/publish",
               "host": ["{{baseUrl}}"],
-              "path": ["movies", "admin", "list"],
-              "query": [
-                { "key": "page", "value": "1" },
-                { "key": "limit", "value": "10" }
-              ]
+              "path": ["admin", "movies", "{{movieId}}", "publish"]
             }
           }
         },
         {
-          "name": "Create Movie Draft (Manual)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "const res = pm.response.json();",
-                  "if (res.success && res.data && res.data.id) {",
-                  "    pm.collectionVariables.set('movieId', res.data.id);",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Cyberpunk Chronicles 2099\",\n  \"overview\": \"A thrilling futuristic neon noir.\",\n  \"release_date\": \"2026-12-01\",\n  \"runtime_minutes\": 135,\n  \"director\": \"Alex River\",\n  \"age_rating\": \"PG-13\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/movies/admin",
-              "host": ["{{baseUrl}}"],
-              "path": ["movies", "admin"]
-            }
-          }
-        },
-        {
-          "name": "Get Movie Details",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/movies/admin/{{movieId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["movies", "admin", "{{movieId}}"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "4. Uploads & Processing",
-      "item": [
-        {
-          "name": "Initiate Multipart Upload",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"movieId\": \"{{movieId}}\",\n  \"fileName\": \"feature_master.mp4\",\n  \"fileSizeBytes\": 52428800,\n  \"totalParts\": 1,\n  \"mimeType\": \"video/mp4\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/admin/uploads/initiate",
-              "host": ["{{baseUrl}}"],
-              "path": ["admin", "uploads", "initiate"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "5. Playback & Streaming",
-      "item": [
-        {
-          "name": "Create Playback Session (Viewer)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"movieId\": \"{{movieId}}\",\n  \"deviceId\": \"android_tv_living_room\",\n  \"deviceName\": \"Sony Bravia Android TV\",\n  \"deviceType\": \"ANDROID_TV\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/playback/session",
-              "host": ["{{baseUrl}}"],
-              "path": ["playback", "session"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "6. Analytics & Audit",
-      "item": [
-        {
-          "name": "Admin Platform Analytics Overview",
+          "name": "Platform Analytics Telemetry",
           "request": {
             "method": "GET",
             "header": [
@@ -396,4 +492,3 @@
     }
   ]
 }
-

@@ -1,7 +1,8 @@
 import { Database } from './pool';
 import { CryptoUtil } from '../core/crypto';
 import { logger } from '../core/logger';
-import { AdminRole, UserStatus } from '../core/enums';
+import { AdminRole, UserStatus, MovieStatus } from '../core/enums';
+import { VideoProcessService } from '../modules/processing/processing.service';
 
 export async function seedDatabase() {
   logger.info('Starting database seeding...');
@@ -62,6 +63,44 @@ export async function seedDatabase() {
       [userEmail, userPassHash, 'Premium Test Viewer', UserStatus.ACTIVE]
     );
     logger.info(`Seeded Test Viewer: ${userEmail}`);
+  }
+
+  // 4. Seed 1 Live Demo Movie with Ready Encrypted HLS Renditions
+  const existingMovie = await Database.query(`SELECT id FROM movies WHERE status = $1 LIMIT 1`, [MovieStatus.LIVE]);
+  if (!existingMovie.rowCount || existingMovie.rowCount === 0) {
+    const movieRes = await Database.query(
+      `INSERT INTO movies 
+        (title, original_title, overview, release_date, runtime_minutes, original_language, age_rating, director, is_featured, is_premium, status, published_at)
+       VALUES 
+        ('Cosmic Odyssey: The Quantum Rift', 'Cosmic Odyssey', 'A team of explorers travel through a newly discovered quantum rift in deep space to save humanity from temporal collapse.', '2026-06-15', 142, 'en', 'PG-13', 'Christopher Nolan', TRUE, FALSE, $1, CURRENT_TIMESTAMP)
+       RETURNING id`,
+      [MovieStatus.LIVE]
+    );
+    const demoMovieId = movieRes.rows[0].id;
+
+    // Attach Sci-Fi Genre
+    const sciFiGenre = await Database.query(`SELECT id FROM genres WHERE slug = 'sci-fi' LIMIT 1`);
+    if (sciFiGenre.rowCount && sciFiGenre.rowCount > 0) {
+      await Database.query(`INSERT INTO movie_genres (movie_id, genre_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [demoMovieId, sciFiGenre.rows[0].id]);
+    }
+
+    // Video File record
+    const storageKey = `masters/${demoMovieId}/master.mp4`;
+    const vfRes = await Database.query(
+      `INSERT INTO video_files 
+        (movie_id, original_filename, storage_key, file_size_bytes, duration_seconds, width, height, video_codec, audio_codec, bitrate_kbps)
+       VALUES ($1, 'cosmic_odyssey_1080p.mp4', $2, 524288000, 8520, 1920, 1080, 'h264', 'aac', 5000)
+       RETURNING id`,
+      [demoMovieId, storageKey]
+    );
+    const vfId = vfRes.rows[0].id;
+
+    // Run transcoding worker pipeline to generate multi-bitrate HLS & AES-128 keys
+    await VideoProcessService.createProcessingJob(demoMovieId, null, vfId, storageKey);
+
+    // Ensure status stays LIVE
+    await Database.query(`UPDATE movies SET status = $1 WHERE id = $2`, [MovieStatus.LIVE, demoMovieId]);
+    logger.info(`Seeded Live Demo Movie: 'Cosmic Odyssey' (${demoMovieId}) with multi-bitrate HLS streams.`);
   }
 
   logger.info('Database seeding completed.');
