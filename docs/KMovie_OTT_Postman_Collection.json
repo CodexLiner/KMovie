@@ -97,7 +97,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"subscriber@gmail.com\",\n  \"password\": \"SubscriberPass2026!\",\n  \"fullName\": \"Jane Subscriber\"\n}"
+              "raw": "{\n  \"email\": \"subscriber@gmail.com\",\n  \"password\": \"SubscriberPass2026!\",\n  \"fullName\": \"Jane Subscriber\",\n  \"deviceId\": \"pixel_8_pro_jane\",\n  \"deviceName\": \"Google Pixel 8 Pro\",\n  \"deviceType\": \"ANDROID_MOBILE\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/auth/user/register",
@@ -133,7 +133,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"viewer@kmovie.com\",\n  \"password\": \"ViewerSecret123!\"\n}"
+              "raw": "{\n  \"email\": \"viewer@kmovie.com\",\n  \"password\": \"ViewerSecret123!\",\n  \"deviceId\": \"android_tv_alex\",\n  \"deviceName\": \"Sony Bravia Android TV\",\n  \"deviceType\": \"ANDROID_TV\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/auth/user/login",

@@ -11,16 +11,16 @@ exports.UserRegisterSchema = zod_1.z.object({
     email: zod_1.z.string().email(),
     password: zod_1.z.string().min(8),
     fullName: zod_1.z.string().min(2).optional(),
-    deviceId: zod_1.z.string().min(3),
-    deviceName: zod_1.z.string().min(2),
-    deviceType: zod_1.z.nativeEnum(enums_1.DeviceType),
+    deviceId: zod_1.z.string().min(3).default('default_device'),
+    deviceName: zod_1.z.string().min(2).default('Default Client Device'),
+    deviceType: zod_1.z.nativeEnum(enums_1.DeviceType).default(enums_1.DeviceType.WEB),
 });
 exports.UserLoginSchema = zod_1.z.object({
     email: zod_1.z.string().email(),
     password: zod_1.z.string().min(8),
-    deviceId: zod_1.z.string().min(3),
-    deviceName: zod_1.z.string().min(2),
-    deviceType: zod_1.z.nativeEnum(enums_1.DeviceType),
+    deviceId: zod_1.z.string().min(3).default('default_device'),
+    deviceName: zod_1.z.string().min(2).default('Default Client Device'),
+    deviceType: zod_1.z.nativeEnum(enums_1.DeviceType).default(enums_1.DeviceType.WEB),
 });
 exports.TokenRefreshSchema = zod_1.z.object({
     refreshToken: zod_1.z.string().min(10),

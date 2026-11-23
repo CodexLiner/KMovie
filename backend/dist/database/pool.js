@@ -8,7 +8,7 @@ exports.pool = new pg_1.Pool({
     connectionString: config_1.config.db.connectionString,
     max: 20,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 10000,
 });
 exports.pool.on('error', (err) => {
     logger_1.logger.error('Unexpected idle client database error:', err);
