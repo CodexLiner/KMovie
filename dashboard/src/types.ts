@@ -50,10 +50,36 @@ export interface VideoVersion {
   rendition_count?: number | string;
 }
 
+export interface Episode {
+  id: string;
+  series_id: string;
+  season_id: string;
+  episode_number: number;
+  title: string;
+  overview?: string;
+  runtime_minutes?: number;
+  air_date?: string;
+  status: string;
+}
+
+export interface Season {
+  id: string;
+  series_id: string;
+  season_number: number;
+  title: string;
+  overview?: string;
+  episode_count: number;
+  air_date?: string;
+  episodes?: Episode[];
+}
+
 export interface Movie {
   id: string;
   external_id?: number | null;
   imdb_id?: string | null;
+  content_type?: 'MOVIE' | 'SERIES';
+  total_seasons?: number;
+  total_episodes?: number;
   title: string;
   original_title?: string;
   overview?: string;
@@ -79,6 +105,7 @@ export interface Movie {
   videoFile?: VideoFileInfo | null;
   videoVersions?: VideoVersion[];
   latestProcessingJob?: ProcessingJob | null;
+  seasons?: Season[];
 }
 
 export interface TMDBComparison {
@@ -112,13 +139,18 @@ export interface TMDBComparison {
 
 export interface TMDBMovieSummary {
   tmdbId: number;
+  mediaType?: 'movie' | 'tv';
   title: string;
   originalTitle: string;
   overview: string;
   releaseDate: string | null;
   posterUrl: string | null;
   backdropUrl: string | null;
+  originalLanguage?: string;
+  voteAverage?: number;
   alreadyImported?: boolean;
+  totalSeasons?: number;
+  totalEpisodes?: number;
 }
 
 export interface AnalyticsOverview {

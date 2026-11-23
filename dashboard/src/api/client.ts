@@ -145,15 +145,40 @@ export class ApiClient {
   }
 
   // TMDB
-  static async searchTMDB(query: string, page = 1) {
-    return this.request<any[]>(`/admin/tmdb/search?query=${encodeURIComponent(query)}&page=${page}`);
+  static async searchTMDB(
+    params:
+      | {
+          query: string;
+          type?: 'all' | 'movie' | 'tv';
+          language?: string;
+          year?: number | string;
+          page?: number;
+        }
+      | string,
+    page = 1
+  ) {
+    if (typeof params === 'string') {
+      return this.request<any[]>(
+        `/admin/tmdb/search?query=${encodeURIComponent(params)}&page=${page}`
+      );
+    }
+    const queryParts: string[] = [`query=${encodeURIComponent(params.query)}`];
+    if (params.type && params.type !== 'all') queryParts.push(`type=${params.type}`);
+    if (params.language) queryParts.push(`language=${encodeURIComponent(params.language)}`);
+    if (params.year) queryParts.push(`year=${params.year}`);
+    if (params.page) queryParts.push(`page=${params.page}`);
+    return this.request<any[]>(`/admin/tmdb/search?${queryParts.join('&')}`);
   }
 
-  static async importTMDB(tmdbId: number) {
+  static async importTMDB(tmdbId: number, mediaType: 'movie' | 'tv' = 'movie') {
     return this.request<any>('/admin/tmdb/import', {
       method: 'POST',
-      body: JSON.stringify({ tmdbId }),
+      body: JSON.stringify({ tmdbId, mediaType }),
     });
+  }
+
+  static async getTMDBPreview(tmdbId: number, mediaType: 'movie' | 'tv' = 'movie') {
+    return this.request<any>(`/admin/tmdb/preview/${tmdbId}?type=${mediaType}`);
   }
 
   static async refreshTMDB(movieId: string) {

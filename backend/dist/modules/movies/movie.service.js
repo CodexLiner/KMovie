@@ -117,6 +117,28 @@ class MovieService {
        WHERE movie_id = $1
        ORDER BY created_at DESC
        LIMIT 1`, [id]);
+        // Fetch seasons and episodes (if series)
+        let seasons = [];
+        if (movie.content_type === 'SERIES') {
+            const seasonsRes = await pool_1.Database.query(`SELECT s.*, 
+          COALESCE((
+            SELECT json_agg(json_build_object(
+              'id', e.id,
+              'episode_number', e.episode_number,
+              'title', e.title,
+              'overview', e.overview,
+              'runtime_minutes', e.runtime_minutes,
+              'air_date', e.air_date,
+              'status', e.status
+            ) ORDER BY e.episode_number ASC)
+            FROM episodes e 
+            WHERE e.season_id = s.id
+          ), '[]'::json) as episodes
+         FROM seasons s
+         WHERE s.series_id = $1
+         ORDER BY s.season_number ASC`, [id]);
+            seasons = seasonsRes.rows;
+        }
         return {
             ...movie,
             genres: genresRes.rows,
@@ -127,6 +149,7 @@ class MovieService {
             videoFile: videoFileRes.rowCount ? videoFileRes.rows[0] : null,
             videoVersions: videoVersionsRes.rows,
             latestProcessingJob: jobRes.rowCount ? jobRes.rows[0] : null,
+            seasons,
         };
     }
     static async updateMovie(adminId, id, data, ipAddress, userAgent) {
@@ -222,6 +245,10 @@ class MovieService {
         else if (filters.status) {
             params.push(filters.status);
             conditions.push(`m.status = $${params.length}`);
+        }
+        if (filters.contentType) {
+            params.push(filters.contentType);
+            conditions.push(`m.content_type = $${params.length}`);
         }
         if (filters.genreSlug) {
             params.push(filters.genreSlug);

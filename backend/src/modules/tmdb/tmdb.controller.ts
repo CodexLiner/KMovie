@@ -10,50 +10,74 @@ export const tmdbRouter = Router();
 
 const TMDBImportSchema = z.object({
   tmdbId: z.number().int().positive(),
+  mediaType: z.enum(['movie', 'tv']).optional().default('movie'),
 });
 
 // All TMDB routes are restricted to Admin/Editor
 tmdbRouter.use(authenticate, requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]));
 
-// Search TMDB
+// Search TMDB (Multi-term, URL, ID, Type, Language, Year)
 tmdbRouter.get('/search', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const query = req.query.query as string;
+    const type = (req.query.type as 'movie' | 'tv' | 'all') || 'all';
+    const language = req.query.language as string | undefined;
+    const year = req.query.year ? parseInt(req.query.year as string, 10) : undefined;
     const page = parseInt(req.query.page as string, 10) || 1;
+
     if (!query) {
       return ResponseUtil.error(res, 400, 'BAD_REQUEST', 'Query parameter is required');
     }
-    const results = await TMDBService.searchMovies(query, page);
+
+    const results = await TMDBService.searchTMDB(query, {
+      type,
+      language,
+      year,
+      page,
+    });
     return ResponseUtil.success(res, results, 200);
   } catch (err) {
     next(err);
   }
 });
 
-// Preview TMDB details before importing
+// Preview TMDB details before importing (Movie or Web Series)
 tmdbRouter.get('/preview/:tmdbId', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tmdbId = parseInt(req.params.tmdbId, 10);
-    const details = await TMDBService.getMovieDetails(tmdbId);
+    const type = (req.query.type as 'movie' | 'tv') || 'movie';
+    const details = type === 'tv'
+      ? await TMDBService.getTVDetails(tmdbId)
+      : await TMDBService.getMovieDetails(tmdbId);
     return ResponseUtil.success(res, details, 200);
   } catch (err) {
     next(err);
   }
 });
 
-// Import movie from TMDB
+// Import movie or web series from TMDB
 tmdbRouter.post(
   '/import',
   validate(TMDBImportSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
-      const result = await TMDBService.importMovie(
-        req.user!.sub,
-        req.body.tmdbId,
-        ip,
-        req.headers['user-agent']
-      );
+      const { tmdbId, mediaType } = req.body;
+
+      const result = mediaType === 'tv'
+        ? await TMDBService.importSeries(
+            req.user!.sub,
+            tmdbId,
+            ip,
+            req.headers['user-agent']
+          )
+        : await TMDBService.importMovie(
+            req.user!.sub,
+            tmdbId,
+            ip,
+            req.headers['user-agent']
+          );
+
       return ResponseUtil.success(res, result, 201);
     } catch (err) {
       next(err);

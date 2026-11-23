@@ -11,40 +11,55 @@ const enums_1 = require("../../core/enums");
 exports.tmdbRouter = (0, express_1.Router)();
 const TMDBImportSchema = zod_1.z.object({
     tmdbId: zod_1.z.number().int().positive(),
+    mediaType: zod_1.z.enum(['movie', 'tv']).optional().default('movie'),
 });
 // All TMDB routes are restricted to Admin/Editor
 exports.tmdbRouter.use(auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR]));
-// Search TMDB
+// Search TMDB (Multi-term, URL, ID, Type, Language, Year)
 exports.tmdbRouter.get('/search', async (req, res, next) => {
     try {
         const query = req.query.query;
+        const type = req.query.type || 'all';
+        const language = req.query.language;
+        const year = req.query.year ? parseInt(req.query.year, 10) : undefined;
         const page = parseInt(req.query.page, 10) || 1;
         if (!query) {
             return response_1.ResponseUtil.error(res, 400, 'BAD_REQUEST', 'Query parameter is required');
         }
-        const results = await tmdb_service_1.TMDBService.searchMovies(query, page);
+        const results = await tmdb_service_1.TMDBService.searchTMDB(query, {
+            type,
+            language,
+            year,
+            page,
+        });
         return response_1.ResponseUtil.success(res, results, 200);
     }
     catch (err) {
         next(err);
     }
 });
-// Preview TMDB details before importing
+// Preview TMDB details before importing (Movie or Web Series)
 exports.tmdbRouter.get('/preview/:tmdbId', async (req, res, next) => {
     try {
         const tmdbId = parseInt(req.params.tmdbId, 10);
-        const details = await tmdb_service_1.TMDBService.getMovieDetails(tmdbId);
+        const type = req.query.type || 'movie';
+        const details = type === 'tv'
+            ? await tmdb_service_1.TMDBService.getTVDetails(tmdbId)
+            : await tmdb_service_1.TMDBService.getMovieDetails(tmdbId);
         return response_1.ResponseUtil.success(res, details, 200);
     }
     catch (err) {
         next(err);
     }
 });
-// Import movie from TMDB
+// Import movie or web series from TMDB
 exports.tmdbRouter.post('/import', (0, validation_middleware_1.validate)(TMDBImportSchema), async (req, res, next) => {
     try {
         const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
-        const result = await tmdb_service_1.TMDBService.importMovie(req.user.sub, req.body.tmdbId, ip, req.headers['user-agent']);
+        const { tmdbId, mediaType } = req.body;
+        const result = mediaType === 'tv'
+            ? await tmdb_service_1.TMDBService.importSeries(req.user.sub, tmdbId, ip, req.headers['user-agent'])
+            : await tmdb_service_1.TMDBService.importMovie(req.user.sub, tmdbId, ip, req.headers['user-agent']);
         return response_1.ResponseUtil.success(res, result, 201);
     }
     catch (err) {

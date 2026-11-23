@@ -68,6 +68,7 @@ export const MovieListingTable: React.FC<Props> = ({
   // Search & Filter state
   const [searchTitle, setSearchTitle] = useState('');
   const [searchTmdbId, setSearchTmdbId] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'MOVIE' | 'SERIES'>('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [genreFilter, setGenreFilter] = useState('ALL');
   const [languageFilter, setLanguageFilter] = useState('ALL');
@@ -139,6 +140,7 @@ export const MovieListingTable: React.FC<Props> = ({
     if (searchTmdbId.trim()) {
       if (!m.external_id || !String(m.external_id).includes(searchTmdbId.trim())) return false;
     }
+    if (typeFilter !== 'ALL' && (m.content_type || 'MOVIE') !== typeFilter) return false;
     if (statusFilter !== 'ALL' && m.status !== statusFilter) return false;
     if (genreFilter !== 'ALL') {
       const hasG = m.genres?.some((g) => g.name.toLowerCase() === genreFilter.toLowerCase());
@@ -411,6 +413,20 @@ export const MovieListingTable: React.FC<Props> = ({
         {/* Secondary filters row */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100 text-xs">
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Type filter (Movie vs Series) */}
+            <select
+              value={typeFilter}
+              onChange={(e) => {
+                setTypeFilter(e.target.value as any);
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none shadow-2xs hover:border-slate-300 transition-colors"
+            >
+              <option value="ALL">All Content Types</option>
+              <option value="MOVIE">Movies Only</option>
+              <option value="SERIES">Web Series Only</option>
+            </select>
+
             {/* Featured filter */}
             <select
               value={featuredFilter}
@@ -629,6 +645,11 @@ export const MovieListingTable: React.FC<Props> = ({
                           >
                             {m.title}
                           </span>
+                          {m.content_type === 'SERIES' && (
+                            <span className="rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold px-1.5 py-0.5 shrink-0 border border-emerald-200">
+                              SERIES{m.total_seasons ? ` • ${m.total_seasons}S` : ''}
+                            </span>
+                          )}
                           {m.is_featured && (
                             <Star className="h-3 w-3 text-amber-500 fill-current shrink-0" />
                           )}
