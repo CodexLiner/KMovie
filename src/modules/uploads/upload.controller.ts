@@ -5,6 +5,7 @@ import { ResponseUtil } from '../../core/response';
 import { validate } from '../../middleware/validation.middleware';
 import { authenticate, requireAdmin } from '../../middleware/auth.middleware';
 import { InitiateUploadSchema, CompleteUploadSchema } from './upload.dto';
+import { AdminRole } from '../../core/enums';
 
 const memoryUpload = multer({
   storage: multer.memoryStorage(),
@@ -13,7 +14,7 @@ const memoryUpload = multer({
 
 export const uploadRouter = Router();
 
-uploadRouter.use(authenticate, requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'UPLOADER']));
+uploadRouter.use(authenticate, requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR, AdminRole.UPLOADER]));
 
 // Initiate Multipart Upload
 uploadRouter.post(
@@ -112,4 +113,3 @@ uploadRouter.post('/:id/cancel', async (req: Request, res: Response, next: NextF
     next(err);
   }
 });
-

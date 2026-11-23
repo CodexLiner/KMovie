@@ -13,19 +13,20 @@ const storage_service_1 = require("../storage/storage.service");
 const crypto_1 = require("../../core/crypto");
 const logger_1 = require("../../core/logger");
 const errors_1 = require("../../core/errors");
+const enums_1 = require("../../core/enums");
 const execAsync = (0, util_1.promisify)(child_process_1.exec);
 exports.STANDARD_RENDITIONS = [
-    { label: '1080p', width: 1920, height: 1080, bitrateKbps: 5000, audioBitrateKbps: 192 },
-    { label: '720p', width: 1280, height: 720, bitrateKbps: 2800, audioBitrateKbps: 128 },
-    { label: '480p', width: 854, height: 480, bitrateKbps: 1400, audioBitrateKbps: 96 },
-    { label: '360p', width: 640, height: 360, bitrateKbps: 800, audioBitrateKbps: 64 },
+    { label: enums_1.ResolutionLabel.RES_1080P, width: 1920, height: 1080, bitrateKbps: 5000, audioBitrateKbps: 192 },
+    { label: enums_1.ResolutionLabel.RES_720P, width: 1280, height: 720, bitrateKbps: 2800, audioBitrateKbps: 128 },
+    { label: enums_1.ResolutionLabel.RES_480P, width: 854, height: 480, bitrateKbps: 1400, audioBitrateKbps: 96 },
+    { label: enums_1.ResolutionLabel.RES_360P, width: 640, height: 360, bitrateKbps: 800, audioBitrateKbps: 64 },
 ];
 class VideoProcessService {
     static async createProcessingJob(movieId, uploadJobId, videoFileId, masterStorageKey) {
         const res = await pool_1.Database.query(`INSERT INTO processing_jobs 
         (movie_id, upload_job_id, status, progress_percentage, current_stage, started_at)
-       VALUES ($1, $2, 'QUEUED', 0, 'QUEUED', CURRENT_TIMESTAMP)
-       RETURNING *`, [movieId, uploadJobId || null]);
+       VALUES ($1, $2, $3, 0, $4, CURRENT_TIMESTAMP)
+       RETURNING *`, [movieId, uploadJobId || null, enums_1.ProcessingJobStatus.QUEUED, enums_1.ProcessingStage.QUEUED]);
         const job = res.rows[0];
         // Trigger asynchronous execution without awaiting so API returns immediately
         setImmediate(() => {
@@ -49,8 +50,8 @@ class VideoProcessService {
         try {
             // Stage 1: Validation & Probe
             await pool_1.Database.query(`UPDATE processing_jobs 
-         SET status = 'PROCESSING', current_stage = 'PROBING', progress_percentage = 10, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $1`, [jobId]);
+         SET status = $1, current_stage = $2, progress_percentage = 10, updated_at = CURRENT_TIMESTAMP 
+         WHERE id = $3`, [enums_1.ProcessingJobStatus.PROCESSING, enums_1.ProcessingStage.PROBING, jobId]);
             await appendLog(`Probing master video at ${masterStorageKey}`);
             // Probe duration and metadata (or estimate from file size if test master)
             let durationSeconds = 120;
@@ -71,9 +72,10 @@ class VideoProcessService {
             let progress = 20;
             const stepProgress = Math.round(60 / exports.STANDARD_RENDITIONS.length);
             for (const rendition of exports.STANDARD_RENDITIONS) {
+                const stageName = `TRANSCODING_${rendition.label.toUpperCase()}`;
                 await pool_1.Database.query(`UPDATE processing_jobs 
            SET current_stage = $1, progress_percentage = $2, updated_at = CURRENT_TIMESTAMP 
-           WHERE id = $3`, [`TRANSCODING_${rendition.label.toUpperCase()}`, progress, jobId]);
+           WHERE id = $3`, [stageName, progress, jobId]);
                 await appendLog(`Generating rendition: ${rendition.label} (${rendition.width}x${rendition.height})`);
                 const renditionDir = path_1.default.join(movieHlsDir, rendition.label);
                 if (!fs_1.default.existsSync(renditionDir)) {
@@ -142,8 +144,8 @@ class VideoProcessService {
             }
             // Stage 3: Master Playlist Generation
             await pool_1.Database.query(`UPDATE processing_jobs 
-         SET current_stage = 'GENERATING_MASTER_PLAYLIST', progress_percentage = 85, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $1`, [jobId]);
+         SET current_stage = $1, progress_percentage = 85, updated_at = CURRENT_TIMESTAMP 
+         WHERE id = $2`, [enums_1.ProcessingStage.GENERATING_MASTER_PLAYLIST, jobId]);
             await appendLog('Generating master.m3u8 ABR playlist');
             let masterContent = `#EXTM3U\n#EXT-X-VERSION:3\n`;
             for (const r of exports.STANDARD_RENDITIONS) {
@@ -154,27 +156,27 @@ class VideoProcessService {
             await fs_1.default.promises.writeFile(masterPathOnDisk, masterContent);
             // Stage 4: File Validation & Verification
             await pool_1.Database.query(`UPDATE processing_jobs 
-         SET current_stage = 'VALIDATING_ASSETS', progress_percentage = 95, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $1`, [jobId]);
+         SET current_stage = $1, progress_percentage = 95, updated_at = CURRENT_TIMESTAMP 
+         WHERE id = $2`, [enums_1.ProcessingStage.VALIDATING_ASSETS, jobId]);
             await appendLog('Validating generated HLS files in private storage');
             if (!fs_1.default.existsSync(masterPathOnDisk)) {
                 throw new Error('Master playlist validation failed');
             }
             // Stage 5: Finalize Job & Transition Movie to READY
             await pool_1.Database.query(`UPDATE processing_jobs 
-         SET status = 'COMPLETED', progress_percentage = 100, current_stage = 'DONE',
+         SET status = $1, progress_percentage = 100, current_stage = $2,
              finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $1`, [jobId]);
-            await pool_1.Database.query(`UPDATE movies SET status = 'READY', runtime_minutes = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [Math.round(durationSeconds / 60), movieId]);
+         WHERE id = $3`, [enums_1.ProcessingJobStatus.COMPLETED, enums_1.ProcessingStage.DONE, jobId]);
+            await pool_1.Database.query(`UPDATE movies SET status = $1, runtime_minutes = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3`, [enums_1.MovieStatus.READY, Math.round(durationSeconds / 60), movieId]);
             await appendLog(`Processing completed successfully. Movie status marked READY.`);
         }
         catch (error) {
             logger_1.logger.error(`Processing job ${jobId} failed:`, error);
             await appendLog(`ERROR: ${error.message}`);
             await pool_1.Database.query(`UPDATE processing_jobs 
-         SET status = 'FAILED', error_message = $1, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $2`, [error.message, jobId]);
-            await pool_1.Database.query(`UPDATE movies SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [movieId]);
+         SET status = $1, error_message = $2, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
+         WHERE id = $3`, [enums_1.ProcessingJobStatus.FAILED, error.message, jobId]);
+            await pool_1.Database.query(`UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [enums_1.MovieStatus.FAILED, movieId]);
         }
     }
     static async retryJob(jobId) {
@@ -189,9 +191,9 @@ class VideoProcessService {
         }
         const videoFile = vfRes.rows[0];
         await pool_1.Database.query(`UPDATE processing_jobs 
-       SET status = 'QUEUED', progress_percentage = 0, current_stage = 'QUEUED', 
+       SET status = $1, progress_percentage = 0, current_stage = $2, 
            retry_count = retry_count + 1, error_message = NULL, started_at = CURRENT_TIMESTAMP 
-       WHERE id = $1`, [jobId]);
+       WHERE id = $3`, [enums_1.ProcessingJobStatus.QUEUED, enums_1.ProcessingStage.QUEUED, jobId]);
         setImmediate(() => {
             this.runProcessingPipeline(job.id, job.movie_id, videoFile.id, videoFile.storage_key).catch((err) => logger_1.logger.error(`Retry pipeline error for job ${job.id}:`, err));
         });
@@ -209,7 +211,7 @@ class VideoProcessService {
         if (jobRes.rowCount === 0) {
             throw new errors_1.NotFoundError('Processing job not found');
         }
-        await pool_1.Database.query(`UPDATE processing_jobs SET status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [jobId]);
+        await pool_1.Database.query(`UPDATE processing_jobs SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [enums_1.ProcessingJobStatus.CANCELLED, jobId]);
         return { jobId, message: 'Processing job cancelled' };
     }
 }

@@ -9,6 +9,7 @@ import {
   AddSubtitleSchema,
   AddAudioTrackSchema,
 } from './movie.dto';
+import { AdminRole } from '../../core/enums';
 
 export const movieRouter = Router();
 
@@ -51,7 +52,7 @@ movieRouter.get('/public/:id', async (req: Request, res: Response, next: NextFun
 movieRouter.post(
   '/admin',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
   validate(CreateMovieSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -72,7 +73,7 @@ movieRouter.post(
 movieRouter.get(
   '/admin/list',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'UPLOADER']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR, AdminRole.UPLOADER]),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const page = parseInt(req.query.page as string, 10) || 1;
@@ -98,7 +99,7 @@ movieRouter.get(
 movieRouter.get(
   '/admin/:id',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'UPLOADER']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR, AdminRole.UPLOADER]),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const movie = await MovieService.getMovieById(req.params.id, false);
@@ -112,7 +113,7 @@ movieRouter.get(
 movieRouter.put(
   '/admin/:id',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
   validate(UpdateMovieSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -134,7 +135,7 @@ movieRouter.put(
 movieRouter.delete(
   '/admin/:id',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN]),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
@@ -155,7 +156,7 @@ movieRouter.delete(
 movieRouter.post(
   '/admin/:id/subtitles',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
   validate(AddSubtitleSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -171,7 +172,7 @@ movieRouter.post(
 movieRouter.post(
   '/admin/:id/audio',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
   validate(AddAudioTrackSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -182,4 +183,3 @@ movieRouter.post(
     }
   }
 );
-

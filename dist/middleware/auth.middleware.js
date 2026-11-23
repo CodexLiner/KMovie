@@ -3,12 +3,16 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.PrincipalType = exports.AdminRole = void 0;
 exports.authenticate = authenticate;
 exports.requireAdmin = requireAdmin;
 exports.requireSubscriber = requireSubscriber;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const config_1 = require("../config");
 const errors_1 = require("../core/errors");
+const enums_1 = require("../core/enums");
+Object.defineProperty(exports, "AdminRole", { enumerable: true, get: function () { return enums_1.AdminRole; } });
+Object.defineProperty(exports, "PrincipalType", { enumerable: true, get: function () { return enums_1.PrincipalType; } });
 function authenticate(req, res, next) {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -29,7 +33,7 @@ function authenticate(req, res, next) {
 }
 function requireAdmin(allowedRoles) {
     return (req, res, next) => {
-        if (!req.user || req.user.type !== 'ADMIN') {
+        if (!req.user || req.user.type !== enums_1.PrincipalType.ADMIN) {
             return next(new errors_1.ForbiddenError('Administrative access required'));
         }
         if (allowedRoles && allowedRoles.length > 0) {
@@ -41,7 +45,7 @@ function requireAdmin(allowedRoles) {
     };
 }
 function requireSubscriber(req, res, next) {
-    if (!req.user || req.user.type !== 'USER') {
+    if (!req.user || req.user.type !== enums_1.PrincipalType.USER) {
         return next(new errors_1.ForbiddenError('Subscriber access required'));
     }
     next();

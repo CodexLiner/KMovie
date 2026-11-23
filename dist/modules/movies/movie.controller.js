@@ -7,6 +7,7 @@ const response_1 = require("../../core/response");
 const validation_middleware_1 = require("../../middleware/validation.middleware");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
 const movie_dto_1 = require("./movie.dto");
+const enums_1 = require("../../core/enums");
 exports.movieRouter = (0, express_1.Router)();
 // --- Public / Consumer Catalog Routes ---
 exports.movieRouter.get('/public/catalog', async (req, res, next) => {
@@ -42,7 +43,7 @@ exports.movieRouter.get('/public/:id', async (req, res, next) => {
     }
 });
 // --- Admin Movie Management Routes ---
-exports.movieRouter.post('/admin', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR']), (0, validation_middleware_1.validate)(movie_dto_1.CreateMovieSchema), async (req, res, next) => {
+exports.movieRouter.post('/admin', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR]), (0, validation_middleware_1.validate)(movie_dto_1.CreateMovieSchema), async (req, res, next) => {
     try {
         const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
         const movie = await movie_service_1.MovieService.createMovie(req.user.sub, req.body, ip, req.headers['user-agent']);
@@ -52,7 +53,7 @@ exports.movieRouter.post('/admin', auth_middleware_1.authenticate, (0, auth_midd
         next(err);
     }
 });
-exports.movieRouter.get('/admin/list', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'UPLOADER']), async (req, res, next) => {
+exports.movieRouter.get('/admin/list', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR, enums_1.AdminRole.UPLOADER]), async (req, res, next) => {
     try {
         const page = parseInt(req.query.page, 10) || 1;
         const limit = parseInt(req.query.limit, 10) || 20;
@@ -71,7 +72,7 @@ exports.movieRouter.get('/admin/list', auth_middleware_1.authenticate, (0, auth_
         next(err);
     }
 });
-exports.movieRouter.get('/admin/:id', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'UPLOADER']), async (req, res, next) => {
+exports.movieRouter.get('/admin/:id', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR, enums_1.AdminRole.UPLOADER]), async (req, res, next) => {
     try {
         const movie = await movie_service_1.MovieService.getMovieById(req.params.id, false);
         return response_1.ResponseUtil.success(res, movie, 200);
@@ -80,7 +81,7 @@ exports.movieRouter.get('/admin/:id', auth_middleware_1.authenticate, (0, auth_m
         next(err);
     }
 });
-exports.movieRouter.put('/admin/:id', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR']), (0, validation_middleware_1.validate)(movie_dto_1.UpdateMovieSchema), async (req, res, next) => {
+exports.movieRouter.put('/admin/:id', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR]), (0, validation_middleware_1.validate)(movie_dto_1.UpdateMovieSchema), async (req, res, next) => {
     try {
         const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
         const movie = await movie_service_1.MovieService.updateMovie(req.user.sub, req.params.id, req.body, ip, req.headers['user-agent']);
@@ -90,7 +91,7 @@ exports.movieRouter.put('/admin/:id', auth_middleware_1.authenticate, (0, auth_m
         next(err);
     }
 });
-exports.movieRouter.delete('/admin/:id', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN']), async (req, res, next) => {
+exports.movieRouter.delete('/admin/:id', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN]), async (req, res, next) => {
     try {
         const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
         const result = await movie_service_1.MovieService.deleteMovie(req.user.sub, req.params.id, ip, req.headers['user-agent']);
@@ -101,7 +102,7 @@ exports.movieRouter.delete('/admin/:id', auth_middleware_1.authenticate, (0, aut
     }
 });
 // Add Subtitle
-exports.movieRouter.post('/admin/:id/subtitles', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR']), (0, validation_middleware_1.validate)(movie_dto_1.AddSubtitleSchema), async (req, res, next) => {
+exports.movieRouter.post('/admin/:id/subtitles', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR]), (0, validation_middleware_1.validate)(movie_dto_1.AddSubtitleSchema), async (req, res, next) => {
     try {
         const sub = await movie_service_1.MovieService.addSubtitle(req.params.id, req.body);
         return response_1.ResponseUtil.success(res, sub, 201);
@@ -111,7 +112,7 @@ exports.movieRouter.post('/admin/:id/subtitles', auth_middleware_1.authenticate,
     }
 });
 // Add Audio Track
-exports.movieRouter.post('/admin/:id/audio', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR']), (0, validation_middleware_1.validate)(movie_dto_1.AddAudioTrackSchema), async (req, res, next) => {
+exports.movieRouter.post('/admin/:id/audio', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR]), (0, validation_middleware_1.validate)(movie_dto_1.AddAudioTrackSchema), async (req, res, next) => {
     try {
         const audio = await movie_service_1.MovieService.addAudioTrack(req.params.id, req.body);
         return response_1.ResponseUtil.success(res, audio, 201);

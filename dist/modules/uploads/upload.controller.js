@@ -11,12 +11,13 @@ const response_1 = require("../../core/response");
 const validation_middleware_1 = require("../../middleware/validation.middleware");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
 const upload_dto_1 = require("./upload.dto");
+const enums_1 = require("../../core/enums");
 const memoryUpload = (0, multer_1.default)({
     storage: multer_1.default.memoryStorage(),
     limits: { fileSize: 100 * 1024 * 1024 }, // Max 100MB per chunk
 });
 exports.uploadRouter = (0, express_1.Router)();
-exports.uploadRouter.use(auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'UPLOADER']));
+exports.uploadRouter.use(auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR, enums_1.AdminRole.UPLOADER]));
 // Initiate Multipart Upload
 exports.uploadRouter.post('/initiate', (0, validation_middleware_1.validate)(upload_dto_1.InitiateUploadSchema), async (req, res, next) => {
     try {

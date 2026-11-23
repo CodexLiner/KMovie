@@ -7,6 +7,7 @@ const crypto_1 = require("../../core/crypto");
 const config_1 = require("../../config");
 const errors_1 = require("../../core/errors");
 const logger_1 = require("../../core/logger");
+const enums_1 = require("../../core/enums");
 class PlaybackService {
     static async createSession(userId, movieId, deviceId, ipAddress, userAgent) {
         // 1. Verify Movie exists and is LIVE
@@ -15,7 +16,7 @@ class PlaybackService {
             throw new errors_1.NotFoundError('Movie not found');
         }
         const movie = movieRes.rows[0];
-        if (movie.status !== 'LIVE') {
+        if (movie.status !== enums_1.MovieStatus.LIVE) {
             throw new errors_1.ForbiddenError('This title is currently not available for streaming');
         }
         // 2. Validate Entitlement / Premium Access
@@ -24,7 +25,7 @@ class PlaybackService {
             throw new errors_1.UnauthorizedError('User account not found');
         }
         const user = userRes.rows[0];
-        if (user.status === 'SUSPENDED') {
+        if (user.status === enums_1.UserStatus.SUSPENDED) {
             throw new errors_1.ForbiddenError('Account is suspended');
         }
         if (movie.is_premium && !user.is_premium) {
@@ -33,8 +34,8 @@ class PlaybackService {
         // 3. Concurrency Limits Check
         const heartbeatThreshold = new Date(Date.now() - config_1.config.playback.heartbeatTimeoutSeconds * 1000);
         const activeSessionsRes = await pool_1.Database.query(`SELECT * FROM playback_sessions 
-       WHERE user_id = $1 AND status = 'ACTIVE' AND last_heartbeat_at >= $2
-       ORDER BY last_heartbeat_at ASC`, [userId, heartbeatThreshold]);
+       WHERE user_id = $1 AND status = $2 AND last_heartbeat_at >= $3
+       ORDER BY last_heartbeat_at ASC`, [userId, enums_1.PlaybackSessionStatus.ACTIVE, heartbeatThreshold]);
         const activeSessions = activeSessionsRes.rows;
         const maxAllowed = user.max_concurrent_streams || config_1.config.playback.maxConcurrentStreams;
         // Check if the current device already owns an active session (reuse or replace)
@@ -42,7 +43,7 @@ class PlaybackService {
         if (!existingDeviceSession && activeSessions.length >= maxAllowed) {
             // Auto-terminate the oldest idle session to provide seamless UX across user devices
             const oldestSession = activeSessions[0];
-            await pool_1.Database.query(`UPDATE playback_sessions SET status = 'REVOKED' WHERE id = $1`, [oldestSession.id]);
+            await pool_1.Database.query(`UPDATE playback_sessions SET status = $1 WHERE id = $2`, [enums_1.PlaybackSessionStatus.REVOKED, oldestSession.id]);
             logger_1.logger.info(`Terminated oldest session ${oldestSession.id} due to concurrent stream limit`);
         }
         // 4. Retrieve resume position from watch history
@@ -54,13 +55,14 @@ class PlaybackService {
         await pool_1.Database.query(`INSERT INTO playback_sessions 
         (session_token, user_id, movie_id, device_id, ip_address, user_agent, 
          status, current_position_seconds, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'ACTIVE', $7, $8)`, [
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [
             sessionToken,
             userId,
             movieId,
             deviceId,
             ipAddress,
             userAgent || null,
+            enums_1.PlaybackSessionStatus.ACTIVE,
             resumePositionSeconds,
             sessionExpiresAt,
         ]);
@@ -83,18 +85,18 @@ class PlaybackService {
             throw new errors_1.UnauthorizedError('Invalid playback session');
         }
         const session = res.rows[0];
-        if (session.status !== 'ACTIVE') {
+        if (session.status !== enums_1.PlaybackSessionStatus.ACTIVE) {
             throw new errors_1.ForbiddenError(`Playback session is ${session.status.toLowerCase()}`);
         }
         if (new Date(session.expires_at) < new Date()) {
-            await pool_1.Database.query(`UPDATE playback_sessions SET status = 'EXPIRED' WHERE id = $1`, [session.id]);
+            await pool_1.Database.query(`UPDATE playback_sessions SET status = $1 WHERE id = $2`, [enums_1.PlaybackSessionStatus.EXPIRED, session.id]);
             throw new errors_1.ForbiddenError('Playback session has expired');
         }
-        if (session.movie_status !== 'LIVE') {
-            await pool_1.Database.query(`UPDATE playback_sessions SET status = 'REVOKED' WHERE id = $1`, [session.id]);
+        if (session.movie_status !== enums_1.MovieStatus.LIVE) {
+            await pool_1.Database.query(`UPDATE playback_sessions SET status = $1 WHERE id = $2`, [enums_1.PlaybackSessionStatus.REVOKED, session.id]);
             throw new errors_1.ForbiddenError('Movie has been unpublished');
         }
-        if (session.user_status === 'SUSPENDED') {
+        if (session.user_status === enums_1.UserStatus.SUSPENDED) {
             throw new errors_1.ForbiddenError('User account suspended');
         }
         return session;
@@ -114,7 +116,6 @@ class PlaybackService {
             const trimmed = line.trim();
             if (!trimmed || trimmed.startsWith('#'))
                 return line;
-            // It's a rendition URI
             return `/api/v1/playback/stream/${sessionToken}/${trimmed}`;
         });
         return rewritten.join('\n');
@@ -138,12 +139,10 @@ class PlaybackService {
         const rewritten = lines.map((line) => {
             const trimmed = line.trim();
             if (trimmed.startsWith('#EXT-X-KEY')) {
-                // Rewrite URI in key tag to authenticated endpoint with session token
                 return trimmed.replace(/URI="[^"]+"/, `URI="/api/v1/playback/keys/${keyId}?token=${sessionToken}"`);
             }
             if (!trimmed || trimmed.startsWith('#'))
                 return line;
-            // Media segment filename
             return `/api/v1/playback/stream/${sessionToken}/${renditionLabel}/${trimmed}`;
         });
         return rewritten.join('\n');
@@ -187,7 +186,7 @@ class PlaybackService {
     }
     // Terminate Playback Session
     static async terminateSession(sessionToken) {
-        await pool_1.Database.query(`UPDATE playback_sessions SET status = 'TERMINATED' WHERE session_token = $1`, [sessionToken]);
+        await pool_1.Database.query(`UPDATE playback_sessions SET status = $1 WHERE session_token = $2`, [enums_1.PlaybackSessionStatus.TERMINATED, sessionToken]);
         return { message: 'Playback session ended' };
     }
 }

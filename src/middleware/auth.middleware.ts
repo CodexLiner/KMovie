@@ -2,13 +2,14 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
 import { UnauthorizedError, ForbiddenError } from '../core/errors';
+import { AdminRole, PrincipalType } from '../core/enums';
 
-export type AdminRole = 'SUPER_ADMIN' | 'ADMIN' | 'EDITOR' | 'UPLOADER';
+export { AdminRole, PrincipalType };
 
 export interface TokenPayload {
   sub: string;
   email: string;
-  type: 'ADMIN' | 'USER';
+  type: PrincipalType | 'ADMIN' | 'USER';
   role?: AdminRole;
   isPremium?: boolean;
   deviceId?: string;
@@ -43,9 +44,9 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export function requireAdmin(allowedRoles?: AdminRole[]) {
+export function requireAdmin(allowedRoles?: (AdminRole | string)[]) {
   return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.user || req.user.type !== 'ADMIN') {
+    if (!req.user || req.user.type !== PrincipalType.ADMIN) {
       return next(new ForbiddenError('Administrative access required'));
     }
 
@@ -63,9 +64,8 @@ export function requireAdmin(allowedRoles?: AdminRole[]) {
 }
 
 export function requireSubscriber(req: Request, res: Response, next: NextFunction) {
-  if (!req.user || req.user.type !== 'USER') {
+  if (!req.user || req.user.type !== PrincipalType.USER) {
     return next(new ForbiddenError('Subscriber access required'));
   }
   next();
 }
-

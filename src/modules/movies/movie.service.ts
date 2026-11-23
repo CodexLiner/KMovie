@@ -1,9 +1,10 @@
 import { Database } from '../../database/pool';
 import { NotFoundError, ConflictError } from '../../core/errors';
 import { AuditService } from '../audit/audit.service';
+import { MovieStatus, AuditAction, AuditEntityType } from '../../core/enums';
 
 export interface MovieFilters {
-  status?: string;
+  status?: MovieStatus | string;
   genreSlug?: string;
   language?: string;
   year?: number;
@@ -31,7 +32,7 @@ export class MovieService {
         `INSERT INTO movies 
           (title, original_title, overview, release_date, runtime_minutes, 
            original_language, age_rating, director, imdb_id, is_featured, is_premium, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'DRAFT')
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING *`,
         [
           data.title,
@@ -45,6 +46,7 @@ export class MovieService {
           data.imdbId || null,
           data.isFeatured || false,
           data.isPremium || false,
+          MovieStatus.DRAFT,
         ]
       );
 
@@ -63,8 +65,8 @@ export class MovieService {
 
       await AuditService.log({
         adminId,
-        action: 'MOVIE_CREATE',
-        entityType: 'MOVIE',
+        action: AuditAction.MOVIE_CREATE,
+        entityType: AuditEntityType.MOVIE,
         entityId: movie.id,
         ipAddress,
         userAgent,
@@ -88,7 +90,7 @@ export class MovieService {
        FROM movies m
        LEFT JOIN movie_assets p_asset ON m.poster_asset_id = p_asset.id
        LEFT JOIN movie_assets b_asset ON m.backdrop_asset_id = b_asset.id
-       WHERE m.id = $1 ${publishedOnly ? "AND m.status = 'LIVE'" : ''}`,
+       WHERE m.id = $1 ${publishedOnly ? `AND m.status = '${MovieStatus.LIVE}'` : ''}`,
       [id]
     );
 
@@ -209,8 +211,8 @@ export class MovieService {
 
       await AuditService.log({
         adminId,
-        action: 'MOVIE_UPDATE',
-        entityType: 'MOVIE',
+        action: AuditAction.MOVIE_UPDATE,
+        entityType: AuditEntityType.MOVIE,
         entityId: id,
         ipAddress,
         userAgent,
@@ -239,8 +241,8 @@ export class MovieService {
 
     await AuditService.log({
       adminId,
-      action: 'MOVIE_DELETE',
-      entityType: 'MOVIE',
+      action: AuditAction.MOVIE_DELETE,
+      entityType: AuditEntityType.MOVIE,
       entityId: id,
       ipAddress,
       userAgent,
@@ -259,7 +261,7 @@ export class MovieService {
     const params: any[] = [];
 
     if (publishedOnly) {
-      conditions.push("m.status = 'LIVE'");
+      conditions.push(`m.status = '${MovieStatus.LIVE}'`);
     } else if (filters.status) {
       params.push(filters.status);
       conditions.push(`m.status = $${params.length}`);
@@ -352,4 +354,3 @@ export class MovieService {
     return res.rows[0];
   }
 }
-

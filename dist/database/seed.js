@@ -4,6 +4,7 @@ exports.seedDatabase = seedDatabase;
 const pool_1 = require("./pool");
 const crypto_1 = require("../core/crypto");
 const logger_1 = require("../core/logger");
+const enums_1 = require("../core/enums");
 async function seedDatabase() {
     logger_1.logger.info('Starting database seeding...');
     // 1. Seed Super Admin
@@ -12,7 +13,7 @@ async function seedDatabase() {
     if (!existingAdmin.rowCount || existingAdmin.rowCount === 0) {
         const passHash = await crypto_1.CryptoUtil.hashPassword('SuperAdminSecret123!');
         await pool_1.Database.query(`INSERT INTO administrators (email, password_hash, full_name, role, is_active)
-       VALUES ($1, $2, $3, 'SUPER_ADMIN', TRUE)`, [adminEmail, passHash, 'Primary Super Administrator']);
+       VALUES ($1, $2, $3, $4, TRUE)`, [adminEmail, passHash, 'Primary Super Administrator', enums_1.AdminRole.SUPER_ADMIN]);
         logger_1.logger.info(`Seeded Super Admin: ${adminEmail}`);
     }
     // 2. Seed Default Genres
@@ -47,8 +48,8 @@ async function seedDatabase() {
     const existingUser = await pool_1.Database.query('SELECT id FROM users WHERE email = $1', [userEmail]);
     if (!existingUser.rowCount || existingUser.rowCount === 0) {
         const userPassHash = await crypto_1.CryptoUtil.hashPassword('ViewerSecret123!');
-        await pool_1.Database.query(`INSERT INTO users (email, password_hash, full_name, is_premium)
-       VALUES ($1, $2, $3, TRUE)`, [userEmail, userPassHash, 'Premium Test Viewer']);
+        await pool_1.Database.query(`INSERT INTO users (email, password_hash, full_name, is_premium, status)
+       VALUES ($1, $2, $3, TRUE, $4)`, [userEmail, userPassHash, 'Premium Test Viewer', enums_1.UserStatus.ACTIVE]);
         logger_1.logger.info(`Seeded Test Viewer: ${userEmail}`);
     }
     logger_1.logger.info('Database seeding completed.');

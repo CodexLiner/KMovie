@@ -2,13 +2,14 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.publishingRouter = void 0;
 const express_1 = require("express");
-const zod_1 = require("zod");
 const publishing_service_1 = require("./publishing.service");
 const response_1 = require("../../core/response");
 const validation_middleware_1 = require("../../middleware/validation.middleware");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
+const enums_1 = require("../../core/enums");
+const zod_1 = require("zod");
 exports.publishingRouter = (0, express_1.Router)();
-exports.publishingRouter.use(auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN']));
+exports.publishingRouter.use(auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN]));
 const SchedulePublishSchema = zod_1.z.object({
     scheduledAt: zod_1.z.string().datetime(),
 });

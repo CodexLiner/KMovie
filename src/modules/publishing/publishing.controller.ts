@@ -1,13 +1,14 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { z } from 'zod';
 import { PublishingService } from './publishing.service';
 import { ResponseUtil } from '../../core/response';
 import { validate } from '../../middleware/validation.middleware';
 import { authenticate, requireAdmin } from '../../middleware/auth.middleware';
+import { AdminRole } from '../../core/enums';
+import { z } from 'zod';
 
 export const publishingRouter = Router();
 
-publishingRouter.use(authenticate, requireAdmin(['SUPER_ADMIN', 'ADMIN']));
+publishingRouter.use(authenticate, requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN]));
 
 const SchedulePublishSchema = z.object({
   scheduledAt: z.string().datetime(),
@@ -106,4 +107,3 @@ publishingRouter.post('/:id/restore', async (req: Request, res: Response, next: 
     next(err);
   }
 });
-

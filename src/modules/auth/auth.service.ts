@@ -9,7 +9,15 @@ import {
   NotFoundError,
 } from '../../core/errors';
 import { AuditService } from '../audit/audit.service';
-import { TokenPayload, AdminRole } from '../../middleware/auth.middleware';
+import { TokenPayload } from '../../middleware/auth.middleware';
+import {
+  AdminRole,
+  PrincipalType,
+  UserStatus,
+  AuditAction,
+  AuditEntityType,
+  PlaybackSessionStatus,
+} from '../../core/enums';
 
 export class AuthService {
   private static generateAccessToken(payload: Omit<TokenPayload, 'iat' | 'exp'>): string {
@@ -71,7 +79,7 @@ export class AuthService {
     const accessToken = this.generateAccessToken({
       sub: admin.id,
       email: admin.email,
-      type: 'ADMIN',
+      type: PrincipalType.ADMIN,
       role: admin.role,
     });
 
@@ -79,8 +87,8 @@ export class AuthService {
 
     await AuditService.log({
       adminId: admin.id,
-      action: 'ADMIN_LOGIN',
-      entityType: 'ADMINISTRATOR',
+      action: AuditAction.ADMIN_LOGIN,
+      entityType: AuditEntityType.ADMINISTRATOR,
       entityId: admin.id,
       ipAddress,
       userAgent,
@@ -122,9 +130,9 @@ export class AuthService {
 
     const userRes = await Database.query(
       `INSERT INTO users (email, password_hash, full_name, status, is_premium)
-       VALUES ($1, $2, $3, 'ACTIVE', FALSE)
+       VALUES ($1, $2, $3, $4, FALSE)
        RETURNING id, email, full_name, status, is_premium`,
-      [normalizedEmail, passwordHash, data.fullName || null]
+      [normalizedEmail, passwordHash, data.fullName || null, UserStatus.ACTIVE]
     );
 
     const user = userRes.rows[0];
@@ -141,7 +149,7 @@ export class AuthService {
     const accessToken = this.generateAccessToken({
       sub: user.id,
       email: user.email,
-      type: 'USER',
+      type: PrincipalType.USER,
       isPremium: user.is_premium,
       deviceId: data.deviceId,
     });
@@ -179,7 +187,7 @@ export class AuthService {
 
     const user = userRes.rows[0];
 
-    if (user.status === 'SUSPENDED') {
+    if (user.status === UserStatus.SUSPENDED) {
       throw new ForbiddenError('Your account has been suspended. Please contact support.');
     }
 
@@ -200,7 +208,7 @@ export class AuthService {
     const accessToken = this.generateAccessToken({
       sub: user.id,
       email: user.email,
-      type: 'USER',
+      type: PrincipalType.USER,
       isPremium: user.is_premium,
       deviceId: data.deviceId,
     });
@@ -246,7 +254,7 @@ export class AuthService {
       throw new UnauthorizedError('Refresh token has expired');
     }
 
-    if (tokenRecord.user_status === 'SUSPENDED' || tokenRecord.admin_active === false) {
+    if (tokenRecord.user_status === UserStatus.SUSPENDED || tokenRecord.admin_active === false) {
       throw new ForbiddenError('Account is deactivated or suspended');
     }
 
@@ -262,14 +270,14 @@ export class AuthService {
       newAccessToken = this.generateAccessToken({
         sub: tokenRecord.user_id,
         email: tokenRecord.admin_email,
-        type: 'ADMIN',
+        type: PrincipalType.ADMIN,
         role: tokenRecord.admin_role,
       });
     } else {
       newAccessToken = this.generateAccessToken({
         sub: tokenRecord.user_id,
         email: tokenRecord.user_email,
-        type: 'USER',
+        type: PrincipalType.USER,
         isPremium: tokenRecord.is_premium,
         deviceId,
       });
@@ -292,9 +300,9 @@ export class AuthService {
 
     // Terminate active playback sessions for this device
     await Database.query(
-      `UPDATE playback_sessions SET status = 'TERMINATED' 
-       WHERE user_id = $1 AND device_id = $2 AND status = 'ACTIVE'`,
-      [userId, deviceId]
+      `UPDATE playback_sessions SET status = $1 
+       WHERE user_id = $2 AND device_id = $3 AND status = $4`,
+      [PlaybackSessionStatus.TERMINATED, userId, deviceId, PlaybackSessionStatus.ACTIVE]
     );
   }
 
@@ -302,7 +310,7 @@ export class AuthService {
   static async updateUserStatus(
     adminId: string,
     targetUserId: string,
-    status: 'ACTIVE' | 'SUSPENDED',
+    status: UserStatus,
     reason: string | undefined,
     ipAddress: string,
     userAgent?: string
@@ -318,22 +326,22 @@ export class AuthService {
       [status, targetUserId]
     );
 
-    if (status === 'SUSPENDED') {
+    if (status === UserStatus.SUSPENDED) {
       // Invalidate all active refresh tokens & playback sessions immediately
       await Database.query(
         `UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND revoked_at IS NULL`,
         [targetUserId]
       );
       await Database.query(
-        `UPDATE playback_sessions SET status = 'REVOKED' WHERE user_id = $1 AND status = 'ACTIVE'`,
-        [targetUserId]
+        `UPDATE playback_sessions SET status = $1 WHERE user_id = $2 AND status = $3`,
+        [PlaybackSessionStatus.REVOKED, targetUserId, PlaybackSessionStatus.ACTIVE]
       );
     }
 
     await AuditService.log({
       adminId,
-      action: status === 'SUSPENDED' ? 'USER_SUSPEND' : 'USER_ACTIVATE',
-      entityType: 'USER',
+      action: status === UserStatus.SUSPENDED ? AuditAction.USER_SUSPEND : AuditAction.USER_ACTIVATE,
+      entityType: AuditEntityType.USER,
       entityId: targetUserId,
       ipAddress,
       userAgent,

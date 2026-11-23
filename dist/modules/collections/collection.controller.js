@@ -7,6 +7,7 @@ const collection_service_1 = require("./collection.service");
 const response_1 = require("../../core/response");
 const validation_middleware_1 = require("../../middleware/validation.middleware");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
+const enums_1 = require("../../core/enums");
 exports.collectionRouter = (0, express_1.Router)();
 const CreateCollectionSchema = zod_1.z.object({
     title: zod_1.z.string().min(1).max(200),
@@ -60,7 +61,7 @@ exports.collectionRouter.get('/public/:slug', async (req, res, next) => {
     }
 });
 // --- Admin Collection Management ---
-exports.collectionRouter.post('/admin', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR']), (0, validation_middleware_1.validate)(CreateCollectionSchema), async (req, res, next) => {
+exports.collectionRouter.post('/admin', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR]), (0, validation_middleware_1.validate)(CreateCollectionSchema), async (req, res, next) => {
     try {
         const col = await collection_service_1.CollectionService.createCollection(req.body);
         return response_1.ResponseUtil.success(res, col, 201);
@@ -69,7 +70,7 @@ exports.collectionRouter.post('/admin', auth_middleware_1.authenticate, (0, auth
         next(err);
     }
 });
-exports.collectionRouter.post('/admin/:id/movies', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR']), (0, validation_middleware_1.validate)(AddCollectionMovieSchema), async (req, res, next) => {
+exports.collectionRouter.post('/admin/:id/movies', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR]), (0, validation_middleware_1.validate)(AddCollectionMovieSchema), async (req, res, next) => {
     try {
         const result = await collection_service_1.CollectionService.addMovieToCollection(req.params.id, req.body.movieId, req.body.sortOrder);
         return response_1.ResponseUtil.success(res, result, 200);
@@ -78,7 +79,7 @@ exports.collectionRouter.post('/admin/:id/movies', auth_middleware_1.authenticat
         next(err);
     }
 });
-exports.collectionRouter.delete('/admin/:id/movies/:movieId', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR']), async (req, res, next) => {
+exports.collectionRouter.delete('/admin/:id/movies/:movieId', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR]), async (req, res, next) => {
     try {
         const result = await collection_service_1.CollectionService.removeMovieFromCollection(req.params.id, req.params.movieId);
         return response_1.ResponseUtil.success(res, result, 200);

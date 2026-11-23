@@ -1,6 +1,7 @@
 import { Database } from './pool';
 import { CryptoUtil } from '../core/crypto';
 import { logger } from '../core/logger';
+import { AdminRole, UserStatus } from '../core/enums';
 
 export async function seedDatabase() {
   logger.info('Starting database seeding...');
@@ -12,8 +13,8 @@ export async function seedDatabase() {
     const passHash = await CryptoUtil.hashPassword('SuperAdminSecret123!');
     await Database.query(
       `INSERT INTO administrators (email, password_hash, full_name, role, is_active)
-       VALUES ($1, $2, $3, 'SUPER_ADMIN', TRUE)`,
-      [adminEmail, passHash, 'Primary Super Administrator']
+       VALUES ($1, $2, $3, $4, TRUE)`,
+      [adminEmail, passHash, 'Primary Super Administrator', AdminRole.SUPER_ADMIN]
     );
     logger.info(`Seeded Super Admin: ${adminEmail}`);
   }
@@ -56,9 +57,9 @@ export async function seedDatabase() {
   if (!existingUser.rowCount || existingUser.rowCount === 0) {
     const userPassHash = await CryptoUtil.hashPassword('ViewerSecret123!');
     await Database.query(
-      `INSERT INTO users (email, password_hash, full_name, is_premium)
-       VALUES ($1, $2, $3, TRUE)`,
-      [userEmail, userPassHash, 'Premium Test Viewer']
+      `INSERT INTO users (email, password_hash, full_name, is_premium, status)
+       VALUES ($1, $2, $3, TRUE, $4)`,
+      [userEmail, userPassHash, 'Premium Test Viewer', UserStatus.ACTIVE]
     );
     logger.info(`Seeded Test Viewer: ${userEmail}`);
   }
@@ -74,4 +75,3 @@ if (require.main === module) {
       process.exit(1);
     });
 }
-

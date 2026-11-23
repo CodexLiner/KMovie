@@ -1,10 +1,11 @@
 import { Database } from '../../database/pool';
 import { logger } from '../../core/logger';
+import { AuditAction, AuditEntityType } from '../../core/enums';
 
 export interface AuditLogEntry {
   adminId: string;
-  action: string;
-  entityType: string;
+  action: AuditAction | string;
+  entityType: AuditEntityType | string;
   entityId: string;
   ipAddress: string;
   userAgent?: string;
@@ -93,4 +94,3 @@ export class AuditService {
     };
   }
 }
-

@@ -9,6 +9,7 @@ import {
   StreamLimitError,
 } from '../../core/errors';
 import { logger } from '../../core/logger';
+import { MovieStatus, UserStatus, PlaybackSessionStatus } from '../../core/enums';
 
 export class PlaybackService {
   static async createSession(
@@ -25,7 +26,7 @@ export class PlaybackService {
     }
     const movie = movieRes.rows[0];
 
-    if (movie.status !== 'LIVE') {
+    if (movie.status !== MovieStatus.LIVE) {
       throw new ForbiddenError('This title is currently not available for streaming');
     }
 
@@ -36,7 +37,7 @@ export class PlaybackService {
     }
     const user = userRes.rows[0];
 
-    if (user.status === 'SUSPENDED') {
+    if (user.status === UserStatus.SUSPENDED) {
       throw new ForbiddenError('Account is suspended');
     }
 
@@ -48,9 +49,9 @@ export class PlaybackService {
     const heartbeatThreshold = new Date(Date.now() - config.playback.heartbeatTimeoutSeconds * 1000);
     const activeSessionsRes = await Database.query(
       `SELECT * FROM playback_sessions 
-       WHERE user_id = $1 AND status = 'ACTIVE' AND last_heartbeat_at >= $2
+       WHERE user_id = $1 AND status = $2 AND last_heartbeat_at >= $3
        ORDER BY last_heartbeat_at ASC`,
-      [userId, heartbeatThreshold]
+      [userId, PlaybackSessionStatus.ACTIVE, heartbeatThreshold]
     );
 
     const activeSessions = activeSessionsRes.rows;
@@ -63,8 +64,8 @@ export class PlaybackService {
       // Auto-terminate the oldest idle session to provide seamless UX across user devices
       const oldestSession = activeSessions[0];
       await Database.query(
-        `UPDATE playback_sessions SET status = 'REVOKED' WHERE id = $1`,
-        [oldestSession.id]
+        `UPDATE playback_sessions SET status = $1 WHERE id = $2`,
+        [PlaybackSessionStatus.REVOKED, oldestSession.id]
       );
       logger.info(`Terminated oldest session ${oldestSession.id} due to concurrent stream limit`);
     }
@@ -84,7 +85,7 @@ export class PlaybackService {
       `INSERT INTO playback_sessions 
         (session_token, user_id, movie_id, device_id, ip_address, user_agent, 
          status, current_position_seconds, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'ACTIVE', $7, $8)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         sessionToken,
         userId,
@@ -92,6 +93,7 @@ export class PlaybackService {
         deviceId,
         ipAddress,
         userAgent || null,
+        PlaybackSessionStatus.ACTIVE,
         resumePositionSeconds,
         sessionExpiresAt,
       ]
@@ -123,21 +125,21 @@ export class PlaybackService {
 
     const session = res.rows[0];
 
-    if (session.status !== 'ACTIVE') {
+    if (session.status !== PlaybackSessionStatus.ACTIVE) {
       throw new ForbiddenError(`Playback session is ${session.status.toLowerCase()}`);
     }
 
     if (new Date(session.expires_at) < new Date()) {
-      await Database.query(`UPDATE playback_sessions SET status = 'EXPIRED' WHERE id = $1`, [session.id]);
+      await Database.query(`UPDATE playback_sessions SET status = $1 WHERE id = $2`, [PlaybackSessionStatus.EXPIRED, session.id]);
       throw new ForbiddenError('Playback session has expired');
     }
 
-    if (session.movie_status !== 'LIVE') {
-      await Database.query(`UPDATE playback_sessions SET status = 'REVOKED' WHERE id = $1`, [session.id]);
+    if (session.movie_status !== MovieStatus.LIVE) {
+      await Database.query(`UPDATE playback_sessions SET status = $1 WHERE id = $2`, [PlaybackSessionStatus.REVOKED, session.id]);
       throw new ForbiddenError('Movie has been unpublished');
     }
 
-    if (session.user_status === 'SUSPENDED') {
+    if (session.user_status === UserStatus.SUSPENDED) {
       throw new ForbiddenError('User account suspended');
     }
 
@@ -161,7 +163,6 @@ export class PlaybackService {
     const rewritten = lines.map((line) => {
       const trimmed = line.trim();
       if (!trimmed || trimmed.startsWith('#')) return line;
-      // It's a rendition URI
       return `/api/v1/playback/stream/${sessionToken}/${trimmed}`;
     });
 
@@ -199,7 +200,6 @@ export class PlaybackService {
     const rewritten = lines.map((line) => {
       const trimmed = line.trim();
       if (trimmed.startsWith('#EXT-X-KEY')) {
-        // Rewrite URI in key tag to authenticated endpoint with session token
         return trimmed.replace(
           /URI="[^"]+"/,
           `URI="/api/v1/playback/keys/${keyId}?token=${sessionToken}"`
@@ -207,7 +207,6 @@ export class PlaybackService {
       }
       if (!trimmed || trimmed.startsWith('#')) return line;
 
-      // Media segment filename
       return `/api/v1/playback/stream/${sessionToken}/${renditionLabel}/${trimmed}`;
     });
 
@@ -278,10 +277,9 @@ export class PlaybackService {
   // Terminate Playback Session
   static async terminateSession(sessionToken: string) {
     await Database.query(
-      `UPDATE playback_sessions SET status = 'TERMINATED' WHERE session_token = $1`,
-      [sessionToken]
+      `UPDATE playback_sessions SET status = $1 WHERE session_token = $2`,
+      [PlaybackSessionStatus.TERMINATED, sessionToken]
     );
     return { message: 'Playback session ended' };
   }
 }
-

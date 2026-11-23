@@ -4,6 +4,7 @@ import { TMDBService } from './tmdb.service';
 import { ResponseUtil } from '../../core/response';
 import { validate } from '../../middleware/validation.middleware';
 import { authenticate, requireAdmin } from '../../middleware/auth.middleware';
+import { AdminRole } from '../../core/enums';
 
 export const tmdbRouter = Router();
 
@@ -12,7 +13,7 @@ const TMDBImportSchema = z.object({
 });
 
 // All TMDB routes are restricted to Admin/Editor
-tmdbRouter.use(authenticate, requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR']));
+tmdbRouter.use(authenticate, requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]));
 
 // Search TMDB
 tmdbRouter.get('/search', async (req: Request, res: Response, next: NextFunction) => {
@@ -75,4 +76,3 @@ tmdbRouter.post('/refresh/:movieId', async (req: Request, res: Response, next: N
     next(err);
   }
 });
-

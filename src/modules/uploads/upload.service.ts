@@ -7,6 +7,7 @@ import {
   UnprocessableEntityError,
 } from '../../core/errors';
 import { VideoProcessService } from '../processing/processing.service';
+import { MovieStatus, UploadJobStatus, AuditAction, AuditEntityType } from '../../core/enums';
 
 export class UploadService {
   static async initiateUpload(
@@ -30,8 +31,8 @@ export class UploadService {
     // 2. Prevent duplicate upload jobs for the same movie
     const activeJobRes = await Database.query(
       `SELECT id FROM upload_jobs 
-       WHERE movie_id = $1 AND status IN ('INITIALIZED', 'UPLOADING') AND expires_at > CURRENT_TIMESTAMP`,
-      [data.movieId]
+       WHERE movie_id = $1 AND status IN ($2, $3) AND expires_at > CURRENT_TIMESTAMP`,
+      [data.movieId, UploadJobStatus.INITIALIZED, UploadJobStatus.UPLOADING]
     );
     if (activeJobRes.rowCount && activeJobRes.rowCount > 0) {
       throw new ConflictError('An active upload job is already in progress for this movie');
@@ -44,7 +45,7 @@ export class UploadService {
     const jobRes = await Database.query(
       `INSERT INTO upload_jobs 
         (movie_id, admin_id, file_name, file_size_bytes, mime_type, total_parts, status, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'INITIALIZED', $7)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
       [
         data.movieId,
@@ -53,6 +54,7 @@ export class UploadService {
         data.fileSizeBytes,
         data.mimeType,
         data.totalParts,
+        UploadJobStatus.INITIALIZED,
         expiresAt,
       ]
     );
@@ -60,12 +62,12 @@ export class UploadService {
     const job = jobRes.rows[0];
 
     // Transition movie status to UPLOADING
-    await Database.query(`UPDATE movies SET status = 'UPLOADING' WHERE id = $1`, [data.movieId]);
+    await Database.query(`UPDATE movies SET status = $1 WHERE id = $2`, [MovieStatus.UPLOADING, data.movieId]);
 
     await AuditService.log({
       adminId,
-      action: 'VIDEO_UPLOAD_INITIATE',
-      entityType: 'UPLOAD_JOB',
+      action: AuditAction.VIDEO_UPLOAD_INITIATE,
+      entityType: AuditEntityType.UPLOAD_JOB,
       entityId: job.id,
       ipAddress,
       userAgent,
@@ -92,7 +94,7 @@ export class UploadService {
     }
 
     const job = jobRes.rows[0];
-    if (job.status !== 'INITIALIZED' && job.status !== 'UPLOADING') {
+    if (job.status !== UploadJobStatus.INITIALIZED && job.status !== UploadJobStatus.UPLOADING) {
       throw new ConflictError(`Cannot upload part. Job status is ${job.status}`);
     }
 
@@ -110,9 +112,9 @@ export class UploadService {
     // Update job progress
     await Database.query(
       `UPDATE upload_jobs 
-       SET uploaded_parts = uploaded_parts + 1, status = 'UPLOADING', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
-      [uploadJobId]
+       SET uploaded_parts = uploaded_parts + 1, status = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [UploadJobStatus.UPLOADING, uploadJobId]
     );
 
     return { uploadJobId, partNumber, status: 'CHUNK_STORED' };
@@ -160,8 +162,8 @@ export class UploadService {
     // Verify SHA-256 if provided
     if (expectedSha256 && expectedSha256.toLowerCase() !== sha256.toLowerCase()) {
       await Database.query(
-        `UPDATE upload_jobs SET status = 'FAILED', error_message = 'SHA-256 checksum mismatch' WHERE id = $1`,
-        [uploadJobId]
+        `UPDATE upload_jobs SET status = $1, error_message = 'SHA-256 checksum mismatch' WHERE id = $2`,
+        [UploadJobStatus.FAILED, uploadJobId]
       );
       throw new UnprocessableEntityError('File integrity verification failed: Checksum mismatch');
     }
@@ -169,9 +171,9 @@ export class UploadService {
     // Mark upload job completed
     await Database.query(
       `UPDATE upload_jobs 
-       SET status = 'COMPLETED', sha256_checksum = $1, updated_at = CURRENT_TIMESTAMP 
-       WHERE id = $2`,
-      [sha256, uploadJobId]
+       SET status = $1, sha256_checksum = $2, updated_at = CURRENT_TIMESTAMP 
+       WHERE id = $3`,
+      [UploadJobStatus.COMPLETED, sha256, uploadJobId]
     );
 
     // Register video file in video_files
@@ -188,8 +190,8 @@ export class UploadService {
 
     // Transition movie status to PROCESSING
     await Database.query(
-      `UPDATE movies SET status = 'PROCESSING', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [job.movie_id]
+      `UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+      [MovieStatus.PROCESSING, job.movie_id]
     );
 
     // Queue video processing job
@@ -202,8 +204,8 @@ export class UploadService {
 
     await AuditService.log({
       adminId,
-      action: 'VIDEO_UPLOAD_COMPLETE',
-      entityType: 'UPLOAD_JOB',
+      action: AuditAction.VIDEO_UPLOAD_COMPLETE,
+      entityType: AuditEntityType.UPLOAD_JOB,
       entityId: uploadJobId,
       ipAddress,
       userAgent,
@@ -214,7 +216,7 @@ export class UploadService {
       message: 'Upload completed and verified. Transcoding queued.',
       uploadJobId,
       processingJobId: processingJob.id,
-      status: 'PROCESSING',
+      status: MovieStatus.PROCESSING,
     };
   }
 
@@ -230,13 +232,13 @@ export class UploadService {
     }
     const job = jobRes.rows[0];
 
-    await Database.query(`UPDATE upload_jobs SET status = 'CANCELLED' WHERE id = $1`, [uploadJobId]);
-    await Database.query(`UPDATE movies SET status = 'DRAFT' WHERE id = $1`, [job.movie_id]);
+    await Database.query(`UPDATE upload_jobs SET status = $1 WHERE id = $2`, [UploadJobStatus.CANCELLED, uploadJobId]);
+    await Database.query(`UPDATE movies SET status = $1 WHERE id = $2`, [MovieStatus.DRAFT, job.movie_id]);
 
     await AuditService.log({
       adminId,
-      action: 'VIDEO_UPLOAD_CANCEL',
-      entityType: 'UPLOAD_JOB',
+      action: AuditAction.VIDEO_UPLOAD_CANCEL,
+      entityType: AuditEntityType.UPLOAD_JOB,
       entityId: uploadJobId,
       ipAddress,
       userAgent,
@@ -245,4 +247,3 @@ export class UploadService {
     return { message: 'Upload cancelled successfully' };
   }
 }
-

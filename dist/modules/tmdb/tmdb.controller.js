@@ -7,12 +7,13 @@ const tmdb_service_1 = require("./tmdb.service");
 const response_1 = require("../../core/response");
 const validation_middleware_1 = require("../../middleware/validation.middleware");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
+const enums_1 = require("../../core/enums");
 exports.tmdbRouter = (0, express_1.Router)();
 const TMDBImportSchema = zod_1.z.object({
     tmdbId: zod_1.z.number().int().positive(),
 });
 // All TMDB routes are restricted to Admin/Editor
-exports.tmdbRouter.use(auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)(['SUPER_ADMIN', 'ADMIN', 'EDITOR']));
+exports.tmdbRouter.use(auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR]));
 // Search TMDB
 exports.tmdbRouter.get('/search', async (req, res, next) => {
     try {

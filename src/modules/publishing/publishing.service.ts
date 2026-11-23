@@ -2,6 +2,7 @@ import { Database } from '../../database/pool';
 import { NotFoundError, UnprocessableEntityError } from '../../core/errors';
 import { AuditService } from '../audit/audit.service';
 import { logger } from '../../core/logger';
+import { MovieStatus, PlaybackSessionStatus, AuditAction, AuditEntityType } from '../../core/enums';
 
 export class PublishingService {
   private static async validatePublishingReadiness(movieId: string) {
@@ -11,8 +12,12 @@ export class PublishingService {
     }
     const movie = movieRes.rows[0];
 
-    // Must be in READY state
-    if (movie.status !== 'READY' && movie.status !== 'SCHEDULED' && movie.status !== 'UNPUBLISHED') {
+    // Must be in READY, SCHEDULED, or UNPUBLISHED state
+    if (
+      movie.status !== MovieStatus.READY &&
+      movie.status !== MovieStatus.SCHEDULED &&
+      movie.status !== MovieStatus.UNPUBLISHED
+    ) {
       throw new UnprocessableEntityError(
         `Cannot publish movie in '${movie.status}' status. Video processing must be completed and status must be READY.`
       );
@@ -45,23 +50,23 @@ export class PublishingService {
 
     await Database.query(
       `UPDATE movies 
-       SET status = 'LIVE', published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
-       WHERE id = $1`,
-      [movieId]
+       SET status = $1, published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
+       WHERE id = $2`,
+      [MovieStatus.LIVE, movieId]
     );
 
     await AuditService.log({
       adminId,
-      action: 'MOVIE_PUBLISH_IMMEDIATE',
-      entityType: 'MOVIE',
+      action: AuditAction.MOVIE_PUBLISH_IMMEDIATE,
+      entityType: AuditEntityType.MOVIE,
       entityId: movieId,
       ipAddress,
       userAgent,
       payloadBefore: { status: movie.status },
-      payloadAfter: { status: 'LIVE', publishedAt: new Date().toISOString() },
+      payloadAfter: { status: MovieStatus.LIVE, publishedAt: new Date().toISOString() },
     });
 
-    return { movieId, status: 'LIVE', message: 'Movie published immediately' };
+    return { movieId, status: MovieStatus.LIVE, message: 'Movie published immediately' };
   }
 
   static async schedulePublish(
@@ -79,23 +84,23 @@ export class PublishingService {
 
     await Database.query(
       `UPDATE movies 
-       SET status = 'SCHEDULED', scheduled_at = $1, updated_at = CURRENT_TIMESTAMP 
-       WHERE id = $2`,
-      [scheduledAt, movieId]
+       SET status = $1, scheduled_at = $2, updated_at = CURRENT_TIMESTAMP 
+       WHERE id = $3`,
+      [MovieStatus.SCHEDULED, scheduledAt, movieId]
     );
 
     await AuditService.log({
       adminId,
-      action: 'MOVIE_PUBLISH_SCHEDULE',
-      entityType: 'MOVIE',
+      action: AuditAction.MOVIE_PUBLISH_SCHEDULE,
+      entityType: AuditEntityType.MOVIE,
       entityId: movieId,
       ipAddress,
       userAgent,
       payloadBefore: { status: movie.status },
-      payloadAfter: { status: 'SCHEDULED', scheduledAt },
+      payloadAfter: { status: MovieStatus.SCHEDULED, scheduledAt },
     });
 
-    return { movieId, status: 'SCHEDULED', scheduledAt, message: 'Movie scheduled for publishing' };
+    return { movieId, status: MovieStatus.SCHEDULED, scheduledAt, message: 'Movie scheduled for publishing' };
   }
 
   static async unpublishNow(
@@ -114,31 +119,31 @@ export class PublishingService {
     // Transition status to UNPUBLISHED
     await Database.query(
       `UPDATE movies 
-       SET status = 'UNPUBLISHED', updated_at = CURRENT_TIMESTAMP 
-       WHERE id = $1`,
-      [movieId]
+       SET status = $1, updated_at = CURRENT_TIMESTAMP 
+       WHERE id = $2`,
+      [MovieStatus.UNPUBLISHED, movieId]
     );
 
     // Immediately revoke all active playback sessions for this movie
     await Database.query(
       `UPDATE playback_sessions 
-       SET status = 'REVOKED' 
-       WHERE movie_id = $1 AND status = 'ACTIVE'`,
-      [movieId]
+       SET status = $1 
+       WHERE movie_id = $2 AND status = $3`,
+      [PlaybackSessionStatus.REVOKED, movieId, PlaybackSessionStatus.ACTIVE]
     );
 
     await AuditService.log({
       adminId,
-      action: 'MOVIE_UNPUBLISH',
-      entityType: 'MOVIE',
+      action: AuditAction.MOVIE_UNPUBLISH,
+      entityType: AuditEntityType.MOVIE,
       entityId: movieId,
       ipAddress,
       userAgent,
       payloadBefore: { status: movie.status },
-      payloadAfter: { status: 'UNPUBLISHED', reason },
+      payloadAfter: { status: MovieStatus.UNPUBLISHED, reason },
     });
 
-    return { movieId, status: 'UNPUBLISHED', message: 'Movie unpublished and active sessions revoked' };
+    return { movieId, status: MovieStatus.UNPUBLISHED, message: 'Movie unpublished and active sessions revoked' };
   }
 
   static async archiveMovie(
@@ -154,28 +159,28 @@ export class PublishingService {
     const movie = movieRes.rows[0];
 
     await Database.query(
-      `UPDATE movies SET status = 'ARCHIVED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [movieId]
+      `UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+      [MovieStatus.ARCHIVED, movieId]
     );
 
     // Revoke any remaining active sessions
     await Database.query(
-      `UPDATE playback_sessions SET status = 'REVOKED' WHERE movie_id = $1 AND status = 'ACTIVE'`,
-      [movieId]
+      `UPDATE playback_sessions SET status = $1 WHERE movie_id = $2 AND status = $3`,
+      [PlaybackSessionStatus.REVOKED, movieId, PlaybackSessionStatus.ACTIVE]
     );
 
     await AuditService.log({
       adminId,
-      action: 'MOVIE_ARCHIVE',
-      entityType: 'MOVIE',
+      action: AuditAction.MOVIE_ARCHIVE,
+      entityType: AuditEntityType.MOVIE,
       entityId: movieId,
       ipAddress,
       userAgent,
       payloadBefore: { status: movie.status },
-      payloadAfter: { status: 'ARCHIVED' },
+      payloadAfter: { status: MovieStatus.ARCHIVED },
     });
 
-    return { movieId, status: 'ARCHIVED', message: 'Movie archived' };
+    return { movieId, status: MovieStatus.ARCHIVED, message: 'Movie archived' };
   }
 
   static async restoreMovie(
@@ -190,36 +195,37 @@ export class PublishingService {
     }
     const movie = movieRes.rows[0];
 
-    if (movie.status !== 'ARCHIVED') {
+    if (movie.status !== MovieStatus.ARCHIVED) {
       throw new UnprocessableEntityError(`Movie is in '${movie.status}' status, cannot restore from archive`);
     }
 
     await Database.query(
-      `UPDATE movies SET status = 'UNPUBLISHED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [movieId]
+      `UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+      [MovieStatus.UNPUBLISHED, movieId]
     );
 
     await AuditService.log({
       adminId,
-      action: 'MOVIE_RESTORE',
-      entityType: 'MOVIE',
+      action: AuditAction.MOVIE_RESTORE,
+      entityType: AuditEntityType.MOVIE,
       entityId: movieId,
       ipAddress,
       userAgent,
-      payloadBefore: { status: 'ARCHIVED' },
-      payloadAfter: { status: 'UNPUBLISHED' },
+      payloadBefore: { status: MovieStatus.ARCHIVED },
+      payloadAfter: { status: MovieStatus.UNPUBLISHED },
     });
 
-    return { movieId, status: 'UNPUBLISHED', message: 'Movie restored from archive to unpublished' };
+    return { movieId, status: MovieStatus.UNPUBLISHED, message: 'Movie restored from archive to unpublished' };
   }
 
   // Automatic publishing cron tick
   static async runScheduledPublishingCron(): Promise<number> {
     const res = await Database.query(
       `UPDATE movies
-       SET status = 'LIVE', published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-       WHERE status = 'SCHEDULED' AND scheduled_at <= CURRENT_TIMESTAMP
-       RETURNING id, title`
+       SET status = $1, published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       WHERE status = $2 AND scheduled_at <= CURRENT_TIMESTAMP
+       RETURNING id, title`,
+      [MovieStatus.LIVE, MovieStatus.SCHEDULED]
     );
 
     if (res.rowCount && res.rowCount > 0) {
@@ -230,4 +236,3 @@ export class PublishingService {
     return res.rowCount || 0;
   }
 }
-

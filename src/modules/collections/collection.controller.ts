@@ -4,6 +4,7 @@ import { CollectionService } from './collection.service';
 import { ResponseUtil } from '../../core/response';
 import { validate } from '../../middleware/validation.middleware';
 import { authenticate, requireAdmin } from '../../middleware/auth.middleware';
+import { AdminRole } from '../../core/enums';
 
 export const collectionRouter = Router();
 
@@ -64,7 +65,7 @@ collectionRouter.get('/public/:slug', async (req: Request, res: Response, next: 
 collectionRouter.post(
   '/admin',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
   validate(CreateCollectionSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -79,7 +80,7 @@ collectionRouter.post(
 collectionRouter.post(
   '/admin/:id/movies',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
   validate(AddCollectionMovieSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -98,7 +99,7 @@ collectionRouter.post(
 collectionRouter.delete(
   '/admin/:id/movies/:movieId',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await CollectionService.removeMovieFromCollection(
@@ -111,4 +112,3 @@ collectionRouter.delete(
     }
   }
 );
-

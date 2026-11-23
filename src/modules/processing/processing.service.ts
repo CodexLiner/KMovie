@@ -7,11 +7,17 @@ import { StorageService } from '../storage/storage.service';
 import { CryptoUtil } from '../../core/crypto';
 import { logger } from '../../core/logger';
 import { NotFoundError, ConflictError } from '../../core/errors';
+import {
+  MovieStatus,
+  ProcessingJobStatus,
+  ProcessingStage,
+  ResolutionLabel,
+} from '../../core/enums';
 
 const execAsync = promisify(exec);
 
 export interface RenditionConfig {
-  label: string;
+  label: ResolutionLabel;
   width: number;
   height: number;
   bitrateKbps: number;
@@ -19,10 +25,10 @@ export interface RenditionConfig {
 }
 
 export const STANDARD_RENDITIONS: RenditionConfig[] = [
-  { label: '1080p', width: 1920, height: 1080, bitrateKbps: 5000, audioBitrateKbps: 192 },
-  { label: '720p', width: 1280, height: 720, bitrateKbps: 2800, audioBitrateKbps: 128 },
-  { label: '480p', width: 854, height: 480, bitrateKbps: 1400, audioBitrateKbps: 96 },
-  { label: '360p', width: 640, height: 360, bitrateKbps: 800, audioBitrateKbps: 64 },
+  { label: ResolutionLabel.RES_1080P, width: 1920, height: 1080, bitrateKbps: 5000, audioBitrateKbps: 192 },
+  { label: ResolutionLabel.RES_720P, width: 1280, height: 720, bitrateKbps: 2800, audioBitrateKbps: 128 },
+  { label: ResolutionLabel.RES_480P, width: 854, height: 480, bitrateKbps: 1400, audioBitrateKbps: 96 },
+  { label: ResolutionLabel.RES_360P, width: 640, height: 360, bitrateKbps: 800, audioBitrateKbps: 64 },
 ];
 
 export class VideoProcessService {
@@ -35,9 +41,9 @@ export class VideoProcessService {
     const res = await Database.query(
       `INSERT INTO processing_jobs 
         (movie_id, upload_job_id, status, progress_percentage, current_stage, started_at)
-       VALUES ($1, $2, 'QUEUED', 0, 'QUEUED', CURRENT_TIMESTAMP)
+       VALUES ($1, $2, $3, 0, $4, CURRENT_TIMESTAMP)
        RETURNING *`,
-      [movieId, uploadJobId || null]
+      [movieId, uploadJobId || null, ProcessingJobStatus.QUEUED, ProcessingStage.QUEUED]
     );
 
     const job = res.rows[0];
@@ -80,9 +86,9 @@ export class VideoProcessService {
       // Stage 1: Validation & Probe
       await Database.query(
         `UPDATE processing_jobs 
-         SET status = 'PROCESSING', current_stage = 'PROBING', progress_percentage = 10, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $1`,
-        [jobId]
+         SET status = $1, current_stage = $2, progress_percentage = 10, updated_at = CURRENT_TIMESTAMP 
+         WHERE id = $3`,
+        [ProcessingJobStatus.PROCESSING, ProcessingStage.PROBING, jobId]
       );
       await appendLog(`Probing master video at ${masterStorageKey}`);
 
@@ -113,11 +119,12 @@ export class VideoProcessService {
       const stepProgress = Math.round(60 / STANDARD_RENDITIONS.length);
 
       for (const rendition of STANDARD_RENDITIONS) {
+        const stageName = `TRANSCODING_${rendition.label.toUpperCase()}`;
         await Database.query(
           `UPDATE processing_jobs 
            SET current_stage = $1, progress_percentage = $2, updated_at = CURRENT_TIMESTAMP 
            WHERE id = $3`,
-          [`TRANSCODING_${rendition.label.toUpperCase()}`, progress, jobId]
+          [stageName, progress, jobId]
         );
         await appendLog(`Generating rendition: ${rendition.label} (${rendition.width}x${rendition.height})`);
 
@@ -205,9 +212,9 @@ export class VideoProcessService {
       // Stage 3: Master Playlist Generation
       await Database.query(
         `UPDATE processing_jobs 
-         SET current_stage = 'GENERATING_MASTER_PLAYLIST', progress_percentage = 85, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $1`,
-        [jobId]
+         SET current_stage = $1, progress_percentage = 85, updated_at = CURRENT_TIMESTAMP 
+         WHERE id = $2`,
+        [ProcessingStage.GENERATING_MASTER_PLAYLIST, jobId]
       );
       await appendLog('Generating master.m3u8 ABR playlist');
 
@@ -222,9 +229,9 @@ export class VideoProcessService {
       // Stage 4: File Validation & Verification
       await Database.query(
         `UPDATE processing_jobs 
-         SET current_stage = 'VALIDATING_ASSETS', progress_percentage = 95, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $1`,
-        [jobId]
+         SET current_stage = $1, progress_percentage = 95, updated_at = CURRENT_TIMESTAMP 
+         WHERE id = $2`,
+        [ProcessingStage.VALIDATING_ASSETS, jobId]
       );
       await appendLog('Validating generated HLS files in private storage');
 
@@ -235,15 +242,15 @@ export class VideoProcessService {
       // Stage 5: Finalize Job & Transition Movie to READY
       await Database.query(
         `UPDATE processing_jobs 
-         SET status = 'COMPLETED', progress_percentage = 100, current_stage = 'DONE',
+         SET status = $1, progress_percentage = 100, current_stage = $2,
              finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $1`,
-        [jobId]
+         WHERE id = $3`,
+        [ProcessingJobStatus.COMPLETED, ProcessingStage.DONE, jobId]
       );
 
       await Database.query(
-        `UPDATE movies SET status = 'READY', runtime_minutes = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-        [Math.round(durationSeconds / 60), movieId]
+        `UPDATE movies SET status = $1, runtime_minutes = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3`,
+        [MovieStatus.READY, Math.round(durationSeconds / 60), movieId]
       );
 
       await appendLog(`Processing completed successfully. Movie status marked READY.`);
@@ -253,14 +260,14 @@ export class VideoProcessService {
 
       await Database.query(
         `UPDATE processing_jobs 
-         SET status = 'FAILED', error_message = $1, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = $2`,
-        [error.message, jobId]
+         SET status = $1, error_message = $2, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
+         WHERE id = $3`,
+        [ProcessingJobStatus.FAILED, error.message, jobId]
       );
 
       await Database.query(
-        `UPDATE movies SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-        [movieId]
+        `UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+        [MovieStatus.FAILED, movieId]
       );
     }
   }
@@ -280,10 +287,10 @@ export class VideoProcessService {
 
     await Database.query(
       `UPDATE processing_jobs 
-       SET status = 'QUEUED', progress_percentage = 0, current_stage = 'QUEUED', 
+       SET status = $1, progress_percentage = 0, current_stage = $2, 
            retry_count = retry_count + 1, error_message = NULL, started_at = CURRENT_TIMESTAMP 
-       WHERE id = $1`,
-      [jobId]
+       WHERE id = $3`,
+      [ProcessingJobStatus.QUEUED, ProcessingStage.QUEUED, jobId]
     );
 
     setImmediate(() => {
@@ -309,8 +316,8 @@ export class VideoProcessService {
       throw new NotFoundError('Processing job not found');
     }
     await Database.query(
-      `UPDATE processing_jobs SET status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [jobId]
+      `UPDATE processing_jobs SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+      [ProcessingJobStatus.CANCELLED, jobId]
     );
     return { jobId, message: 'Processing job cancelled' };
   }

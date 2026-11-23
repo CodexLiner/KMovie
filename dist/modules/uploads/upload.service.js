@@ -6,6 +6,7 @@ const storage_service_1 = require("../storage/storage.service");
 const audit_service_1 = require("../audit/audit.service");
 const errors_1 = require("../../core/errors");
 const processing_service_1 = require("../processing/processing.service");
+const enums_1 = require("../../core/enums");
 class UploadService {
     static async initiateUpload(adminId, data, ipAddress, userAgent) {
         // 1. Verify Movie exists
@@ -15,7 +16,7 @@ class UploadService {
         }
         // 2. Prevent duplicate upload jobs for the same movie
         const activeJobRes = await pool_1.Database.query(`SELECT id FROM upload_jobs 
-       WHERE movie_id = $1 AND status IN ('INITIALIZED', 'UPLOADING') AND expires_at > CURRENT_TIMESTAMP`, [data.movieId]);
+       WHERE movie_id = $1 AND status IN ($2, $3) AND expires_at > CURRENT_TIMESTAMP`, [data.movieId, enums_1.UploadJobStatus.INITIALIZED, enums_1.UploadJobStatus.UPLOADING]);
         if (activeJobRes.rowCount && activeJobRes.rowCount > 0) {
             throw new errors_1.ConflictError('An active upload job is already in progress for this movie');
         }
@@ -24,7 +25,7 @@ class UploadService {
         expiresAt.setHours(expiresAt.getHours() + 24); // 24-hour upload session window
         const jobRes = await pool_1.Database.query(`INSERT INTO upload_jobs 
         (movie_id, admin_id, file_name, file_size_bytes, mime_type, total_parts, status, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'INITIALIZED', $7)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`, [
             data.movieId,
             adminId,
@@ -32,15 +33,16 @@ class UploadService {
             data.fileSizeBytes,
             data.mimeType,
             data.totalParts,
+            enums_1.UploadJobStatus.INITIALIZED,
             expiresAt,
         ]);
         const job = jobRes.rows[0];
         // Transition movie status to UPLOADING
-        await pool_1.Database.query(`UPDATE movies SET status = 'UPLOADING' WHERE id = $1`, [data.movieId]);
+        await pool_1.Database.query(`UPDATE movies SET status = $1 WHERE id = $2`, [enums_1.MovieStatus.UPLOADING, data.movieId]);
         await audit_service_1.AuditService.log({
             adminId,
-            action: 'VIDEO_UPLOAD_INITIATE',
-            entityType: 'UPLOAD_JOB',
+            action: enums_1.AuditAction.VIDEO_UPLOAD_INITIATE,
+            entityType: enums_1.AuditEntityType.UPLOAD_JOB,
             entityId: job.id,
             ipAddress,
             userAgent,
@@ -60,7 +62,7 @@ class UploadService {
             throw new errors_1.NotFoundError('Upload job not found');
         }
         const job = jobRes.rows[0];
-        if (job.status !== 'INITIALIZED' && job.status !== 'UPLOADING') {
+        if (job.status !== enums_1.UploadJobStatus.INITIALIZED && job.status !== enums_1.UploadJobStatus.UPLOADING) {
             throw new errors_1.ConflictError(`Cannot upload part. Job status is ${job.status}`);
         }
         if (new Date(job.expires_at) < new Date()) {
@@ -73,8 +75,8 @@ class UploadService {
         await storage_service_1.StorageService.savePart(uploadJobId, partNumber, buffer);
         // Update job progress
         await pool_1.Database.query(`UPDATE upload_jobs 
-       SET uploaded_parts = uploaded_parts + 1, status = 'UPLOADING', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`, [uploadJobId]);
+       SET uploaded_parts = uploaded_parts + 1, status = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`, [enums_1.UploadJobStatus.UPLOADING, uploadJobId]);
         return { uploadJobId, partNumber, status: 'CHUNK_STORED' };
     }
     static async getUploadProgress(uploadJobId) {
@@ -104,13 +106,13 @@ class UploadService {
         const { sha256, totalSizeBytes } = await storage_service_1.StorageService.assembleParts(uploadJobId, job.total_parts, destinationKey);
         // Verify SHA-256 if provided
         if (expectedSha256 && expectedSha256.toLowerCase() !== sha256.toLowerCase()) {
-            await pool_1.Database.query(`UPDATE upload_jobs SET status = 'FAILED', error_message = 'SHA-256 checksum mismatch' WHERE id = $1`, [uploadJobId]);
+            await pool_1.Database.query(`UPDATE upload_jobs SET status = $1, error_message = 'SHA-256 checksum mismatch' WHERE id = $2`, [enums_1.UploadJobStatus.FAILED, uploadJobId]);
             throw new errors_1.UnprocessableEntityError('File integrity verification failed: Checksum mismatch');
         }
         // Mark upload job completed
         await pool_1.Database.query(`UPDATE upload_jobs 
-       SET status = 'COMPLETED', sha256_checksum = $1, updated_at = CURRENT_TIMESTAMP 
-       WHERE id = $2`, [sha256, uploadJobId]);
+       SET status = $1, sha256_checksum = $2, updated_at = CURRENT_TIMESTAMP 
+       WHERE id = $3`, [enums_1.UploadJobStatus.COMPLETED, sha256, uploadJobId]);
         // Register video file in video_files
         const videoFileRes = await pool_1.Database.query(`INSERT INTO video_files 
         (movie_id, original_filename, storage_key, file_size_bytes, duration_seconds, 
@@ -119,13 +121,13 @@ class UploadService {
        RETURNING *`, [job.movie_id, job.file_name, destinationKey, totalSizeBytes]);
         const videoFile = videoFileRes.rows[0];
         // Transition movie status to PROCESSING
-        await pool_1.Database.query(`UPDATE movies SET status = 'PROCESSING', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [job.movie_id]);
+        await pool_1.Database.query(`UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [enums_1.MovieStatus.PROCESSING, job.movie_id]);
         // Queue video processing job
         const processingJob = await processing_service_1.VideoProcessService.createProcessingJob(job.movie_id, uploadJobId, videoFile.id, destinationKey);
         await audit_service_1.AuditService.log({
             adminId,
-            action: 'VIDEO_UPLOAD_COMPLETE',
-            entityType: 'UPLOAD_JOB',
+            action: enums_1.AuditAction.VIDEO_UPLOAD_COMPLETE,
+            entityType: enums_1.AuditEntityType.UPLOAD_JOB,
             entityId: uploadJobId,
             ipAddress,
             userAgent,
@@ -135,7 +137,7 @@ class UploadService {
             message: 'Upload completed and verified. Transcoding queued.',
             uploadJobId,
             processingJobId: processingJob.id,
-            status: 'PROCESSING',
+            status: enums_1.MovieStatus.PROCESSING,
         };
     }
     static async cancelUpload(adminId, uploadJobId, ipAddress, userAgent) {
@@ -144,12 +146,12 @@ class UploadService {
             throw new errors_1.NotFoundError('Upload job not found');
         }
         const job = jobRes.rows[0];
-        await pool_1.Database.query(`UPDATE upload_jobs SET status = 'CANCELLED' WHERE id = $1`, [uploadJobId]);
-        await pool_1.Database.query(`UPDATE movies SET status = 'DRAFT' WHERE id = $1`, [job.movie_id]);
+        await pool_1.Database.query(`UPDATE upload_jobs SET status = $1 WHERE id = $2`, [enums_1.UploadJobStatus.CANCELLED, uploadJobId]);
+        await pool_1.Database.query(`UPDATE movies SET status = $1 WHERE id = $2`, [enums_1.MovieStatus.DRAFT, job.movie_id]);
         await audit_service_1.AuditService.log({
             adminId,
-            action: 'VIDEO_UPLOAD_CANCEL',
-            entityType: 'UPLOAD_JOB',
+            action: enums_1.AuditAction.VIDEO_UPLOAD_CANCEL,
+            entityType: enums_1.AuditEntityType.UPLOAD_JOB,
             entityId: uploadJobId,
             ipAddress,
             userAgent,

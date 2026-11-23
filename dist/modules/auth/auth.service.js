@@ -10,6 +10,7 @@ const crypto_1 = require("../../core/crypto");
 const config_1 = require("../../config");
 const errors_1 = require("../../core/errors");
 const audit_service_1 = require("../audit/audit.service");
+const enums_1 = require("../../core/enums");
 class AuthService {
     static generateAccessToken(payload) {
         return jsonwebtoken_1.default.sign(payload, config_1.config.jwt.secret, {
@@ -43,14 +44,14 @@ class AuthService {
         const accessToken = this.generateAccessToken({
             sub: admin.id,
             email: admin.email,
-            type: 'ADMIN',
+            type: enums_1.PrincipalType.ADMIN,
             role: admin.role,
         });
         const refreshToken = await this.issueRefreshToken(admin.id, 'admin-portal');
         await audit_service_1.AuditService.log({
             adminId: admin.id,
-            action: 'ADMIN_LOGIN',
-            entityType: 'ADMINISTRATOR',
+            action: enums_1.AuditAction.ADMIN_LOGIN,
+            entityType: enums_1.AuditEntityType.ADMINISTRATOR,
             entityId: admin.id,
             ipAddress,
             userAgent,
@@ -75,8 +76,8 @@ class AuthService {
         }
         const passwordHash = await crypto_1.CryptoUtil.hashPassword(data.password);
         const userRes = await pool_1.Database.query(`INSERT INTO users (email, password_hash, full_name, status, is_premium)
-       VALUES ($1, $2, $3, 'ACTIVE', FALSE)
-       RETURNING id, email, full_name, status, is_premium`, [normalizedEmail, passwordHash, data.fullName || null]);
+       VALUES ($1, $2, $3, $4, FALSE)
+       RETURNING id, email, full_name, status, is_premium`, [normalizedEmail, passwordHash, data.fullName || null, enums_1.UserStatus.ACTIVE]);
         const user = userRes.rows[0];
         // Register Device
         await pool_1.Database.query(`INSERT INTO devices (user_id, device_id, device_name, device_type)
@@ -86,7 +87,7 @@ class AuthService {
         const accessToken = this.generateAccessToken({
             sub: user.id,
             email: user.email,
-            type: 'USER',
+            type: enums_1.PrincipalType.USER,
             isPremium: user.is_premium,
             deviceId: data.deviceId,
         });
@@ -109,7 +110,7 @@ class AuthService {
             throw new errors_1.UnauthorizedError('Invalid email or password');
         }
         const user = userRes.rows[0];
-        if (user.status === 'SUSPENDED') {
+        if (user.status === enums_1.UserStatus.SUSPENDED) {
             throw new errors_1.ForbiddenError('Your account has been suspended. Please contact support.');
         }
         const match = await crypto_1.CryptoUtil.comparePassword(data.password, user.password_hash);
@@ -124,7 +125,7 @@ class AuthService {
         const accessToken = this.generateAccessToken({
             sub: user.id,
             email: user.email,
-            type: 'USER',
+            type: enums_1.PrincipalType.USER,
             isPremium: user.is_premium,
             deviceId: data.deviceId,
         });
@@ -159,7 +160,7 @@ class AuthService {
         if (new Date(tokenRecord.expires_at) < new Date()) {
             throw new errors_1.UnauthorizedError('Refresh token has expired');
         }
-        if (tokenRecord.user_status === 'SUSPENDED' || tokenRecord.admin_active === false) {
+        if (tokenRecord.user_status === enums_1.UserStatus.SUSPENDED || tokenRecord.admin_active === false) {
             throw new errors_1.ForbiddenError('Account is deactivated or suspended');
         }
         // Revoke old token (rotation)
@@ -170,7 +171,7 @@ class AuthService {
             newAccessToken = this.generateAccessToken({
                 sub: tokenRecord.user_id,
                 email: tokenRecord.admin_email,
-                type: 'ADMIN',
+                type: enums_1.PrincipalType.ADMIN,
                 role: tokenRecord.admin_role,
             });
         }
@@ -178,7 +179,7 @@ class AuthService {
             newAccessToken = this.generateAccessToken({
                 sub: tokenRecord.user_id,
                 email: tokenRecord.user_email,
-                type: 'USER',
+                type: enums_1.PrincipalType.USER,
                 isPremium: tokenRecord.is_premium,
                 deviceId,
             });
@@ -193,8 +194,8 @@ class AuthService {
         await pool_1.Database.query(`UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP 
        WHERE user_id = $1 AND device_id = $2 AND revoked_at IS NULL`, [userId, deviceId]);
         // Terminate active playback sessions for this device
-        await pool_1.Database.query(`UPDATE playback_sessions SET status = 'TERMINATED' 
-       WHERE user_id = $1 AND device_id = $2 AND status = 'ACTIVE'`, [userId, deviceId]);
+        await pool_1.Database.query(`UPDATE playback_sessions SET status = $1 
+       WHERE user_id = $2 AND device_id = $3 AND status = $4`, [enums_1.PlaybackSessionStatus.TERMINATED, userId, deviceId, enums_1.PlaybackSessionStatus.ACTIVE]);
     }
     // --- Admin Account & User Management ---
     static async updateUserStatus(adminId, targetUserId, status, reason, ipAddress, userAgent) {
@@ -204,15 +205,15 @@ class AuthService {
         }
         const beforeUser = userRes.rows[0];
         await pool_1.Database.query(`UPDATE users SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [status, targetUserId]);
-        if (status === 'SUSPENDED') {
+        if (status === enums_1.UserStatus.SUSPENDED) {
             // Invalidate all active refresh tokens & playback sessions immediately
             await pool_1.Database.query(`UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND revoked_at IS NULL`, [targetUserId]);
-            await pool_1.Database.query(`UPDATE playback_sessions SET status = 'REVOKED' WHERE user_id = $1 AND status = 'ACTIVE'`, [targetUserId]);
+            await pool_1.Database.query(`UPDATE playback_sessions SET status = $1 WHERE user_id = $2 AND status = $3`, [enums_1.PlaybackSessionStatus.REVOKED, targetUserId, enums_1.PlaybackSessionStatus.ACTIVE]);
         }
         await audit_service_1.AuditService.log({
             adminId,
-            action: status === 'SUSPENDED' ? 'USER_SUSPEND' : 'USER_ACTIVATE',
-            entityType: 'USER',
+            action: status === enums_1.UserStatus.SUSPENDED ? enums_1.AuditAction.USER_SUSPEND : enums_1.AuditAction.USER_ACTIVATE,
+            entityType: enums_1.AuditEntityType.USER,
             entityId: targetUserId,
             ipAddress,
             userAgent,

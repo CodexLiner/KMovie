@@ -14,6 +14,7 @@ import {
   TokenRefreshSchema,
   UserStatusUpdateSchema,
 } from './auth.dto';
+import { AdminRole } from '../../core/enums';
 
 export const authRouter = Router();
 
@@ -104,7 +105,7 @@ authRouter.post(
 authRouter.get(
   '/admin/audit-logs',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN]),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const page = parseInt(req.query.page as string, 10) || 1;
@@ -127,7 +128,7 @@ authRouter.get(
 authRouter.get(
   '/admin/users',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN]),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const page = parseInt(req.query.page as string, 10) || 1;
@@ -144,7 +145,7 @@ authRouter.get(
 authRouter.patch(
   '/admin/users/:id/status',
   authenticate,
-  requireAdmin(['SUPER_ADMIN', 'ADMIN']),
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN]),
   validate(UserStatusUpdateSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -163,4 +164,3 @@ authRouter.patch(
     }
   }
 );
-

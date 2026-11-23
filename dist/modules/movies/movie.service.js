@@ -4,6 +4,7 @@ exports.MovieService = void 0;
 const pool_1 = require("../../database/pool");
 const errors_1 = require("../../core/errors");
 const audit_service_1 = require("../audit/audit.service");
+const enums_1 = require("../../core/enums");
 class MovieService {
     static async createMovie(adminId, data, ipAddress, userAgent) {
         const client = await pool_1.Database.getClient();
@@ -12,7 +13,7 @@ class MovieService {
             const movieRes = await client.query(`INSERT INTO movies 
           (title, original_title, overview, release_date, runtime_minutes, 
            original_language, age_rating, director, imdb_id, is_featured, is_premium, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'DRAFT')
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING *`, [
                 data.title,
                 data.originalTitle || data.title,
@@ -25,6 +26,7 @@ class MovieService {
                 data.imdbId || null,
                 data.isFeatured || false,
                 data.isPremium || false,
+                enums_1.MovieStatus.DRAFT,
             ]);
             const movie = movieRes.rows[0];
             if (data.genreIds && data.genreIds.length > 0) {
@@ -35,8 +37,8 @@ class MovieService {
             await client.query('COMMIT');
             await audit_service_1.AuditService.log({
                 adminId,
-                action: 'MOVIE_CREATE',
-                entityType: 'MOVIE',
+                action: enums_1.AuditAction.MOVIE_CREATE,
+                entityType: enums_1.AuditEntityType.MOVIE,
                 entityId: movie.id,
                 ipAddress,
                 userAgent,
@@ -59,7 +61,7 @@ class MovieService {
        FROM movies m
        LEFT JOIN movie_assets p_asset ON m.poster_asset_id = p_asset.id
        LEFT JOIN movie_assets b_asset ON m.backdrop_asset_id = b_asset.id
-       WHERE m.id = $1 ${publishedOnly ? "AND m.status = 'LIVE'" : ''}`, [id]);
+       WHERE m.id = $1 ${publishedOnly ? `AND m.status = '${enums_1.MovieStatus.LIVE}'` : ''}`, [id]);
         if (movieRes.rowCount === 0) {
             throw new errors_1.NotFoundError('Movie not found');
         }
@@ -137,8 +139,8 @@ class MovieService {
             await client.query('COMMIT');
             await audit_service_1.AuditService.log({
                 adminId,
-                action: 'MOVIE_UPDATE',
-                entityType: 'MOVIE',
+                action: enums_1.AuditAction.MOVIE_UPDATE,
+                entityType: enums_1.AuditEntityType.MOVIE,
                 entityId: id,
                 ipAddress,
                 userAgent,
@@ -160,8 +162,8 @@ class MovieService {
         await pool_1.Database.query(`DELETE FROM movies WHERE id = $1`, [id]);
         await audit_service_1.AuditService.log({
             adminId,
-            action: 'MOVIE_DELETE',
-            entityType: 'MOVIE',
+            action: enums_1.AuditAction.MOVIE_DELETE,
+            entityType: enums_1.AuditEntityType.MOVIE,
             entityId: id,
             ipAddress,
             userAgent,
@@ -176,7 +178,7 @@ class MovieService {
         const conditions = [];
         const params = [];
         if (publishedOnly) {
-            conditions.push("m.status = 'LIVE'");
+            conditions.push(`m.status = '${enums_1.MovieStatus.LIVE}'`);
         }
         else if (filters.status) {
             params.push(filters.status);

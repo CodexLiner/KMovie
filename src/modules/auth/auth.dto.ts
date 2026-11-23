@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UserStatus, DeviceType } from '../../core/enums';
 
 export const AdminLoginSchema = z.object({
   email: z.string().email(),
@@ -11,7 +12,7 @@ export const UserRegisterSchema = z.object({
   fullName: z.string().min(2).optional(),
   deviceId: z.string().min(3),
   deviceName: z.string().min(2),
-  deviceType: z.enum(['ANDROID_MOBILE', 'ANDROID_TV', 'WEB', 'TABLET']),
+  deviceType: z.nativeEnum(DeviceType),
 });
 
 export const UserLoginSchema = z.object({
@@ -19,7 +20,7 @@ export const UserLoginSchema = z.object({
   password: z.string().min(8),
   deviceId: z.string().min(3),
   deviceName: z.string().min(2),
-  deviceType: z.enum(['ANDROID_MOBILE', 'ANDROID_TV', 'WEB', 'TABLET']),
+  deviceType: z.nativeEnum(DeviceType),
 });
 
 export const TokenRefreshSchema = z.object({
@@ -32,7 +33,6 @@ export const PasswordResetSchema = z.object({
 });
 
 export const UserStatusUpdateSchema = z.object({
-  status: z.enum(['ACTIVE', 'SUSPENDED']),
+  status: z.nativeEnum(UserStatus),
   reason: z.string().optional(),
 });
-

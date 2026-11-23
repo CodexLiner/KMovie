@@ -2,10 +2,11 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { VideoProcessService } from './processing.service';
 import { ResponseUtil } from '../../core/response';
 import { authenticate, requireAdmin } from '../../middleware/auth.middleware';
+import { AdminRole } from '../../core/enums';
 
 export const processingRouter = Router();
 
-processingRouter.use(authenticate, requireAdmin(['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'UPLOADER']));
+processingRouter.use(authenticate, requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR, AdminRole.UPLOADER]));
 
 // Get Job Status & Logs
 processingRouter.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
@@ -36,4 +37,3 @@ processingRouter.post('/:id/cancel', async (req: Request, res: Response, next: N
     next(err);
   }
 });
-

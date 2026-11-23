@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UserStatusUpdateSchema = exports.PasswordResetSchema = exports.TokenRefreshSchema = exports.UserLoginSchema = exports.UserRegisterSchema = exports.AdminLoginSchema = void 0;
 const zod_1 = require("zod");
+const enums_1 = require("../../core/enums");
 exports.AdminLoginSchema = zod_1.z.object({
     email: zod_1.z.string().email(),
     password: zod_1.z.string().min(8),
@@ -12,14 +13,14 @@ exports.UserRegisterSchema = zod_1.z.object({
     fullName: zod_1.z.string().min(2).optional(),
     deviceId: zod_1.z.string().min(3),
     deviceName: zod_1.z.string().min(2),
-    deviceType: zod_1.z.enum(['ANDROID_MOBILE', 'ANDROID_TV', 'WEB', 'TABLET']),
+    deviceType: zod_1.z.nativeEnum(enums_1.DeviceType),
 });
 exports.UserLoginSchema = zod_1.z.object({
     email: zod_1.z.string().email(),
     password: zod_1.z.string().min(8),
     deviceId: zod_1.z.string().min(3),
     deviceName: zod_1.z.string().min(2),
-    deviceType: zod_1.z.enum(['ANDROID_MOBILE', 'ANDROID_TV', 'WEB', 'TABLET']),
+    deviceType: zod_1.z.nativeEnum(enums_1.DeviceType),
 });
 exports.TokenRefreshSchema = zod_1.z.object({
     refreshToken: zod_1.z.string().min(10),
@@ -29,7 +30,7 @@ exports.PasswordResetSchema = zod_1.z.object({
     newPassword: zod_1.z.string().min(8),
 });
 exports.UserStatusUpdateSchema = zod_1.z.object({
-    status: zod_1.z.enum(['ACTIVE', 'SUSPENDED']),
+    status: zod_1.z.nativeEnum(enums_1.UserStatus),
     reason: zod_1.z.string().optional(),
 });
 //# sourceMappingURL=auth.dto.js.map
