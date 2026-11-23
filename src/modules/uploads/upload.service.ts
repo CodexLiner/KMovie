@@ -1,0 +1,248 @@
+import { Database } from '../../database/pool';
+import { StorageService } from '../storage/storage.service';
+import { AuditService } from '../audit/audit.service';
+import {
+  NotFoundError,
+  ConflictError,
+  UnprocessableEntityError,
+} from '../../core/errors';
+import { VideoProcessService } from '../processing/processing.service';
+
+export class UploadService {
+  static async initiateUpload(
+    adminId: string,
+    data: {
+      movieId: string;
+      fileName: string;
+      fileSizeBytes: number;
+      mimeType: string;
+      totalParts: number;
+    },
+    ipAddress: string,
+    userAgent?: string
+  ) {
+    // 1. Verify Movie exists
+    const movieRes = await Database.query(`SELECT id, status FROM movies WHERE id = $1`, [data.movieId]);
+    if (movieRes.rowCount === 0) {
+      throw new NotFoundError('Movie not found');
+    }
+
+    // 2. Prevent duplicate upload jobs for the same movie
+    const activeJobRes = await Database.query(
+      `SELECT id FROM upload_jobs 
+       WHERE movie_id = $1 AND status IN ('INITIALIZED', 'UPLOADING') AND expires_at > CURRENT_TIMESTAMP`,
+      [data.movieId]
+    );
+    if (activeJobRes.rowCount && activeJobRes.rowCount > 0) {
+      throw new ConflictError('An active upload job is already in progress for this movie');
+    }
+
+    // 3. Create UploadJob
+    const expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + 24); // 24-hour upload session window
+
+    const jobRes = await Database.query(
+      `INSERT INTO upload_jobs 
+        (movie_id, admin_id, file_name, file_size_bytes, mime_type, total_parts, status, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'INITIALIZED', $7)
+       RETURNING *`,
+      [
+        data.movieId,
+        adminId,
+        data.fileName,
+        data.fileSizeBytes,
+        data.mimeType,
+        data.totalParts,
+        expiresAt,
+      ]
+    );
+
+    const job = jobRes.rows[0];
+
+    // Transition movie status to UPLOADING
+    await Database.query(`UPDATE movies SET status = 'UPLOADING' WHERE id = $1`, [data.movieId]);
+
+    await AuditService.log({
+      adminId,
+      action: 'VIDEO_UPLOAD_INITIATE',
+      entityType: 'UPLOAD_JOB',
+      entityId: job.id,
+      ipAddress,
+      userAgent,
+      payloadAfter: { movieId: data.movieId, fileName: data.fileName, size: data.fileSizeBytes },
+    });
+
+    return {
+      uploadJobId: job.id,
+      movieId: data.movieId,
+      totalParts: data.totalParts,
+      uploadUrlTemplate: `/api/v1/admin/uploads/${job.id}/part/{partNumber}`,
+      expiresAt: job.expires_at,
+    };
+  }
+
+  static async uploadPart(
+    uploadJobId: string,
+    partNumber: number,
+    buffer: Buffer
+  ) {
+    const jobRes = await Database.query(`SELECT * FROM upload_jobs WHERE id = $1`, [uploadJobId]);
+    if (jobRes.rowCount === 0) {
+      throw new NotFoundError('Upload job not found');
+    }
+
+    const job = jobRes.rows[0];
+    if (job.status !== 'INITIALIZED' && job.status !== 'UPLOADING') {
+      throw new ConflictError(`Cannot upload part. Job status is ${job.status}`);
+    }
+
+    if (new Date(job.expires_at) < new Date()) {
+      throw new UnprocessableEntityError('Upload session has expired');
+    }
+
+    if (partNumber < 1 || partNumber > job.total_parts) {
+      throw new UnprocessableEntityError(`Invalid part number ${partNumber}. Total parts: ${job.total_parts}`);
+    }
+
+    // Save part chunk to private storage
+    await StorageService.savePart(uploadJobId, partNumber, buffer);
+
+    // Update job progress
+    await Database.query(
+      `UPDATE upload_jobs 
+       SET uploaded_parts = uploaded_parts + 1, status = 'UPLOADING', updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [uploadJobId]
+    );
+
+    return { uploadJobId, partNumber, status: 'CHUNK_STORED' };
+  }
+
+  static async getUploadProgress(uploadJobId: string) {
+    const jobRes = await Database.query(`SELECT * FROM upload_jobs WHERE id = $1`, [uploadJobId]);
+    if (jobRes.rowCount === 0) {
+      throw new NotFoundError('Upload job not found');
+    }
+    const job = jobRes.rows[0];
+    return {
+      uploadJobId: job.id,
+      movieId: job.movie_id,
+      status: job.status,
+      totalParts: job.total_parts,
+      uploadedParts: job.uploaded_parts,
+      progressPercentage: Math.round((job.uploaded_parts / job.total_parts) * 100),
+      expiresAt: job.expires_at,
+    };
+  }
+
+  static async completeUpload(
+    adminId: string,
+    uploadJobId: string,
+    expectedSha256: string | undefined,
+    ipAddress: string,
+    userAgent?: string
+  ) {
+    const jobRes = await Database.query(`SELECT * FROM upload_jobs WHERE id = $1`, [uploadJobId]);
+    if (jobRes.rowCount === 0) {
+      throw new NotFoundError('Upload job not found');
+    }
+
+    const job = jobRes.rows[0];
+    const destinationKey = `masters/${job.movie_id}/master_${Date.now()}.mp4`;
+
+    // Assemble parts
+    const { sha256, totalSizeBytes } = await StorageService.assembleParts(
+      uploadJobId,
+      job.total_parts,
+      destinationKey
+    );
+
+    // Verify SHA-256 if provided
+    if (expectedSha256 && expectedSha256.toLowerCase() !== sha256.toLowerCase()) {
+      await Database.query(
+        `UPDATE upload_jobs SET status = 'FAILED', error_message = 'SHA-256 checksum mismatch' WHERE id = $1`,
+        [uploadJobId]
+      );
+      throw new UnprocessableEntityError('File integrity verification failed: Checksum mismatch');
+    }
+
+    // Mark upload job completed
+    await Database.query(
+      `UPDATE upload_jobs 
+       SET status = 'COMPLETED', sha256_checksum = $1, updated_at = CURRENT_TIMESTAMP 
+       WHERE id = $2`,
+      [sha256, uploadJobId]
+    );
+
+    // Register video file in video_files
+    const videoFileRes = await Database.query(
+      `INSERT INTO video_files 
+        (movie_id, original_filename, storage_key, file_size_bytes, duration_seconds, 
+         width, height, video_codec, audio_codec, bitrate_kbps, frame_rate)
+       VALUES ($1, $2, $3, $4, 0, 1920, 1080, 'h264', 'aac', 5000, '24')
+       RETURNING *`,
+      [job.movie_id, job.file_name, destinationKey, totalSizeBytes]
+    );
+
+    const videoFile = videoFileRes.rows[0];
+
+    // Transition movie status to PROCESSING
+    await Database.query(
+      `UPDATE movies SET status = 'PROCESSING', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+      [job.movie_id]
+    );
+
+    // Queue video processing job
+    const processingJob = await VideoProcessService.createProcessingJob(
+      job.movie_id,
+      uploadJobId,
+      videoFile.id,
+      destinationKey
+    );
+
+    await AuditService.log({
+      adminId,
+      action: 'VIDEO_UPLOAD_COMPLETE',
+      entityType: 'UPLOAD_JOB',
+      entityId: uploadJobId,
+      ipAddress,
+      userAgent,
+      payloadAfter: { sha256, storageKey: destinationKey },
+    });
+
+    return {
+      message: 'Upload completed and verified. Transcoding queued.',
+      uploadJobId,
+      processingJobId: processingJob.id,
+      status: 'PROCESSING',
+    };
+  }
+
+  static async cancelUpload(
+    adminId: string,
+    uploadJobId: string,
+    ipAddress: string,
+    userAgent?: string
+  ) {
+    const jobRes = await Database.query(`SELECT * FROM upload_jobs WHERE id = $1`, [uploadJobId]);
+    if (jobRes.rowCount === 0) {
+      throw new NotFoundError('Upload job not found');
+    }
+    const job = jobRes.rows[0];
+
+    await Database.query(`UPDATE upload_jobs SET status = 'CANCELLED' WHERE id = $1`, [uploadJobId]);
+    await Database.query(`UPDATE movies SET status = 'DRAFT' WHERE id = $1`, [job.movie_id]);
+
+    await AuditService.log({
+      adminId,
+      action: 'VIDEO_UPLOAD_CANCEL',
+      entityType: 'UPLOAD_JOB',
+      entityId: uploadJobId,
+      ipAddress,
+      userAgent,
+    });
+
+    return { message: 'Upload cancelled successfully' };
+  }
+}
+

@@ -1,0 +1,195 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PlaybackService = void 0;
+const pool_1 = require("../../database/pool");
+const storage_service_1 = require("../storage/storage.service");
+const crypto_1 = require("../../core/crypto");
+const config_1 = require("../../config");
+const errors_1 = require("../../core/errors");
+const logger_1 = require("../../core/logger");
+class PlaybackService {
+    static async createSession(userId, movieId, deviceId, ipAddress, userAgent) {
+        // 1. Verify Movie exists and is LIVE
+        const movieRes = await pool_1.Database.query(`SELECT * FROM movies WHERE id = $1`, [movieId]);
+        if (movieRes.rowCount === 0) {
+            throw new errors_1.NotFoundError('Movie not found');
+        }
+        const movie = movieRes.rows[0];
+        if (movie.status !== 'LIVE') {
+            throw new errors_1.ForbiddenError('This title is currently not available for streaming');
+        }
+        // 2. Validate Entitlement / Premium Access
+        const userRes = await pool_1.Database.query(`SELECT * FROM users WHERE id = $1`, [userId]);
+        if (userRes.rowCount === 0) {
+            throw new errors_1.UnauthorizedError('User account not found');
+        }
+        const user = userRes.rows[0];
+        if (user.status === 'SUSPENDED') {
+            throw new errors_1.ForbiddenError('Account is suspended');
+        }
+        if (movie.is_premium && !user.is_premium) {
+            throw new errors_1.ForbiddenError('A premium subscription is required to watch this movie');
+        }
+        // 3. Concurrency Limits Check
+        const heartbeatThreshold = new Date(Date.now() - config_1.config.playback.heartbeatTimeoutSeconds * 1000);
+        const activeSessionsRes = await pool_1.Database.query(`SELECT * FROM playback_sessions 
+       WHERE user_id = $1 AND status = 'ACTIVE' AND last_heartbeat_at >= $2
+       ORDER BY last_heartbeat_at ASC`, [userId, heartbeatThreshold]);
+        const activeSessions = activeSessionsRes.rows;
+        const maxAllowed = user.max_concurrent_streams || config_1.config.playback.maxConcurrentStreams;
+        // Check if the current device already owns an active session (reuse or replace)
+        const existingDeviceSession = activeSessions.find((s) => s.device_id === deviceId);
+        if (!existingDeviceSession && activeSessions.length >= maxAllowed) {
+            // Auto-terminate the oldest idle session to provide seamless UX across user devices
+            const oldestSession = activeSessions[0];
+            await pool_1.Database.query(`UPDATE playback_sessions SET status = 'REVOKED' WHERE id = $1`, [oldestSession.id]);
+            logger_1.logger.info(`Terminated oldest session ${oldestSession.id} due to concurrent stream limit`);
+        }
+        // 4. Retrieve resume position from watch history
+        const historyRes = await pool_1.Database.query(`SELECT last_position_seconds FROM watch_history WHERE user_id = $1 AND movie_id = $2`, [userId, movieId]);
+        const resumePositionSeconds = historyRes.rowCount && historyRes.rowCount > 0 ? historyRes.rows[0].last_position_seconds : 0;
+        // 5. Generate Session Token & Record Session
+        const sessionToken = `pst_${crypto_1.CryptoUtil.generateRandomToken(24)}`;
+        const sessionExpiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000); // 4-hour max session TTL
+        await pool_1.Database.query(`INSERT INTO playback_sessions 
+        (session_token, user_id, movie_id, device_id, ip_address, user_agent, 
+         status, current_position_seconds, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'ACTIVE', $7, $8)`, [
+            sessionToken,
+            userId,
+            movieId,
+            deviceId,
+            ipAddress,
+            userAgent || null,
+            resumePositionSeconds,
+            sessionExpiresAt,
+        ]);
+        return {
+            sessionToken,
+            movieId,
+            title: movie.title,
+            streamUrl: `/api/v1/playback/stream/${sessionToken}/master.m3u8`,
+            expiresAt: sessionExpiresAt,
+            resumePositionSeconds,
+        };
+    }
+    static async validateActiveSession(sessionToken, ipAddress) {
+        const res = await pool_1.Database.query(`SELECT ps.*, m.status as movie_status, u.status as user_status
+       FROM playback_sessions ps
+       JOIN movies m ON ps.movie_id = m.id
+       JOIN users u ON ps.user_id = u.id
+       WHERE ps.session_token = $1`, [sessionToken]);
+        if (res.rowCount === 0) {
+            throw new errors_1.UnauthorizedError('Invalid playback session');
+        }
+        const session = res.rows[0];
+        if (session.status !== 'ACTIVE') {
+            throw new errors_1.ForbiddenError(`Playback session is ${session.status.toLowerCase()}`);
+        }
+        if (new Date(session.expires_at) < new Date()) {
+            await pool_1.Database.query(`UPDATE playback_sessions SET status = 'EXPIRED' WHERE id = $1`, [session.id]);
+            throw new errors_1.ForbiddenError('Playback session has expired');
+        }
+        if (session.movie_status !== 'LIVE') {
+            await pool_1.Database.query(`UPDATE playback_sessions SET status = 'REVOKED' WHERE id = $1`, [session.id]);
+            throw new errors_1.ForbiddenError('Movie has been unpublished');
+        }
+        if (session.user_status === 'SUSPENDED') {
+            throw new errors_1.ForbiddenError('User account suspended');
+        }
+        return session;
+    }
+    // Rewrite master.m3u8 to inject session token into variant playlist URIs
+    static async getMasterPlaylist(sessionToken, ipAddress) {
+        const session = await this.validateActiveSession(sessionToken, ipAddress);
+        const masterStorageKey = `hls/${session.movie_id}/master.m3u8`;
+        if (!(await storage_service_1.StorageService.fileExists(masterStorageKey))) {
+            throw new errors_1.NotFoundError('Master playlist not found in storage');
+        }
+        const rawMasterBuffer = await storage_service_1.StorageService.readFile(masterStorageKey);
+        const rawMaster = rawMasterBuffer.toString('utf-8');
+        // Rewrite lines like '1080p/index.m3u8' to '/api/v1/playback/stream/{sessionToken}/1080p/index.m3u8'
+        const lines = rawMaster.split('\n');
+        const rewritten = lines.map((line) => {
+            const trimmed = line.trim();
+            if (!trimmed || trimmed.startsWith('#'))
+                return line;
+            // It's a rendition URI
+            return `/api/v1/playback/stream/${sessionToken}/${trimmed}`;
+        });
+        return rewritten.join('\n');
+    }
+    // Rewrite variant playlist to inject authenticated Key URL and relative segments
+    static async getVariantPlaylist(sessionToken, renditionLabel, ipAddress) {
+        const session = await this.validateActiveSession(sessionToken, ipAddress);
+        const variantStorageKey = `hls/${session.movie_id}/${renditionLabel}/index.m3u8`;
+        if (!(await storage_service_1.StorageService.fileExists(variantStorageKey))) {
+            throw new errors_1.NotFoundError(`Variant playlist for ${renditionLabel} not found`);
+        }
+        // Lookup rendition key ID
+        const rendRes = await pool_1.Database.query(`SELECT vr.key_id 
+       FROM video_renditions vr
+       JOIN video_files vf ON vr.video_file_id = vf.id
+       WHERE vf.movie_id = $1 AND vr.resolution_label = $2`, [session.movie_id, renditionLabel]);
+        const keyId = rendRes.rowCount && rendRes.rowCount > 0 ? rendRes.rows[0].key_id : 'default';
+        const rawVariantBuffer = await storage_service_1.StorageService.readFile(variantStorageKey);
+        const rawVariant = rawVariantBuffer.toString('utf-8');
+        const lines = rawVariant.split('\n');
+        const rewritten = lines.map((line) => {
+            const trimmed = line.trim();
+            if (trimmed.startsWith('#EXT-X-KEY')) {
+                // Rewrite URI in key tag to authenticated endpoint with session token
+                return trimmed.replace(/URI="[^"]+"/, `URI="/api/v1/playback/keys/${keyId}?token=${sessionToken}"`);
+            }
+            if (!trimmed || trimmed.startsWith('#'))
+                return line;
+            // Media segment filename
+            return `/api/v1/playback/stream/${sessionToken}/${renditionLabel}/${trimmed}`;
+        });
+        return rewritten.join('\n');
+    }
+    // Deliver AES-128 Encryption Key
+    static async deliverEncryptionKey(keyId, sessionToken, clientIp) {
+        const session = await this.validateActiveSession(sessionToken, clientIp);
+        const rendRes = await pool_1.Database.query(`SELECT vr.encryption_key_encrypted, vf.movie_id
+       FROM video_renditions vr
+       JOIN video_files vf ON vr.video_file_id = vf.id
+       WHERE vr.key_id = $1`, [keyId]);
+        if (rendRes.rowCount === 0) {
+            throw new errors_1.NotFoundError('Encryption key descriptor not found');
+        }
+        const { encryption_key_encrypted, movie_id } = rendRes.rows[0];
+        if (movie_id !== session.movie_id) {
+            throw new errors_1.ForbiddenError('Unauthorized key request for this media session');
+        }
+        if (!encryption_key_encrypted) {
+            throw new errors_1.NotFoundError('Key is not encrypted or missing');
+        }
+        // Decrypt key using Master KMS Key
+        const rawKey = crypto_1.CryptoUtil.decryptWithMasterKey(encryption_key_encrypted);
+        return rawKey;
+    }
+    // Heartbeat & Watch Progress Synchronization
+    static async processHeartbeat(sessionToken, currentPositionSeconds, durationDeltaSeconds) {
+        const session = await this.validateActiveSession(sessionToken);
+        // Update session
+        await pool_1.Database.query(`UPDATE playback_sessions 
+       SET last_heartbeat_at = CURRENT_TIMESTAMP,
+           current_position_seconds = $1,
+           duration_watched_seconds = duration_watched_seconds + $2
+       WHERE id = $3`, [currentPositionSeconds, Math.max(0, durationDeltaSeconds), session.id]);
+        // Synchronize user watch history ("Continue Watching")
+        await pool_1.Database.query(`INSERT INTO watch_history (user_id, movie_id, last_position_seconds, total_duration_seconds, updated_at)
+       VALUES ($1, $2, $3, 0, CURRENT_TIMESTAMP)
+       ON CONFLICT (user_id, movie_id) 
+       DO UPDATE SET last_position_seconds = $3, updated_at = CURRENT_TIMESTAMP`, [session.user_id, session.movie_id, currentPositionSeconds]);
+        return { sessionToken, status: 'HEARTBEAT_ACK', position: currentPositionSeconds };
+    }
+    // Terminate Playback Session
+    static async terminateSession(sessionToken) {
+        await pool_1.Database.query(`UPDATE playback_sessions SET status = 'TERMINATED' WHERE session_token = $1`, [sessionToken]);
+        return { message: 'Playback session ended' };
+    }
+}
+exports.PlaybackService = PlaybackService;
+//# sourceMappingURL=playback.service.js.map
