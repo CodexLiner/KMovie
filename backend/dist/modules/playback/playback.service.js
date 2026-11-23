@@ -151,7 +151,7 @@ class PlaybackService {
         }
         return session;
     }
-    // Rewrite master.m3u8 to inject session token into variant playlist URIs
+    // Rewrite master.m3u8 to inject session token into variant playlist URIs and attach subtitles
     static async getMasterPlaylist(sessionToken, ipAddress) {
         const session = await this.validateActiveSession(sessionToken, ipAddress);
         const masterStorageKey = `hls/${session.movie_id}/master.m3u8`;
@@ -160,14 +160,49 @@ class PlaybackService {
         }
         const rawMasterBuffer = await storage_service_1.StorageService.readFile(masterStorageKey);
         const rawMaster = rawMasterBuffer.toString('utf-8');
+        // Query active subtitles for this movie
+        const subsRes = await pool_1.Database.query(`SELECT language_code, label, storage_key, is_default FROM subtitles WHERE movie_id = $1 ORDER BY is_default DESC, label ASC`, [session.movie_id]);
+        // Query active audio tracks for this movie
+        const audioRes = await pool_1.Database.query(`SELECT language_code, label, audio_codec, channels, storage_key, is_default FROM audio_tracks WHERE movie_id = $1 ORDER BY is_default DESC, label ASC`, [session.movie_id]);
+        let mediaHeader = '';
+        const hasSubs = subsRes.rows.length > 0;
+        if (hasSubs) {
+            for (const s of subsRes.rows) {
+                const subUri = `/api/v1/storage/asset/${s.storage_key}`;
+                mediaHeader += `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="${s.label}",DEFAULT=${s.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,FORCED=NO,LANGUAGE="${s.language_code}",URI="${subUri}"\n`;
+            }
+        }
+        const hasAudio = audioRes.rows.length > 0;
+        if (hasAudio) {
+            for (const a of audioRes.rows) {
+                const audioUri = `/api/v1/storage/asset/${a.storage_key}`;
+                mediaHeader += `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="${a.label}",DEFAULT=${a.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,LANGUAGE="${a.language_code}",CHANNELS="${a.channels || 2}",URI="${audioUri}"\n`;
+            }
+        }
         // Rewrite lines like '1080p/index.m3u8' to '/api/v1/playback/stream/{sessionToken}/1080p/index.m3u8'
         const lines = rawMaster.split('\n');
-        const rewritten = lines.map((line) => {
+        const rewritten = [];
+        for (let i = 0; i < lines.length; i++) {
+            let line = lines[i];
             const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith('#'))
-                return line;
-            return `/api/v1/playback/stream/${sessionToken}/${trimmed}`;
-        });
+            if (i === 1 && mediaHeader) {
+                rewritten.push(line);
+                rewritten.push(mediaHeader.trimEnd());
+                continue;
+            }
+            if (trimmed.startsWith('#EXT-X-STREAM-INF:')) {
+                if (hasSubs && !trimmed.includes('SUBTITLES=')) {
+                    line = `${line},SUBTITLES="subs"`;
+                }
+                if (hasAudio && !trimmed.includes('AUDIO=')) {
+                    line = `${line},AUDIO="audio"`;
+                }
+            }
+            else if (trimmed && !trimmed.startsWith('#')) {
+                line = `/api/v1/playback/stream/${sessionToken}/${trimmed}`;
+            }
+            rewritten.push(line);
+        }
         return rewritten.join('\n');
     }
     // Rewrite variant playlist to inject authenticated Key URL and relative segments

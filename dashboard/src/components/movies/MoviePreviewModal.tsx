@@ -24,6 +24,12 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
   const [currentQuality, setCurrentQuality] = useState<number>(-1); // -1 = Auto
   const [playbackStatus, setPlaybackStatus] = useState<string>('Initializing secure playback session...');
 
+  // Subtitles & Audio Tracks state
+  const [hlsSubtitles, setHlsSubtitles] = useState<Array<{ index: number; label: string; lang: string }>>([]);
+  const [selectedSubtitle, setSelectedSubtitle] = useState<number>(-1); // -1 = Off
+  const [hlsAudioTracks, setHlsAudioTracks] = useState<Array<{ index: number; label: string; lang: string }>>([]);
+  const [selectedAudio, setSelectedAudio] = useState<number>(0);
+
   const initPlayer = async () => {
     try {
       setLoading(true);
@@ -73,9 +79,50 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
             bitrate: lvl.bitrate,
           }));
           setQualities(levels);
+
+          // Populate initial subtitles and audio tracks from manifest
+          if (hls.subtitleTracks && hls.subtitleTracks.length > 0) {
+            setHlsSubtitles(
+              hls.subtitleTracks.map((t, idx) => ({
+                index: idx,
+                label: t.name || t.lang || `Track ${idx + 1}`,
+                lang: t.lang || '',
+              }))
+            );
+          }
+          if (hls.audioTracks && hls.audioTracks.length > 0) {
+            setHlsAudioTracks(
+              hls.audioTracks.map((t, idx) => ({
+                index: idx,
+                label: t.name || t.lang || `Audio ${idx + 1}`,
+                lang: t.lang || '',
+              }))
+            );
+          }
+
           video.play().catch(() => {
             // Autoplay might be blocked by browser policy until user click
           });
+        });
+
+        hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_event, data) => {
+          setHlsSubtitles(
+            data.subtitleTracks.map((t, idx) => ({
+              index: idx,
+              label: t.name || t.lang || `Track ${idx + 1}`,
+              lang: t.lang || '',
+            }))
+          );
+        });
+
+        hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_event, data) => {
+          setHlsAudioTracks(
+            data.audioTracks.map((t, idx) => ({
+              index: idx,
+              label: t.name || t.lang || `Audio ${idx + 1}`,
+              lang: t.lang || '',
+            }))
+          );
         });
 
         hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
@@ -140,6 +187,52 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
     }
   };
 
+  const handleSubtitleChange = (trackIndex: number) => {
+    setSelectedSubtitle(trackIndex);
+    if (hlsRef.current && hlsRef.current.subtitleTracks && hlsRef.current.subtitleTracks.length > 0) {
+      hlsRef.current.subtitleTrack = trackIndex;
+    }
+    if (videoRef.current && videoRef.current.textTracks) {
+      const tracks = videoRef.current.textTracks;
+      for (let i = 0; i < tracks.length; i++) {
+        tracks[i].mode = i === trackIndex ? 'showing' : 'disabled';
+      }
+    }
+  };
+
+  const handleAudioChange = (trackIndex: number) => {
+    setSelectedAudio(trackIndex);
+    if (hlsRef.current && hlsRef.current.audioTracks && hlsRef.current.audioTracks.length > 0) {
+      hlsRef.current.audioTrack = trackIndex;
+    }
+  };
+
+  const availableSubtitles =
+    hlsSubtitles.length > 0
+      ? hlsSubtitles
+      : (movie.subtitles || []).map((s, idx) => ({
+          index: idx,
+          label: s.label,
+          lang: s.language_code,
+        }));
+
+  const availableAudio =
+    hlsAudioTracks.length > 0
+      ? hlsAudioTracks
+      : (movie.audioTracks && movie.audioTracks.length > 0)
+      ? movie.audioTracks.map((a, idx) => ({
+          index: idx,
+          label: a.label,
+          lang: a.language_code,
+        }))
+      : [
+          {
+            index: 0,
+            label: `Default Audio (${(movie.original_language || 'EN').toUpperCase()})`,
+            lang: movie.original_language || 'en',
+          },
+        ];
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4 animate-fadeIn">
       <div className="relative w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
@@ -178,8 +271,20 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
             ref={videoRef}
             controls
             playsInline
+            crossOrigin="anonymous"
             className="w-full h-full object-contain"
-          />
+          >
+            {(movie.subtitles || []).map((sub, idx) => (
+              <track
+                key={sub.id || idx}
+                kind="subtitles"
+                src={`/api/v1/storage/asset/${sub.storage_key}`}
+                srcLang={sub.language_code}
+                label={sub.label}
+                default={sub.is_default}
+              />
+            ))}
+          </video>
 
           {loading && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 text-white p-6 space-y-3">
@@ -207,17 +312,17 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
 
         {/* Controls & Stream Telemetry */}
         <div className="border-t border-slate-200 bg-slate-50 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {/* Quality Selector */}
             <div className="flex items-center gap-1.5 text-slate-700">
               <Settings className="h-3.5 w-3.5 text-slate-500" />
-              <span className="font-medium">Stream Quality:</span>
+              <span className="font-medium">Quality:</span>
               <select
                 value={currentQuality}
                 onChange={(e) => handleQualityChange(Number(e.target.value))}
                 className="rounded-lg border border-slate-200 bg-white pl-2.5 pr-7 py-1 text-xs font-medium text-slate-800 focus:border-purple-500 focus:outline-none shadow-2xs"
               >
-                <option value={-1}>Auto (Adaptive Bitrate)</option>
+                <option value={-1}>Auto</option>
                 {qualities.map((q) => (
                   <option key={q.index} value={q.index}>
                     {q.label}
@@ -226,16 +331,39 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
               </select>
             </div>
 
-            {/* Subtitles & Audio Available */}
-            <div className="flex items-center gap-3 text-slate-500">
-              <span className="flex items-center gap-1">
-                <Subtitles className="h-3.5 w-3.5" />
-                {movie.subtitles?.length || 0} Subtitles
-              </span>
-              <span className="flex items-center gap-1">
-                <Volume2 className="h-3.5 w-3.5" />
-                {movie.audioTracks?.length || 1} Audio Tracks
-              </span>
+            {/* Subtitles Selector */}
+            <div className="flex items-center gap-1.5 text-slate-700">
+              <Subtitles className="h-3.5 w-3.5 text-slate-500" />
+              <span className="font-medium">Subtitles:</span>
+              <select
+                value={selectedSubtitle}
+                onChange={(e) => handleSubtitleChange(Number(e.target.value))}
+                className="rounded-lg border border-slate-200 bg-white pl-2.5 pr-7 py-1 text-xs font-medium text-slate-800 focus:border-purple-500 focus:outline-none shadow-2xs"
+              >
+                <option value={-1}>Off</option>
+                {availableSubtitles.map((s) => (
+                  <option key={s.index} value={s.index}>
+                    {s.label} ({s.lang.toUpperCase()})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Audio Track Selector */}
+            <div className="flex items-center gap-1.5 text-slate-700">
+              <Volume2 className="h-3.5 w-3.5 text-slate-500" />
+              <span className="font-medium">Audio:</span>
+              <select
+                value={selectedAudio}
+                onChange={(e) => handleAudioChange(Number(e.target.value))}
+                className="rounded-lg border border-slate-200 bg-white pl-2.5 pr-7 py-1 text-xs font-medium text-slate-800 focus:border-purple-500 focus:outline-none shadow-2xs"
+              >
+                {availableAudio.map((a) => (
+                  <option key={a.index} value={a.index}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 

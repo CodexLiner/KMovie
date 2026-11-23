@@ -37,6 +37,9 @@ beforeAll(async () => {
   userToken = userLogin.body.data.accessToken;
   testUserId = userLogin.body.data.user.id;
 
+  // Clean any previous playback sessions for clean concurrency testing
+  await Database.query('DELETE FROM playback_sessions WHERE user_id = $1', [testUserId]);
+
   // 3. Create, Process, and Publish a Live Movie
   const mRes = await Database.query(
     `INSERT INTO movies (title, original_title, overview, status, is_premium)
