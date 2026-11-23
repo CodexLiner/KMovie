@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ApiClient } from '../api/client';
 import { Collection } from '../types';
 import { ui } from '../theme/theme';
-import { LayoutGrid, Plus, CheckCircle2, AlertCircle, Loader2, X } from 'lucide-react';
+import { LayoutGrid, Plus, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { CollectionsGridSkeleton } from '../components/common/Skeleton';
 
 export const CollectionsView: React.FC = () => {
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -94,10 +95,7 @@ export const CollectionsView: React.FC = () => {
 
       {/* Grid of collections */}
       {loading ? (
-        <div className="py-16 text-center">
-          <Loader2 className="mx-auto h-6 w-6 animate-spin text-purple-600" />
-          <p className="mt-2 text-xs text-slate-500">Loading collections...</p>
-        </div>
+        <CollectionsGridSkeleton count={6} />
       ) : collections.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 p-12 text-center bg-white shadow-2xs">
           <LayoutGrid className="mx-auto h-8 w-8 text-slate-300" />

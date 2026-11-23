@@ -25,6 +25,7 @@ import {
   Eye,
   Send,
 } from 'lucide-react';
+import { MovieTableSkeleton } from '../common/Skeleton';
 
 interface Props {
   movies: Movie[];
@@ -512,7 +513,10 @@ export const MovieListingTable: React.FC<Props> = ({
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <MovieTableSkeleton rows={pageSize || 8} />
+            ) : (
+              <tbody className="divide-y divide-slate-100">
               {paginatedMovies.map((m) => {
                 const isSelected = selectedIds.includes(m.id);
                 const hasRenditions = m.renditions && m.renditions.length > 0;
@@ -806,11 +810,12 @@ export const MovieListingTable: React.FC<Props> = ({
               {paginatedMovies.length === 0 && (
                 <tr>
                   <td colSpan={13} className="px-6 py-12 text-center text-xs text-slate-400">
-                    {loading ? 'Loading catalog items...' : 'No movies found matching current filters.'}
+                    No movies found matching current filters.
                   </td>
                 </tr>
               )}
             </tbody>
+            )}
           </table>
         </div>
 

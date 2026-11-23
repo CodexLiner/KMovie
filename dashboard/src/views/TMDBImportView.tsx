@@ -3,6 +3,7 @@ import { ApiClient } from '../api/client';
 import { TMDBMovieSummary } from '../types';
 import { ui } from '../theme/theme';
 import { Search, Sparkles, CheckCircle2, Film, AlertCircle, Loader2, Calendar } from 'lucide-react';
+import { MovieCardGridSkeleton } from '../components/common/Skeleton';
 
 interface Props {
   onMovieImported?: () => void;
@@ -104,7 +105,12 @@ export const TMDBImportView: React.FC<Props> = ({ onMovieImported }) => {
       )}
 
       {/* Search Results Grid */}
-      {results.length > 0 ? (
+      {searching ? (
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500 font-medium">Searching live TMDB metadata catalog...</p>
+          <MovieCardGridSkeleton count={8} />
+        </div>
+      ) : results.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {results.map((m) => (
             <div

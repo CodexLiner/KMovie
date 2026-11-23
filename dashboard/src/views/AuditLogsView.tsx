@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ApiClient } from '../api/client';
 import { AuditLog } from '../types';
 import { ui } from '../theme/theme';
-import { RefreshCw, Eye, AlertCircle, Loader2, X } from 'lucide-react';
+import { RefreshCw, Eye, AlertCircle, X } from 'lucide-react';
+import { TableRowsSkeleton } from '../components/common/Skeleton';
 
 export const AuditLogsView: React.FC = () => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -68,22 +69,18 @@ export const AuditLogsView: React.FC = () => {
                 <th className="py-3 px-4 font-semibold text-right">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
-                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-purple-600" />
-                    <span className="mt-2 block text-xs">Loading audit trail...</span>
-                  </td>
-                </tr>
-              ) : logs.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-xs text-slate-400">
-                    No administrative audit events recorded yet.
-                  </td>
-                </tr>
-              ) : (
-                logs.map((log) => (
+            {loading ? (
+              <TableRowsSkeleton columns={6} rows={10} />
+            ) : (
+              <tbody className="divide-y divide-slate-100">
+                {logs.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center text-xs text-slate-400">
+                      No administrative audit events recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  logs.map((log) => (
                   <tr key={log.id} className={ui.tableRow}>
                     <td className="py-3 px-4 text-slate-500 text-xs font-mono">
                       {new Date(log.created_at).toLocaleString()}
@@ -125,6 +122,7 @@ export const AuditLogsView: React.FC = () => {
                 ))
               )}
             </tbody>
+            )}
           </table>
         </div>
       </div>

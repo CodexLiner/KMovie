@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ApiClient } from '../api/client';
 import { ui } from '../theme/theme';
-import { RefreshCw, AlertCircle, Loader2 } from 'lucide-react';
+import { RefreshCw, AlertCircle } from 'lucide-react';
+import { TableRowsSkeleton } from '../components/common/Skeleton';
 
 export const UsersView: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
@@ -96,22 +97,18 @@ export const UsersView: React.FC = () => {
                 <th className="py-3 px-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400">
-                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-purple-600" />
-                    <span className="mt-2 block text-xs">Loading users...</span>
-                  </td>
-                </tr>
-              ) : users.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-xs text-slate-400">
-                    No registered subscribers found.
-                  </td>
-                </tr>
-              ) : (
-                users.map((u) => (
+            {loading ? (
+              <TableRowsSkeleton columns={5} rows={8} />
+            ) : (
+              <tbody className="divide-y divide-slate-100">
+                {users.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-12 text-center text-xs text-slate-400">
+                      No registered subscribers found.
+                    </td>
+                  </tr>
+                ) : (
+                  users.map((u) => (
                   <tr key={u.id} className={ui.tableRow}>
                     <td className="py-3 px-4">
                       <div className="font-medium text-slate-900 text-xs">
@@ -159,6 +156,7 @@ export const UsersView: React.FC = () => {
                 ))
               )}
             </tbody>
+            )}
           </table>
         </div>
       </div>

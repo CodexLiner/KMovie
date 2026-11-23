@@ -27,6 +27,7 @@ import { MoviePreviewModal } from './MoviePreviewModal';
 import { ReplaceVideoModal } from './ReplaceVideoModal';
 import { TMDBComparisonModal } from './TMDBComparisonModal';
 import { MovieEditDrawer } from './MovieEditDrawer';
+import { MovieDetailsSkeleton } from '../common/Skeleton';
 
 interface Props {
   movieId: string;
@@ -334,12 +335,7 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
   };
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 space-y-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-purple-600 border-t-transparent"></div>
-        <p className="text-xs text-slate-500">Loading complete movie lifecycle details...</p>
-      </div>
-    );
+    return <MovieDetailsSkeleton />;
   }
 
   if (!movie) {

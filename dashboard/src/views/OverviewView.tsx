@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ApiClient } from '../api/client';
 import { AnalyticsOverview } from '../types';
 import { ui } from '../theme/theme';
+import { OverviewSkeleton } from '../components/common/Skeleton';
 import {
   Film,
   Users,
@@ -39,14 +40,7 @@ export const OverviewView: React.FC = () => {
   }, []);
 
   if (loading) {
-    return (
-      <div className="flex h-80 items-center justify-center">
-        <div className="flex flex-col items-center gap-2">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-purple-600 border-t-transparent"></div>
-          <p className="text-xs text-slate-500">Loading overview metrics...</p>
-        </div>
-      </div>
-    );
+    return <OverviewSkeleton />;
   }
 
   if (error || !data) {
