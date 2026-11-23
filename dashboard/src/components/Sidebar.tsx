@@ -35,9 +35,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
   ];
 
   return (
-    <aside className="w-64 border-r border-slate-800 bg-slate-950 flex flex-col justify-between py-6 px-3 shrink-0">
+    <aside className="w-64 border-r border-slate-200 bg-white flex flex-col justify-between py-6 px-3 shrink-0">
       <div className="space-y-1">
-        <div className="px-3 mb-3 text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <div className="px-3 mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           Management Modules
         </div>
         {navItems.map((item) => {
@@ -47,18 +47,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
             <button
               key={item.id}
               onClick={() => onSelectTab(item.id)}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
                 isActive
-                  ? 'bg-purple-600 text-white shadow-lg shadow-purple-900/40'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                  ? 'bg-purple-50 text-purple-700 font-semibold border border-purple-200 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               <div className="flex items-center space-x-3">
-                <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                <Icon className={`w-4 h-4 ${isActive ? 'text-purple-600' : 'text-slate-400'}`} />
                 <span>{item.label}</span>
               </div>
               {item.badge && (
-                <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                   {item.badge}
                 </span>
               )}
@@ -68,18 +68,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
       </div>
 
       {/* Footer Info */}
-      <div className="px-3 py-3 border-t border-slate-900 text-xs text-slate-300 space-y-1">
+      <div className="px-3 py-3 border-t border-slate-100 text-[11px] text-slate-500 space-y-1.5">
         <div className="flex justify-between">
           <span>HLS Encryption</span>
-          <span className="text-emerald-400">AES-128</span>
+          <span className="font-semibold text-emerald-600">AES-128</span>
         </div>
         <div className="flex justify-between">
           <span>Max Streams</span>
-          <span className="text-slate-300">2 per user</span>
+          <span className="text-slate-600">2 per user</span>
         </div>
         <div className="flex justify-between">
-          <span>Backend Arch</span>
-          <span className="text-purple-400 font-mono">v1.0.0</span>
+          <span>Security Architecture</span>
+          <span className="font-mono text-purple-700 font-semibold">Zero-Trust</span>
         </div>
       </div>
     </aside>

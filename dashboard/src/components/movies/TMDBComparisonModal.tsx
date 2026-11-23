@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ApiClient } from '../../api/client';
 import { TMDBComparison } from '../../types';
-import { X, RefreshCw, AlertTriangle, Check, ArrowRight } from 'lucide-react';
+import { X, RefreshCw, AlertTriangle, Check } from 'lucide-react';
 
 interface Props {
   movieId: string;

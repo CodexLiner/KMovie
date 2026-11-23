@@ -49,7 +49,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen bg-[#080b11] text-slate-100 font-sans antialiased overflow-hidden selection:bg-red-500/30">
+    <div className="flex h-screen bg-slate-50 text-slate-900 font-sans antialiased overflow-hidden selection:bg-purple-100">
       {/* Sidebar navigation */}
       <Sidebar activeTab={activeTab} onSelectTab={setActiveTab} />
 
@@ -57,7 +57,7 @@ export const App: React.FC = () => {
       <div className="flex flex-1 flex-col overflow-hidden">
         <Navbar admin={currentUser} onLogout={handleLogout} />
 
-        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-gradient-to-b from-[#0a0f18] to-[#080b11]">
+        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-slate-50">
           <div className="mx-auto max-w-7xl">
             {activeTab === 'overview' && <OverviewView onNavigate={setActiveTab} />}
             {activeTab === 'tmdb' && (

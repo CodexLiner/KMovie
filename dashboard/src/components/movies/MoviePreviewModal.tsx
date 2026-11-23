@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { ApiClient } from '../../api/client';
 import { Movie } from '../../types';
-import { X, Play, AlertCircle, CheckCircle2, Shield, Settings, Volume2, Subtitles, RefreshCw } from 'lucide-react';
+import { X, Play, AlertCircle, Shield, Settings, Volume2, Subtitles, RefreshCw } from 'lucide-react';
 
 interface Props {
   movie: Movie;
@@ -46,7 +46,7 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
           enableWorker: true,
           lowLatencyMode: false,
           backBufferLength: 90,
-          xhrSetup: (xhr, url) => {
+          xhrSetup: (xhr, _url) => {
             // Include token header for defense-in-depth
             xhr.setRequestHeader('Authorization', `Bearer ${ApiClient.getToken()}`);
           },
