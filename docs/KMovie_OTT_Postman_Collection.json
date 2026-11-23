@@ -1,0 +1,399 @@
+{
+  "info": {
+    "name": "KMovie OTT Platform APIs",
+    "description": "Production OTT Streaming Backend API Collection for Admin Console and Android Streaming App",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "movieId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. System Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:4000/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "4000",
+              "path": ["health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Admin Login (Super Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.accessToken) {",
+                  "    pm.collectionVariables.set('adminToken', res.data.accessToken);",
+                  "    console.log('Saved adminToken:', res.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"superadmin@kmovie.com\",\n  \"password\": \"SuperAdminSecret123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/admin/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "admin", "login"]
+            }
+          }
+        },
+        {
+          "name": "Viewer User Registration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"subscriber@gmail.com\",\n  \"password\": \"SubscriberPass2026!\",\n  \"fullName\": \"Jane Subscriber\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/user/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "user", "register"]
+            }
+          }
+        },
+        {
+          "name": "Viewer User Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.accessToken) {",
+                  "    pm.collectionVariables.set('userToken', res.data.accessToken);",
+                  "    console.log('Saved userToken:', res.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"viewer@kmovie.com\",\n  \"password\": \"ViewerSecret123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/user/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "user", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. TMDB Catalog Integration",
+      "item": [
+        {
+          "name": "Search TMDB by Title",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/tmdb/search?query=Inception&page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "tmdb", "search"],
+              "query": [
+                { "key": "query", "value": "Inception" },
+                { "key": "page", "value": "1" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Import Movie by TMDB ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('movieId', res.data.id);",
+                  "    console.log('Saved movieId:', res.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tmdbId\": 27205\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/tmdb/import",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "tmdb", "import"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Movie Catalog Management",
+      "item": [
+        {
+          "name": "List Movies (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movies/admin/list?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["movies", "admin", "list"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Movie Draft (Manual)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('movieId', res.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Cyberpunk Chronicles 2099\",\n  \"overview\": \"A thrilling futuristic neon noir.\",\n  \"release_date\": \"2026-12-01\",\n  \"runtime_minutes\": 135,\n  \"director\": \"Alex River\",\n  \"age_rating\": \"PG-13\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/movies/admin",
+              "host": ["{{baseUrl}}"],
+              "path": ["movies", "admin"]
+            }
+          }
+        },
+        {
+          "name": "Get Movie Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movies/admin/{{movieId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["movies", "admin", "{{movieId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Uploads & Processing",
+      "item": [
+        {
+          "name": "Initiate Multipart Upload",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"movieId\": \"{{movieId}}\",\n  \"fileName\": \"feature_master.mp4\",\n  \"fileSizeBytes\": 52428800,\n  \"totalParts\": 1,\n  \"mimeType\": \"video/mp4\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/uploads/initiate",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "uploads", "initiate"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Playback & Streaming",
+      "item": [
+        {
+          "name": "Create Playback Session (Viewer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"movieId\": \"{{movieId}}\",\n  \"deviceId\": \"android_tv_living_room\",\n  \"deviceName\": \"Sony Bravia Android TV\",\n  \"deviceType\": \"ANDROID_TV\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/playback/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["playback", "session"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Analytics & Audit",
+      "item": [
+        {
+          "name": "Admin Platform Analytics Overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/analytics/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "analytics", "overview"]
+            }
+          }
+        },
+        {
+          "name": "Admin Audit Trail Logs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/admin/audit-logs?page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "admin", "audit-logs"],
+              "query": [
+                { "key": "page", "value": "1" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+
