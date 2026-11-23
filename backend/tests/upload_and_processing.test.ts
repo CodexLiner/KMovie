@@ -115,6 +115,14 @@ describe('3. Upload & Video Processing Pipeline Test Suite', () => {
       [movieId]
     );
     expect(renditionsRes.rowCount).toBeGreaterThan(0);
+
+    // Ensure audio tracks were registered in DB
+    const audioRes = await Database.query(
+      `SELECT * FROM audio_tracks WHERE movie_id = $1`,
+      [movieId]
+    );
+    expect(audioRes.rowCount).toBeGreaterThan(0);
+    expect(audioRes.rows[0].storage_key).toContain('audio_0/index.m3u8');
   });
 });
 

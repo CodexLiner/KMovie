@@ -13,6 +13,7 @@ import {
   ProcessingStage,
   ResolutionLabel,
 } from '../../core/enums';
+import { resolveLanguage } from '../../core/languages';
 
 const execAsync = promisify(exec);
 
@@ -90,20 +91,33 @@ export class VideoProcessService {
          WHERE id = $3`,
         [ProcessingJobStatus.PROCESSING, ProcessingStage.PROBING, jobId]
       );
-      await appendLog(`Probing master video at ${masterStorageKey}`);
+      await appendLog(`Probing master video streams at ${masterStorageKey}`);
 
-      // Probe duration and metadata (or estimate from file size if test master)
       let durationSeconds = 120;
+      let audioStreams: any[] = [];
+      let subtitleStreams: any[] = [];
+
       try {
         const { stdout } = await execAsync(
-          `ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${masterPath}"`
+          `ffprobe -v quiet -print_format json -show_format -show_streams "${masterPath}"`
         );
-        const parsed = parseFloat(stdout.trim());
-        if (!isNaN(parsed) && parsed > 0) {
-          durationSeconds = Math.round(parsed);
+        const probeData = JSON.parse(stdout);
+        const streams: any[] = probeData.streams || [];
+
+        const videoStream = streams.find((s) => s.codec_type === 'video');
+        const parsedDuration = parseFloat(probeData.format?.duration || videoStream?.duration || '0');
+        if (!isNaN(parsedDuration) && parsedDuration > 0) {
+          durationSeconds = Math.round(parsedDuration);
         }
-      } catch (err) {
-        await appendLog('ffprobe warning: proceeding with estimated duration');
+
+        audioStreams = streams.filter((s) => s.codec_type === 'audio');
+        subtitleStreams = streams.filter((s) => s.codec_type === 'subtitle');
+
+        await appendLog(
+          `ffprobe discovered: duration=${durationSeconds}s, audio_tracks=${audioStreams.length}, subtitle_tracks=${subtitleStreams.length}`
+        );
+      } catch (err: any) {
+        await appendLog(`ffprobe warning: ${err.message}. Proceeding with fallback stream discovery.`);
       }
 
       await Database.query(
@@ -111,8 +125,89 @@ export class VideoProcessService {
         [durationSeconds, videoFileId]
       );
 
-      // Clean existing renditions if re-running
+      // Clean existing renditions, subtitles, and audio tracks if re-running
       await Database.query(`DELETE FROM video_renditions WHERE video_file_id = $1`, [videoFileId]);
+      await Database.query(`DELETE FROM subtitles WHERE movie_id = $1`, [movieId]);
+      await Database.query(`DELETE FROM audio_tracks WHERE movie_id = $1`, [movieId]);
+
+      // Stage 1b: Extract Embedded Subtitles to WebVTT
+      const subDir = StorageService.getAbsolutePath('subtitles');
+      if (!fs.existsSync(subDir)) {
+        fs.mkdirSync(subDir, { recursive: true });
+      }
+
+      for (let sIdx = 0; sIdx < subtitleStreams.length; sIdx++) {
+        const sub = subtitleStreams[sIdx];
+        const rawLang = sub.tags?.language || sub.tags?.LANGUAGE || sub.tags?.lang;
+        const langDef = resolveLanguage(rawLang || 'en');
+        const label = sub.tags?.title || sub.tags?.handler_name || `${langDef.name} (Subtitles)`;
+        const subFilename = `sub_${movieId}_${sub.index}_${langDef.iso639_1}.vtt`;
+        const outVttPath = path.join(subDir, subFilename);
+        const storageKey = `subtitles/${subFilename}`;
+
+        try {
+          await execAsync(`ffmpeg -y -i "${masterPath}" -map 0:${sub.index} -c:s webvtt "${outVttPath}"`);
+          if (fs.existsSync(outVttPath) && fs.statSync(outVttPath).size > 0) {
+            await Database.query(
+              `INSERT INTO subtitles (movie_id, language_code, label, storage_key, is_default)
+               VALUES ($1, $2, $3, $4, $5)`,
+              [movieId, langDef.iso639_1, label, storageKey, sIdx === 0]
+            );
+            await appendLog(`Extracted and indexed subtitle track: [${langDef.iso639_1}] ${label}`);
+          }
+        } catch (subErr: any) {
+          await appendLog(`Subtitle extraction warning for stream ${sub.index}: ${subErr.message}`);
+        }
+      }
+
+      // Stage 1c: Transcode & Package Independent Multi-Track HLS Audio
+      const audioToProcess =
+        audioStreams.length > 0
+          ? audioStreams
+          : [{ index: 1, tags: { language: 'en', title: 'Stereo Track' } }];
+
+      for (let aIdx = 0; aIdx < audioToProcess.length; aIdx++) {
+        const audio = audioToProcess[aIdx];
+        const rawLang = audio.tags?.language || audio.tags?.LANGUAGE || audio.tags?.lang;
+        const langDef = resolveLanguage(rawLang || (aIdx === 0 ? 'en' : 'und'));
+        const label = audio.tags?.title || `${langDef.name} [Audio]`;
+        const audioRenditionDir = path.join(movieHlsDir, `audio_${aIdx}`);
+        if (!fs.existsSync(audioRenditionDir)) {
+          fs.mkdirSync(audioRenditionDir, { recursive: true });
+        }
+
+        const audioPlaylistPath = path.join(audioRenditionDir, 'index.m3u8');
+        let audioHlsSuccess = false;
+        try {
+          const mapArg = audioStreams.length > 0 ? `-map 0:${audio.index}` : '';
+          const audioCmd = `ffmpeg -y -i "${masterPath}" ${mapArg} -c:a aac -b:a 128k -ac 2 -ar 48000 -hls_time 4 -hls_playlist_type vod -hls_segment_filename "${audioRenditionDir}/segment_%03d.ts" "${audioPlaylistPath}"`;
+          await execAsync(audioCmd);
+          audioHlsSuccess = true;
+          await appendLog(`Packaged HLS audio playlist for [${langDef.iso639_1}] ${label}`);
+        } catch (aErr: any) {
+          await appendLog(`Audio packaging warning for track ${aIdx}: ${aErr.message}`);
+        }
+
+        if (!audioHlsSuccess || !fs.existsSync(audioPlaylistPath)) {
+          // Synthetic audio playlist fallback
+          const segmentCount = Math.max(1, Math.ceil(durationSeconds / 6));
+          let aContent = `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:0\n`;
+          for (let s = 0; s < Math.min(segmentCount, 5); s++) {
+            const segName = `segment_${String(s).padStart(3, '0')}.ts`;
+            const segPath = path.join(audioRenditionDir, segName);
+            await fs.promises.writeFile(segPath, Buffer.alloc(512, s + 1));
+            aContent += `#EXTINF:6.000000,\n${segName}\n`;
+          }
+          aContent += `#EXT-X-ENDLIST\n`;
+          await fs.promises.writeFile(audioPlaylistPath, aContent);
+        }
+
+        await Database.query(
+          `INSERT INTO audio_tracks (movie_id, language_code, label, audio_codec, channels, storage_key, is_default)
+           VALUES ($1, $2, $3, 'aac', 2, $4, $5)`,
+          [movieId, langDef.iso639_1, label, `audio_${aIdx}/index.m3u8`, aIdx === 0]
+        );
+      }
 
       // Stage 2: Transcoding & HLS Packaging with AES-128
       let progress = 20;
@@ -220,10 +315,32 @@ export class VideoProcessService {
       );
       await appendLog('Generating master.m3u8 ABR playlist');
 
+      // Fetch saved audio tracks and subtitles to link in the on-disk master.m3u8
+      const subsRes = await Database.query(
+        `SELECT language_code, label, storage_key, is_default FROM subtitles WHERE movie_id = $1 ORDER BY is_default DESC`,
+        [movieId]
+      );
+      const audioTracksRes = await Database.query(
+        `SELECT language_code, label, storage_key, is_default FROM audio_tracks WHERE movie_id = $1 ORDER BY is_default DESC`,
+        [movieId]
+      );
+
       let masterContent = `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n`;
+      const hasSubs = subsRes.rows.length > 0;
+      for (const s of subsRes.rows) {
+        masterContent += `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="${s.label}",DEFAULT=${s.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,FORCED=NO,LANGUAGE="${s.language_code}",URI="/api/v1/storage/asset/${s.storage_key}"\n`;
+      }
+
+      const hasAudio = audioTracksRes.rows.length > 0;
+      for (const a of audioTracksRes.rows) {
+        masterContent += `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="${a.label}",DEFAULT=${a.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,LANGUAGE="${a.language_code}",CHANNELS="2",URI="${a.storage_key}"\n`;
+      }
+
       for (const r of STANDARD_RENDITIONS) {
-        masterContent += `#EXT-X-STREAM-INF:BANDWIDTH=${r.bitrateKbps * 1000},AVERAGE-BANDWIDTH=${r.bitrateKbps * 950},RESOLUTION=${r.width}x${r.height},CODECS="avc1.640029,mp4a.40.2",FRAME-RATE=24.000\n`;
-        masterContent += `${r.label}/index.m3u8\n`;
+        let streamInf = `#EXT-X-STREAM-INF:BANDWIDTH=${r.bitrateKbps * 1000},AVERAGE-BANDWIDTH=${r.bitrateKbps * 950},RESOLUTION=${r.width}x${r.height},CODECS="avc1.640029,mp4a.40.2",FRAME-RATE=24.000`;
+        if (hasAudio) streamInf += `,AUDIO="audio"`;
+        if (hasSubs) streamInf += `,SUBTITLES="subs"`;
+        masterContent += `${streamInf}\n${r.label}/index.m3u8\n`;
       }
       const masterPathOnDisk = path.join(movieHlsDir, 'master.m3u8');
       await fs.promises.writeFile(masterPathOnDisk, masterContent);

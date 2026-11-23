@@ -263,7 +263,12 @@ export class PlaybackService {
     const hasAudio = audioRes.rows.length > 0;
     if (hasAudio) {
       for (const a of audioRes.rows) {
-        const audioUri = `/api/v1/storage/asset/${a.storage_key}`;
+        let audioUri = a.storage_key;
+        if (audioUri.endsWith('index.m3u8')) {
+          audioUri = `/api/v1/playback/stream/${sessionToken}/${audioUri}`;
+        } else {
+          audioUri = `/api/v1/storage/asset/${a.storage_key}`;
+        }
         mediaHeader += `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="${a.label}",DEFAULT=${a.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,LANGUAGE="${a.language_code}",CHANNELS="${a.channels || 2}",URI="${audioUri}"\n`;
       }
     }

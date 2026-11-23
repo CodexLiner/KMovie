@@ -94,7 +94,15 @@ describe('4. Secure Playback & Delivery Test Suite', () => {
     sessionToken = res.body.data.sessionToken;
   });
 
-  it('should stream rewritten master playlist with session-bound URLs', async () => {
+  it('should stream rewritten master playlist with session-bound URLs and multi-audio/subtitles', async () => {
+    // Insert a test subtitle to test subtitle inclusion
+    await Database.query(
+      `INSERT INTO subtitles (movie_id, language_code, label, storage_key, is_default)
+       VALUES ($1, 'en', 'English (Test)', 'subtitles/test_sub.vtt', true)
+       ON CONFLICT DO NOTHING`,
+      [liveMovieId]
+    );
+
     const res = await request(app)
       .get(`/api/v1/playback/stream/${sessionToken}/master.m3u8`);
 
@@ -102,6 +110,12 @@ describe('4. Secure Playback & Delivery Test Suite', () => {
     expect(res.header['content-type']).toContain('application/vnd.apple.mpegurl');
     expect(res.text).toContain('#EXTM3U');
     expect(res.text).toContain(`/api/v1/playback/stream/${sessionToken}/`);
+    expect(res.text).toContain('#EXT-X-MEDIA:TYPE=AUDIO');
+    expect(res.text).toContain('GROUP-ID="audio"');
+    expect(res.text).toContain('#EXT-X-MEDIA:TYPE=SUBTITLES');
+    expect(res.text).toContain('GROUP-ID="subs"');
+    expect(res.text).toContain('AUDIO="audio"');
+    expect(res.text).toContain('SUBTITLES="subs"');
   });
 
   it('should stream variant playlist with rewritten #EXT-X-KEY URI', async () => {
