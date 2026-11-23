@@ -92,6 +92,11 @@ class PlaybackService {
         if (renditionsRes.rowCount === 0) {
             throw new errors_1.ConflictError('No processed video renditions found for this title. Please upload and transcode video before previewing.');
         }
+        const userRes = await pool_1.Database.query(`SELECT id FROM users LIMIT 1`);
+        const previewUserId = userRes.rowCount ? userRes.rows[0].id : null;
+        if (!previewUserId) {
+            throw new errors_1.ConflictError('No subscriber viewer account available for preview session binding');
+        }
         const sessionToken = `pst_adm_${crypto_1.CryptoUtil.generateRandomToken(24)}`;
         const sessionExpiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000); // 4-hour preview session
         await pool_1.Database.query(`INSERT INTO playback_sessions 
@@ -99,7 +104,7 @@ class PlaybackService {
          status, current_position_seconds, expires_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [
             sessionToken,
-            adminId,
+            previewUserId,
             movieId,
             deviceId,
             ipAddress,

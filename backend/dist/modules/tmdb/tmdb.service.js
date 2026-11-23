@@ -4,131 +4,118 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TMDBService = void 0;
-const https_1 = __importDefault(require("https"));
+const fs_1 = __importDefault(require("fs"));
+const path_1 = __importDefault(require("path"));
 const pool_1 = require("../../database/pool");
 const config_1 = require("../../config");
 const errors_1 = require("../../core/errors");
 const audit_service_1 = require("../audit/audit.service");
 const logger_1 = require("../../core/logger");
+const storage_service_1 = require("../storage/storage.service");
+const crypto_1 = require("../../core/crypto");
 class TMDBService {
     static async makeRequest(endpoint) {
         const apiKey = config_1.config.tmdb.apiKey;
         const accessToken = config_1.config.tmdb.accessToken;
         if (!apiKey && !accessToken) {
-            logger_1.logger.info(`[TMDB] Using mock fallback for endpoint: ${endpoint}`);
-            return this.getMockResponse(endpoint);
+            throw new errors_1.AppError(500, 'TMDB_NOT_CONFIGURED', 'TMDB API credentials are not configured. Please set TMDB_API_KEY or TMDB_ACCESS_TOKEN.');
         }
         const separator = endpoint.includes('?') ? '&' : '?';
         const queryParam = apiKey ? `${separator}api_key=${apiKey}` : '';
-        const url = `${config_1.config.tmdb.baseUrl}${endpoint}${queryParam}`;
         const headers = {
             Accept: 'application/json',
+            'User-Agent': 'KMovie-Platform/1.0',
         };
         if (accessToken) {
             headers['Authorization'] = `Bearer ${accessToken}`;
         }
-        return new Promise((resolve, reject) => {
-            const options = {
-                headers,
-                timeout: 2500,
-            };
-            const req = https_1.default.get(url, options, (res) => {
-                let data = '';
-                res.on('data', (chunk) => (data += chunk));
-                res.on('end', () => {
-                    if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
-                        try {
-                            resolve(JSON.parse(data));
-                        }
-                        catch (err) {
-                            reject(err);
-                        }
-                    }
-                    else {
-                        logger_1.logger.warn(`TMDB API returned HTTP ${res.statusCode}: ${data}, falling back to mock.`);
-                        resolve(this.getMockResponse(endpoint));
-                    }
+        const primaryHost = config_1.config.tmdb.baseUrl || 'https://api.tmdb.org/3';
+        const alternateHost = primaryHost.includes('api.tmdb.org')
+            ? 'https://api.themoviedb.org/3'
+            : 'https://api.tmdb.org/3';
+        const hosts = [primaryHost, alternateHost];
+        let lastError = null;
+        for (const host of hosts) {
+            const url = `${host}${endpoint}${queryParam}`;
+            try {
+                const response = await fetch(url, {
+                    headers,
+                    signal: AbortSignal.timeout(10000),
                 });
-            });
-            req.on('timeout', () => {
-                req.destroy();
-                logger_1.logger.warn('TMDB request timed out, using mock catalog.');
-                resolve(this.getMockResponse(endpoint));
-            });
-            req.on('error', (err) => {
-                logger_1.logger.warn('TMDB connection error, using mock catalog:', err.message);
-                resolve(this.getMockResponse(endpoint));
-            });
-        });
-    }
-    static getMockResponse(endpoint) {
-        if (endpoint.startsWith('/search/movie')) {
-            return {
-                page: 1,
-                results: [
-                    {
-                        id: 27205,
-                        title: 'Inception',
-                        original_title: 'Inception',
-                        overview: 'Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets, is offered a chance to regain his old life.',
-                        release_date: '2010-07-15',
-                        poster_path: '/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg',
-                        backdrop_path: '/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg',
-                        vote_average: 8.4,
-                    },
-                    {
-                        id: 157336,
-                        title: 'Interstellar',
-                        original_title: 'Interstellar',
-                        overview: 'The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel.',
-                        release_date: '2014-11-05',
-                        poster_path: '/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg',
-                        backdrop_path: '/xJHokMbljvjADYdit5fK5VQsXEG.jpg',
-                        vote_average: 8.4,
-                    },
-                    {
-                        id: 671,
-                        title: "Harry Potter and the Philosopher's Stone",
-                        original_title: "Harry Potter and the Philosopher's Stone",
-                        overview: 'Harry Potter has lived under the stairs at his aunt and uncle\'s house his whole life.',
-                        release_date: '2001-11-16',
-                        poster_path: '/wuMc08IPKEatv9rnMNXvIDxqP4W.jpg',
-                        backdrop_path: '/hziiv1445GQBt62NX9EGfdvl4e0.jpg',
-                        vote_average: 7.9,
+                if (!response.ok) {
+                    const errBody = await response.text();
+                    let parsedMsg = response.statusText;
+                    try {
+                        const parsed = JSON.parse(errBody);
+                        parsedMsg = parsed.status_message || parsed.message || errBody;
                     }
-                ],
-                total_pages: 1,
-                total_results: 3,
-            };
+                    catch { }
+                    if (response.status === 404) {
+                        throw new errors_1.NotFoundError(`TMDB resource not found: ${parsedMsg}`);
+                    }
+                    throw new errors_1.AppError(response.status, 'TMDB_API_ERROR', `TMDB API error (${response.status}): ${parsedMsg}`);
+                }
+                const data = (await response.json());
+                return data;
+            }
+            catch (err) {
+                lastError = err;
+                if (err instanceof errors_1.NotFoundError || (err instanceof errors_1.AppError && err.statusCode < 500)) {
+                    throw err;
+                }
+                logger_1.logger.warn(`TMDB request to ${host} failed: ${err.message}. Trying fallback host if available...`);
+            }
         }
-        // Default movie details mock
+        throw new errors_1.AppError(502, 'TMDB_UNAVAILABLE', `Failed to communicate with TMDB API: ${lastError?.message || 'Network request failed'}`);
+    }
+    static async downloadOrGenerateAsset(url, subfolder, label, width, height) {
+        if (url && process.env.NODE_ENV !== 'test') {
+            try {
+                const downloaded = await storage_service_1.StorageService.downloadAndSaveImage(url, subfolder);
+                return {
+                    storageKey: downloaded.storageKey,
+                    fileSizeBytes: downloaded.fileSizeBytes,
+                    mimeType: 'image/jpeg',
+                    sha256: downloaded.sha256,
+                };
+            }
+            catch (e) {
+                logger_1.logger.warn(`Failed to download remote asset from ${url}: ${e.message}. Generating local fallback.`);
+            }
+        }
+        const dir = storage_service_1.StorageService.getAbsolutePath(subfolder);
+        if (!fs_1.default.existsSync(dir)) {
+            fs_1.default.mkdirSync(dir, { recursive: true });
+        }
+        const token = crypto_1.CryptoUtil.generateRandomToken(8);
+        const filename = `asset_${token}.svg`;
+        const fullPath = path_1.default.join(dir, filename);
+        const safeLabel = (label || 'KMovie').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const isCast = subfolder.includes('cast');
+        const bgGradient = isCast ? '#334155' : subfolder.includes('backdrops') ? '#090d16' : '#1e1b4b';
+        const accent = '#9333ea';
+        const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="${width}" height="${height}" fill="${bgGradient}"/>
+  <circle cx="${width / 2}" cy="${height / 2 - 20}" r="${Math.min(width, height) / 5}" fill="${accent}" fill-opacity="0.2"/>
+  <text x="${width / 2}" y="${height / 2 - 10}" fill="#a855f7" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="${Math.min(width, height) / 8}" text-anchor="middle" dominant-baseline="middle">
+    ${safeLabel.slice(0, 2).toUpperCase()}
+  </text>
+  <text x="${width / 2}" y="${height / 2 + Math.min(width, height) / 5 + 20}" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-weight="600" font-size="${Math.max(14, Math.floor(Math.min(width, height) / 16))}" text-anchor="middle" dominant-baseline="middle">
+    ${safeLabel.length > 25 ? safeLabel.slice(0, 22) + '...' : safeLabel}
+  </text>
+  <text x="${width / 2}" y="${height - 20}" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-weight="500" font-size="12" text-anchor="middle">
+    KMovie Local Storage
+  </text>
+</svg>`;
+        await fs_1.default.promises.writeFile(fullPath, svgContent, 'utf-8');
+        const buffer = Buffer.from(svgContent, 'utf-8');
+        const storageKey = `${subfolder}/${filename}`;
         return {
-            id: 27205,
-            title: 'Inception',
-            original_title: 'Inception',
-            overview: 'Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets.',
-            release_date: '2010-07-15',
-            runtime: 148,
-            original_language: 'en',
-            imdb_id: 'tt1375666',
-            poster_path: '/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg',
-            backdrop_path: '/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg',
-            genres: [
-                { id: 28, name: 'Action' },
-                { id: 878, name: 'Science Fiction' },
-                { id: 12, name: 'Adventure' },
-            ],
-            credits: {
-                crew: [
-                    { job: 'Director', name: 'Christopher Nolan' },
-                ],
-                cast: [
-                    { name: 'Leonardo DiCaprio', character: 'Dom Cobb', profile_path: '/wo2hJpn04vbtmh0B9utCFdsQhxM.jpg', order: 0 },
-                    { name: 'Joseph Gordon-Levitt', character: 'Arthur', profile_path: '/dhv9kH07dYy3FkS6i1N1t2X8fQ.jpg', order: 1 },
-                    { name: 'Elliot Page', character: 'Ariadne', profile_path: '/e06vPZzI9n0Nms6LgR4j7V.jpg', order: 2 },
-                    { name: 'Tom Hardy', character: 'Eames', profile_path: '/yVGF93v078f45aG.jpg', order: 3 },
-                ],
-            },
+            storageKey,
+            fileSizeBytes: buffer.length,
+            mimeType: 'image/svg+xml',
+            sha256: crypto_1.CryptoUtil.sha256(buffer),
         };
     }
     static async searchMovies(query, page = 1) {
@@ -221,10 +208,21 @@ class TMDBService {
             for (const gId of genreDbIds) {
                 await client.query(`INSERT INTO movie_genres (movie_id, genre_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [movie.id, gId]);
             }
-            // Insert Cast
+            // Download or generate Poster & Backdrop
+            const posterAsset = await this.downloadOrGenerateAsset(details.posterUrl, 'images/posters', details.title, 500, 750);
+            const backdropAsset = await this.downloadOrGenerateAsset(details.backdropUrl, 'images/backdrops', details.title, 1280, 720);
+            const pAssetRes = await client.query(`INSERT INTO movie_assets (movie_id, asset_type, storage_key, mime_type, file_size_bytes, sha256_checksum)
+         VALUES ($1, 'POSTER', $2, $3, $4, $5)
+         RETURNING id`, [movie.id, posterAsset.storageKey, posterAsset.mimeType, posterAsset.fileSizeBytes, posterAsset.sha256]);
+            const bAssetRes = await client.query(`INSERT INTO movie_assets (movie_id, asset_type, storage_key, mime_type, file_size_bytes, sha256_checksum)
+         VALUES ($1, 'BACKDROP', $2, $3, $4, $5)
+         RETURNING id`, [movie.id, backdropAsset.storageKey, backdropAsset.mimeType, backdropAsset.fileSizeBytes, backdropAsset.sha256]);
+            await client.query(`UPDATE movies SET poster_asset_id = $1, backdrop_asset_id = $2 WHERE id = $3`, [pAssetRes.rows[0].id, bAssetRes.rows[0].id, movie.id]);
+            // Insert Cast with local asset keys
             for (const c of details.cast) {
+                const castAsset = await this.downloadOrGenerateAsset(c.profilePath, 'images/cast', c.name, 300, 450);
                 await client.query(`INSERT INTO movie_cast (movie_id, name, character_name, profile_path, cast_order)
-           VALUES ($1, $2, $3, $4, $5)`, [movie.id, c.name, c.character, c.profilePath, c.order]);
+           VALUES ($1, $2, $3, $4, $5)`, [movie.id, c.name, c.character, castAsset.storageKey, c.order]);
             }
             await client.query('COMMIT');
             // 5. Audit Log

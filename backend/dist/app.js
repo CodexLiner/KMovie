@@ -17,6 +17,8 @@ const publishing_controller_1 = require("./modules/publishing/publishing.control
 const playback_controller_1 = require("./modules/playback/playback.controller");
 const user_controller_1 = require("./modules/user/user.controller");
 const analytics_controller_1 = require("./modules/analytics/analytics.controller");
+const storage_controller_1 = require("./modules/storage/storage.controller");
+const system_controller_1 = require("./modules/system/system.controller");
 const error_middleware_1 = require("./middleware/error.middleware");
 const response_1 = require("./core/response");
 function createApp() {
@@ -50,6 +52,8 @@ function createApp() {
     apiV1.use('/playback', playback_controller_1.playbackRouter);
     apiV1.use('/user', user_controller_1.userRouter);
     apiV1.use('/admin/analytics', analytics_controller_1.analyticsRouter);
+    apiV1.use('/storage', storage_controller_1.storageRouter);
+    apiV1.use('/system', system_controller_1.systemRouter);
     app.use('/api/v1', apiV1);
     // 404 Handler
     app.use((req, res) => {

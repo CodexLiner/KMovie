@@ -117,6 +117,58 @@ class StorageService {
             formatted: `${(bytesUsed / (1024 * 1024)).toFixed(2)} MB`,
         };
     }
+    static async downloadAndSaveImage(url, subfolder = 'images') {
+        const dir = path_1.default.join(this.rootDir, subfolder);
+        if (!fs_1.default.existsSync(dir)) {
+            fs_1.default.mkdirSync(dir, { recursive: true });
+        }
+        let ext = '.jpg';
+        try {
+            const parsedPath = new URL(url).pathname;
+            const parsedExt = path_1.default.extname(parsedPath);
+            if (parsedExt)
+                ext = parsedExt;
+        }
+        catch (e) {
+            // default to .jpg
+        }
+        const filename = `img_${crypto_1.CryptoUtil.generateRandomToken(12)}${ext}`;
+        const destinationPath = path_1.default.join(dir, filename);
+        const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        if (!response.ok) {
+            throw new Error(`Failed to download image from ${url}: ${response.statusText}`);
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        await fs_1.default.promises.writeFile(destinationPath, buffer);
+        const storageKey = `${subfolder}/${filename}`;
+        const sha256 = crypto_1.CryptoUtil.sha256(buffer);
+        return {
+            storageKey,
+            publicUrl: `/api/v1/storage/asset/${storageKey}`,
+            fileSizeBytes: buffer.length,
+            sha256,
+        };
+    }
+    static async saveBase64Image(base64Data, subfolder = 'images', extension = 'jpg') {
+        const dir = path_1.default.join(this.rootDir, subfolder);
+        if (!fs_1.default.existsSync(dir)) {
+            fs_1.default.mkdirSync(dir, { recursive: true });
+        }
+        const cleanBase64 = base64Data.replace(/^data:image\/\w+;base64,/, '');
+        const buffer = Buffer.from(cleanBase64, 'base64');
+        const filename = `img_${crypto_1.CryptoUtil.generateRandomToken(12)}.${extension}`;
+        const destinationPath = path_1.default.join(dir, filename);
+        await fs_1.default.promises.writeFile(destinationPath, buffer);
+        const storageKey = `${subfolder}/${filename}`;
+        const sha256 = crypto_1.CryptoUtil.sha256(buffer);
+        return {
+            storageKey,
+            publicUrl: `/api/v1/storage/asset/${storageKey}`,
+            fileSizeBytes: buffer.length,
+            sha256,
+        };
+    }
 }
 exports.StorageService = StorageService;
 //# sourceMappingURL=storage.service.js.map

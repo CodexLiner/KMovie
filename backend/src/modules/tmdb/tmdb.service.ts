@@ -1,9 +1,8 @@
-import https from 'https';
 import fs from 'fs';
 import path from 'path';
 import { Database } from '../../database/pool';
 import { config } from '../../config';
-import { ConflictError, NotFoundError } from '../../core/errors';
+import { ConflictError, NotFoundError, AppError } from '../../core/errors';
 import { AuditService } from '../audit/audit.service';
 import { logger } from '../../core/logger';
 import { StorageService } from '../storage/storage.service';
@@ -34,127 +33,65 @@ export class TMDBService {
     const apiKey = config.tmdb.apiKey;
     const accessToken = config.tmdb.accessToken;
     if (!apiKey && !accessToken) {
-      logger.info(`[TMDB] Using mock fallback for endpoint: ${endpoint}`);
-      return this.getMockResponse<T>(endpoint);
+      throw new AppError(500, 'TMDB_NOT_CONFIGURED', 'TMDB API credentials are not configured. Please set TMDB_API_KEY or TMDB_ACCESS_TOKEN.');
     }
 
     const separator = endpoint.includes('?') ? '&' : '?';
     const queryParam = apiKey ? `${separator}api_key=${apiKey}` : '';
-    const url = `${config.tmdb.baseUrl}${endpoint}${queryParam}`;
 
     const headers: Record<string, string> = {
       Accept: 'application/json',
+      'User-Agent': 'KMovie-Platform/1.0',
     };
     if (accessToken) {
       headers['Authorization'] = `Bearer ${accessToken}`;
     }
 
-    return new Promise((resolve, reject) => {
-      const options = {
-        headers,
-        timeout: 2500,
-      };
+    const primaryHost = config.tmdb.baseUrl || 'https://api.tmdb.org/3';
+    const alternateHost = primaryHost.includes('api.tmdb.org')
+      ? 'https://api.themoviedb.org/3'
+      : 'https://api.tmdb.org/3';
 
-      const req = https.get(url, options, (res) => {
-        let data = '';
-        res.on('data', (chunk) => (data += chunk));
-        res.on('end', () => {
-          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
-            try {
-              resolve(JSON.parse(data));
-            } catch (err) {
-              reject(err);
-            }
-          } else {
-            logger.warn(`TMDB API returned HTTP ${res.statusCode}: ${data}, falling back to mock.`);
-            resolve(this.getMockResponse<T>(endpoint));
-          }
+    const hosts = [primaryHost, alternateHost];
+    let lastError: any = null;
+
+    for (const host of hosts) {
+      const url = `${host}${endpoint}${queryParam}`;
+      try {
+        const response = await fetch(url, {
+          headers,
+          signal: AbortSignal.timeout(10000),
         });
-      });
 
-      req.on('timeout', () => {
-        req.destroy();
-        logger.warn('TMDB request timed out, using mock catalog.');
-        resolve(this.getMockResponse<T>(endpoint));
-      });
-
-      req.on('error', (err) => {
-        logger.warn('TMDB connection error, using mock catalog:', err.message);
-        resolve(this.getMockResponse<T>(endpoint));
-      });
-    });
-  }
-
-  private static getMockResponse<T>(endpoint: string): T {
-    if (endpoint.startsWith('/search/movie')) {
-      return {
-        page: 1,
-        results: [
-          {
-            id: 27205,
-            title: 'Inception',
-            original_title: 'Inception',
-            overview: 'Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets, is offered a chance to regain his old life.',
-            release_date: '2010-07-15',
-            poster_path: '/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg',
-            backdrop_path: '/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg',
-            vote_average: 8.4,
-          },
-          {
-            id: 157336,
-            title: 'Interstellar',
-            original_title: 'Interstellar',
-            overview: 'The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel.',
-            release_date: '2014-11-05',
-            poster_path: '/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg',
-            backdrop_path: '/xJHokMbljvjADYdit5fK5VQsXEG.jpg',
-            vote_average: 8.4,
-          },
-          {
-            id: 671,
-            title: "Harry Potter and the Philosopher's Stone",
-            original_title: "Harry Potter and the Philosopher's Stone",
-            overview: 'Harry Potter has lived under the stairs at his aunt and uncle\'s house his whole life.',
-            release_date: '2001-11-16',
-            poster_path: '/wuMc08IPKEatv9rnMNXvIDxqP4W.jpg',
-            backdrop_path: '/hziiv1445GQBt62NX9EGfdvl4e0.jpg',
-            vote_average: 7.9,
+        if (!response.ok) {
+          const errBody = await response.text();
+          let parsedMsg = response.statusText;
+          try {
+            const parsed = JSON.parse(errBody);
+            parsedMsg = parsed.status_message || parsed.message || errBody;
+          } catch {}
+          if (response.status === 404) {
+            throw new NotFoundError(`TMDB resource not found: ${parsedMsg}`);
           }
-        ],
-        total_pages: 1,
-        total_results: 3,
-      } as unknown as T;
+          throw new AppError(response.status, 'TMDB_API_ERROR', `TMDB API error (${response.status}): ${parsedMsg}`);
+        }
+
+        const data = (await response.json()) as T;
+        return data;
+      } catch (err: any) {
+        lastError = err;
+        if (err instanceof NotFoundError || (err instanceof AppError && err.statusCode < 500)) {
+          throw err;
+        }
+        logger.warn(`TMDB request to ${host} failed: ${err.message}. Trying fallback host if available...`);
+      }
     }
 
-    // Default movie details mock
-    return {
-      id: 27205,
-      title: 'Inception',
-      original_title: 'Inception',
-      overview: 'Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets.',
-      release_date: '2010-07-15',
-      runtime: 148,
-      original_language: 'en',
-      imdb_id: 'tt1375666',
-      poster_path: '/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg',
-      backdrop_path: '/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg',
-      genres: [
-        { id: 28, name: 'Action' },
-        { id: 878, name: 'Science Fiction' },
-        { id: 12, name: 'Adventure' },
-      ],
-      credits: {
-        crew: [
-          { job: 'Director', name: 'Christopher Nolan' },
-        ],
-        cast: [
-          { name: 'Leonardo DiCaprio', character: 'Dom Cobb', profile_path: '/wo2hJpn04vbtmh0B9utCFdsQhxM.jpg', order: 0 },
-          { name: 'Joseph Gordon-Levitt', character: 'Arthur', profile_path: '/dhv9kH07dYy3FkS6i1N1t2X8fQ.jpg', order: 1 },
-          { name: 'Elliot Page', character: 'Ariadne', profile_path: '/e06vPZzI9n0Nms6LgR4j7V.jpg', order: 2 },
-          { name: 'Tom Hardy', character: 'Eames', profile_path: '/yVGF93v078f45aG.jpg', order: 3 },
-        ],
-      },
-    } as unknown as T;
+    throw new AppError(
+      502,
+      'TMDB_UNAVAILABLE',
+      `Failed to communicate with TMDB API: ${lastError?.message || 'Network request failed'}`
+    );
   }
 
   private static async downloadOrGenerateAsset(

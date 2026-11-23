@@ -9,7 +9,7 @@ interface Props {
 }
 
 export const TMDBImportView: React.FC<Props> = ({ onMovieImported }) => {
-  const [query, setQuery] = useState('Inception');
+  const [query, setQuery] = useState('');
   const [results, setResults] = useState<TMDBMovieSummary[]>([]);
   const [searching, setSearching] = useState(false);
   const [importingId, setImportingId] = useState<number | null>(null);
@@ -71,7 +71,7 @@ export const TMDBImportView: React.FC<Props> = ({ onMovieImported }) => {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search movie title (e.g. Interstellar, Inception, Oppenheimer)..."
+            placeholder="Search movie title (e.g. Gladiator, Avatar, Oppenheimer)..."
             className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-colors shadow-2xs"
           />
         </div>

@@ -23,8 +23,8 @@ exports.config = {
     tmdb: {
         apiKey: process.env.TMDB_API_KEY || '',
         accessToken: process.env.TMDB_ACCESS_TOKEN || '',
-        baseUrl: 'https://api.themoviedb.org/3',
-        imageBaseUrl: 'https://image.tmdb.org/t/p',
+        baseUrl: process.env.TMDB_BASE_URL || 'https://api.tmdb.org/3',
+        imageBaseUrl: process.env.TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p',
     },
     storage: {
         driver: process.env.STORAGE_DRIVER || 'local',

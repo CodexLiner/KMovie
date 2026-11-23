@@ -152,7 +152,7 @@ export class StorageService {
     const filename = `img_${CryptoUtil.generateRandomToken(12)}${ext}`;
     const destinationPath = path.join(dir, filename);
 
-    const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
     if (!response.ok) {
       throw new Error(`Failed to download image from ${url}: ${response.statusText}`);
     }
