@@ -317,23 +317,25 @@ export class VideoProcessService {
 
       // Fetch saved audio tracks and subtitles to link in the on-disk master.m3u8
       const subsRes = await Database.query(
-        `SELECT language_code, label, storage_key, is_default FROM subtitles WHERE movie_id = $1 ORDER BY is_default DESC`,
+        `SELECT id, language_code, label, storage_key, is_default FROM subtitles WHERE movie_id = $1 ORDER BY is_default DESC`,
         [movieId]
       );
       const audioTracksRes = await Database.query(
-        `SELECT language_code, label, storage_key, is_default FROM audio_tracks WHERE movie_id = $1 ORDER BY is_default DESC`,
+        `SELECT id, language_code, label, storage_key, is_default FROM audio_tracks WHERE movie_id = $1 ORDER BY is_default DESC`,
         [movieId]
       );
 
       let masterContent = `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n`;
       const hasSubs = subsRes.rows.length > 0;
       for (const s of subsRes.rows) {
-        masterContent += `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="${s.label}",DEFAULT=${s.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,FORCED=NO,LANGUAGE="${s.language_code}",URI="/api/v1/storage/asset/${s.storage_key}"\n`;
+        masterContent += `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="${s.label}",DEFAULT=${s.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,FORCED=NO,LANGUAGE="${s.language_code}",URI="subtitles/${s.id}/index.m3u8"\n`;
       }
 
       const hasAudio = audioTracksRes.rows.length > 0;
       for (const a of audioTracksRes.rows) {
-        masterContent += `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="${a.label}",DEFAULT=${a.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,LANGUAGE="${a.language_code}",CHANNELS="2",URI="${a.storage_key}"\n`;
+        const match = a.storage_key.match(/(audio_\d+)/);
+        const renditionLabel = match ? match[1] : `audio_0`;
+        masterContent += `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="${a.label}",DEFAULT=${a.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,LANGUAGE="${a.language_code}",CHANNELS="2",URI="${renditionLabel}/index.m3u8"\n`;
       }
 
       for (const r of STANDARD_RENDITIONS) {

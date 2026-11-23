@@ -204,7 +204,21 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
           setCurrentQuality(data.level);
         });
 
+        hls.on(Hls.Events.FRAG_LOADED, () => {
+          setError(null);
+        });
+
         hls.on(Hls.Events.ERROR, (_event, data) => {
+          // Non-fatal subtitle track failures must never kill playback
+          if (data.details === 'subtitleTrackLoadError' || data.details === 'subtitleTrackLoadTimeout') {
+            console.warn('Subtitle track failed to load, falling back to disabled:', data);
+            if (hlsRef.current) {
+              hlsRef.current.subtitleTrack = -1;
+            }
+            setSelectedSubtitle(-1);
+            return;
+          }
+
           if (data.fatal) {
             switch (data.type) {
               case Hls.ErrorTypes.NETWORK_ERROR:
@@ -535,7 +549,8 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
           crossOrigin="anonymous"
           className={`w-full h-full ${getVideoFitClass()} pointer-events-auto`}
         >
-          {(movie.subtitles || []).map((sub, idx) => (
+          {/* Only attach native <track> elements when Hls.js is NOT active (e.g. Safari native HLS fallback) to prevent duplicate cues and track desync */}
+          {!Hls.isSupported() && (movie.subtitles || []).map((sub, idx) => (
             <track
               key={sub.id || idx}
               kind="subtitles"

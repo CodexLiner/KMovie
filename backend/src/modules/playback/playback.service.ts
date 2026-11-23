@@ -227,6 +227,44 @@ export class PlaybackService {
     return session;
   }
 
+  // Generate RFC 8216 WebVTT Subtitle Media Playlist
+  static async getSubtitlePlaylist(
+    sessionToken: string,
+    subtitleId: string,
+    ipAddress: string
+  ): Promise<string> {
+    const session = await this.validateActiveSession(sessionToken, ipAddress);
+
+    const subRes = await Database.query(
+      `SELECT s.*, COALESCE(vf.duration_seconds, m.runtime_minutes * 60, 120) as duration_seconds
+       FROM subtitles s
+       JOIN movies m ON s.movie_id = m.id
+       LEFT JOIN video_files vf ON vf.movie_id = m.id
+       WHERE s.id = $1 AND s.movie_id = $2
+       LIMIT 1`,
+      [subtitleId, session.movie_id]
+    );
+
+    if (subRes.rowCount === 0) {
+      throw new NotFoundError('Subtitle track not found');
+    }
+
+    const sub = subRes.rows[0];
+    const duration = Math.max(1, parseInt(sub.duration_seconds || '120', 10));
+
+    return [
+      '#EXTM3U',
+      '#EXT-X-VERSION:3',
+      `#EXT-X-TARGETDURATION:${duration}`,
+      '#EXT-X-MEDIA-SEQUENCE:0',
+      '#EXT-X-PLAYLIST-TYPE:VOD',
+      `#EXTINF:${duration}.000000,`,
+      `/api/v1/storage/asset/${sub.storage_key}`,
+      '#EXT-X-ENDLIST',
+      '',
+    ].join('\n');
+  }
+
   // Rewrite master.m3u8 to inject session token into variant playlist URIs and attach subtitles
   static async getMasterPlaylist(sessionToken: string, ipAddress: string): Promise<string> {
     const session = await this.validateActiveSession(sessionToken, ipAddress);
@@ -241,13 +279,13 @@ export class PlaybackService {
 
     // Query active subtitles for this movie
     const subsRes = await Database.query(
-      `SELECT language_code, label, storage_key, is_default FROM subtitles WHERE movie_id = $1 ORDER BY is_default DESC, label ASC`,
+      `SELECT id, language_code, label, storage_key, is_default FROM subtitles WHERE movie_id = $1 ORDER BY is_default DESC, label ASC`,
       [session.movie_id]
     );
 
     // Query active audio tracks for this movie
     const audioRes = await Database.query(
-      `SELECT language_code, label, audio_codec, channels, storage_key, is_default FROM audio_tracks WHERE movie_id = $1 ORDER BY is_default DESC, label ASC`,
+      `SELECT id, language_code, label, audio_codec, channels, storage_key, is_default FROM audio_tracks WHERE movie_id = $1 ORDER BY is_default DESC, label ASC`,
       [session.movie_id]
     );
 
@@ -255,7 +293,7 @@ export class PlaybackService {
     const hasSubs = subsRes.rows.length > 0;
     if (hasSubs) {
       for (const s of subsRes.rows) {
-        const subUri = `/api/v1/storage/asset/${s.storage_key}`;
+        const subUri = `/api/v1/playback/stream/${sessionToken}/subtitles/${s.id}/index.m3u8`;
         mediaHeader += `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="${s.label}",DEFAULT=${s.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,FORCED=NO,LANGUAGE="${s.language_code}",URI="${subUri}"\n`;
       }
     }
@@ -263,12 +301,9 @@ export class PlaybackService {
     const hasAudio = audioRes.rows.length > 0;
     if (hasAudio) {
       for (const a of audioRes.rows) {
-        let audioUri = a.storage_key;
-        if (audioUri.endsWith('index.m3u8')) {
-          audioUri = `/api/v1/playback/stream/${sessionToken}/${audioUri}`;
-        } else {
-          audioUri = `/api/v1/storage/asset/${a.storage_key}`;
-        }
+        const match = a.storage_key.match(/(audio_\d+)/);
+        const renditionLabel = match ? match[1] : a.storage_key.replace(/^.*\/|\/index\.m3u8$/g, '');
+        const audioUri = `/api/v1/playback/stream/${sessionToken}/${renditionLabel}/index.m3u8`;
         mediaHeader += `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="${a.label}",DEFAULT=${a.is_default ? 'YES' : 'NO'},AUTOSELECT=YES,LANGUAGE="${a.language_code}",CHANNELS="${a.channels || 2}",URI="${audioUri}"\n`;
       }
     }
@@ -280,6 +315,11 @@ export class PlaybackService {
     for (let i = 0; i < lines.length; i++) {
       let line = lines[i];
       const trimmed = line.trim();
+
+      // Skip static or stale media lines from disk since we inject fresh session-bound ones
+      if (trimmed.startsWith('#EXT-X-MEDIA:')) {
+        continue;
+      }
 
       if (i === 1 && mediaHeader) {
         rewritten.push(line);
