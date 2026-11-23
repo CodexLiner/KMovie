@@ -1,14 +1,33 @@
 const API_BASE = '/api/v1';
 
+interface RequestOptions extends RequestInit {
+  _isRetry?: boolean;
+}
+
 export class ApiClient {
   private static token: string | null = localStorage.getItem('kmovie_admin_token');
+  private static refreshToken: string | null = localStorage.getItem('kmovie_admin_refresh_token');
+  private static refreshPromise: Promise<string | null> | null = null;
 
   static setToken(token: string | null) {
-    this.token = token;
-    if (token) {
-      localStorage.setItem('kmovie_admin_token', token);
+    this.setTokens(token);
+  }
+
+  static setTokens(accessToken: string | null, refreshToken?: string | null) {
+    this.token = accessToken;
+    if (accessToken) {
+      localStorage.setItem('kmovie_admin_token', accessToken);
     } else {
       localStorage.removeItem('kmovie_admin_token');
+    }
+
+    if (refreshToken !== undefined) {
+      this.refreshToken = refreshToken;
+      if (refreshToken) {
+        localStorage.setItem('kmovie_admin_refresh_token', refreshToken);
+      } else {
+        localStorage.removeItem('kmovie_admin_refresh_token');
+      }
     }
   }
 
@@ -16,7 +35,56 @@ export class ApiClient {
     return this.token;
   }
 
-  private static async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  static getRefreshToken(): string | null {
+    return this.refreshToken;
+  }
+
+  private static async refreshAccessToken(): Promise<string | null> {
+    if (this.refreshPromise) {
+      return this.refreshPromise;
+    }
+
+    this.refreshPromise = (async () => {
+      try {
+        if (!this.refreshToken) {
+          return null;
+        }
+
+        const res = await fetch(`${API_BASE}/auth/token/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            refreshToken: this.refreshToken,
+            deviceId: 'admin-portal',
+          }),
+        });
+
+        const json = await res.json();
+        if (res.ok && json.success && json.data?.accessToken) {
+          this.setTokens(json.data.accessToken, json.data.refreshToken);
+          return json.data.accessToken;
+        }
+
+        this.setTokens(null, null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('kmovie:unauthorized'));
+        }
+        return null;
+      } catch {
+        this.setTokens(null, null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('kmovie:unauthorized'));
+        }
+        return null;
+      } finally {
+        this.refreshPromise = null;
+      }
+    })();
+
+    return this.refreshPromise;
+  }
+
+  private static async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       ...(options.headers as Record<string, string>),
@@ -34,6 +102,21 @@ export class ApiClient {
       ...options,
       headers,
     });
+
+    // Handle token expiration & automatic refresh
+    if (response.status === 401 && !options._isRetry && this.refreshToken && !endpoint.includes('/auth/')) {
+      const newToken = await this.refreshAccessToken();
+      if (newToken) {
+        return this.request<T>(endpoint, {
+          ...options,
+          _isRetry: true,
+          headers: {
+            ...headers,
+            Authorization: `Bearer ${newToken}`,
+          },
+        });
+      }
+    }
 
     const json = await response.json();
 
@@ -76,7 +159,7 @@ export class ApiClient {
 
   // Auth
   static async login(email: string, pass: string) {
-    return this.request<{ accessToken: string; admin: any }>('/auth/admin/login', {
+    return this.request<{ accessToken: string; refreshToken: string; admin: any }>('/auth/admin/login', {
       method: 'POST',
       body: JSON.stringify({ email, password: pass }),
     });

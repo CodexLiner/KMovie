@@ -22,7 +22,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
     try {
       const data = await ApiClient.login(email, password);
-      ApiClient.setToken(data.accessToken);
+      ApiClient.setTokens(data.accessToken, data.refreshToken);
       onLoginSuccess(data.admin);
     } catch (err: any) {
       setError(err.message || 'Login failed. Please check credentials.');

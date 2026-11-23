@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ApiClient } from './api/client';
 import { AdminUser } from './types';
@@ -89,11 +89,21 @@ export const App: React.FC = () => {
     localStorage.setItem('kmovie_admin_profile', JSON.stringify(user));
   };
 
-  const handleLogout = () => {
-    ApiClient.setToken(null);
+  const handleLogout = useCallback(() => {
+    ApiClient.setTokens(null, null);
     localStorage.removeItem('kmovie_admin_profile');
     setCurrentUser(null);
-  };
+  }, []);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      handleLogout();
+    };
+    window.addEventListener('kmovie:unauthorized', onUnauthorized);
+    return () => {
+      window.removeEventListener('kmovie:unauthorized', onUnauthorized);
+    };
+  }, [handleLogout]);
 
   return (
     <BrowserRouter>
