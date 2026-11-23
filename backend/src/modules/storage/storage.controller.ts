@@ -44,3 +44,4 @@ storageRouter.get('/asset/*', async (req: Request, res: Response, next: NextFunc
     next(err);
   }
 });
+

@@ -1,32 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ApiClient } from '../api/client';
 import { Movie } from '../types';
 import { MovieListingTable } from '../components/movies/MovieListingTable';
-import { MovieDetailsView } from '../components/movies/MovieDetailsView';
 import { MoviePreviewModal } from '../components/movies/MoviePreviewModal';
 import { ReplaceVideoModal } from '../components/movies/ReplaceVideoModal';
 import { MovieEditDrawer } from '../components/movies/MovieEditDrawer';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 
-interface Props {
-  initialMovieId?: string | null;
-  onNavigateToUploads?: (movieId: string) => void;
-}
-
-export const MoviesView: React.FC<Props> = ({ initialMovieId, onNavigateToUploads }) => {
+export const MoviesView: React.FC = () => {
+  const navigate = useNavigate();
   const [movies, setMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  // Selected movie for details view
-  const [selectedMovieId, setSelectedMovieId] = useState<string | null>(initialMovieId || null);
-
-  useEffect(() => {
-    if (initialMovieId !== undefined) {
-      setSelectedMovieId(initialMovieId);
-    }
-  }, [initialMovieId]);
 
   // Action modals
   const [previewMovie, setPreviewMovie] = useState<Movie | null>(null);
@@ -184,21 +171,6 @@ export const MoviesView: React.FC<Props> = ({ initialMovieId, onNavigateToUpload
     }
   };
 
-  // If a movie details view is active, render it
-  if (selectedMovieId) {
-    return (
-      <MovieDetailsView
-        movieId={selectedMovieId}
-        onBack={() => {
-          window.location.hash = '#/movies';
-          setSelectedMovieId(null);
-          fetchMovies();
-        }}
-        onNavigateToUploads={onNavigateToUploads}
-      />
-    );
-  }
-
   return (
     <div className="space-y-4">
       {/* Notifications */}
@@ -226,10 +198,7 @@ export const MoviesView: React.FC<Props> = ({ initialMovieId, onNavigateToUpload
         movies={movies}
         loading={loading}
         onRefresh={fetchMovies}
-        onSelectMovie={(m) => {
-          setSelectedMovieId(m.id);
-          window.location.hash = `#/movies/${m.id}`;
-        }}
+        onSelectMovie={(m) => navigate(`/movies/${m.id}`)}
         onEditMovie={(m) => setEditMovie(m)}
         onPreviewMovie={(m) => setPreviewMovie(m)}
         onReplaceVideo={(m) => setReplaceMovie(m)}

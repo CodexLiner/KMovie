@@ -1,4 +1,5 @@
 import React from 'react';
+import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   Sparkles,
@@ -10,31 +11,17 @@ import {
 } from 'lucide-react';
 import { useSystemConfig } from '../theme/theme';
 
-export type TabType =
-  | 'overview'
-  | 'movies'
-  | 'tmdb'
-  | 'uploads'
-  | 'collections'
-  | 'users'
-  | 'audit';
-
-interface SidebarProps {
-  activeTab: TabType;
-  onSelectTab: (tab: TabType) => void;
-}
-
-export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
+export const Sidebar: React.FC = () => {
   const config = useSystemConfig();
 
-  const navItems: Array<{ id: TabType; label: string; icon: React.ElementType }> = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'movies', label: 'Movies', icon: Film },
-    { id: 'tmdb', label: 'TMDB Import', icon: Sparkles },
-    { id: 'uploads', label: 'Uploads', icon: UploadCloud },
-    { id: 'collections', label: 'Collections', icon: FolderArchive },
-    { id: 'users', label: 'Users', icon: Users },
-    { id: 'audit', label: 'Audit Logs', icon: ShieldAlert },
+  const navItems = [
+    { to: '/overview', label: 'Overview', icon: LayoutDashboard },
+    { to: '/movies', label: 'Movies', icon: Film },
+    { to: '/tmdb', label: 'TMDB Import', icon: Sparkles },
+    { to: '/uploads', label: 'Uploads', icon: UploadCloud },
+    { to: '/collections', label: 'Collections', icon: FolderArchive },
+    { to: '/users', label: 'Users', icon: Users },
+    { to: '/audit', label: 'Audit Logs', icon: ShieldAlert },
   ];
 
   return (
@@ -45,22 +32,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
         </div>
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id;
           return (
-            <button
-              key={item.id}
-              onClick={() => onSelectTab(item.id)}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                isActive
-                  ? 'bg-purple-50 text-purple-700 font-semibold border border-purple-200/60 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                `w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                  isActive
+                    ? 'bg-purple-50 text-purple-700 font-semibold border border-purple-200/60 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`
+              }
             >
-              <div className="flex items-center space-x-2.5">
-                <Icon className={`w-4 h-4 ${isActive ? 'text-purple-600' : 'text-slate-400'}`} />
-                <span>{item.label}</span>
-              </div>
-            </button>
+              {({ isActive }) => (
+                <div className="flex items-center space-x-2.5">
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-purple-600' : 'text-slate-400'}`} />
+                  <span>{item.label}</span>
+                </div>
+              )}
+            </NavLink>
           );
         })}
       </div>

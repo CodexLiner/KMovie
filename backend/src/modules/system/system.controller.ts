@@ -31,3 +31,4 @@ systemRouter.get('/config', (req: Request, res: Response) => {
     },
   });
 });
+

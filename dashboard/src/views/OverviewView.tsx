@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ApiClient } from '../api/client';
 import { AnalyticsOverview } from '../types';
 import { ui } from '../theme/theme';
@@ -14,11 +15,8 @@ import {
   Layers,
 } from 'lucide-react';
 
-interface Props {
-  onNavigate: (tab: any) => void;
-}
-
-export const OverviewView: React.FC<Props> = ({ onNavigate }) => {
+export const OverviewView: React.FC = () => {
+  const navigate = useNavigate();
   const [data, setData] = useState<AnalyticsOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,14 +113,14 @@ export const OverviewView: React.FC<Props> = ({ onNavigate }) => {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => onNavigate('tmdb')}
+            onClick={() => navigate('/tmdb')}
             className={ui.btnSecondary}
           >
             <Sparkles className="h-3.5 w-3.5 text-purple-600" />
             Import from TMDB
           </button>
           <button
-            onClick={() => onNavigate('movies')}
+            onClick={() => navigate('/movies')}
             className={ui.btnPrimary}
           >
             <Film className="h-3.5 w-3.5" />
@@ -201,7 +199,7 @@ export const OverviewView: React.FC<Props> = ({ onNavigate }) => {
           <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
             <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Most Watched Titles</h3>
             <button
-              onClick={() => onNavigate('movies')}
+              onClick={() => navigate('/movies')}
               className="text-xs text-purple-600 hover:text-purple-700 flex items-center gap-1 font-medium"
             >
               All movies <ArrowUpRight className="h-3.5 w-3.5" />

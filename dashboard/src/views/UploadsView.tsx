@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { ApiClient } from '../api/client';
 import { Movie, ProcessingJob } from '../types';
 import { ui } from '../theme/theme';
@@ -20,8 +21,9 @@ interface Props {
 }
 
 export const UploadsView: React.FC<Props> = ({ initialMovieId }) => {
+  const { movieId: routeMovieId } = useParams<{ movieId?: string }>();
   const [movies, setMovies] = useState<Movie[]>([]);
-  const [selectedMovieId, setSelectedMovieId] = useState<string>(initialMovieId || '');
+  const [selectedMovieId, setSelectedMovieId] = useState<string>(initialMovieId || routeMovieId || '');
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -31,6 +33,12 @@ export const UploadsView: React.FC<Props> = ({ initialMovieId }) => {
   const [pollInterval, setPollInterval] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (routeMovieId) {
+      setSelectedMovieId(routeMovieId);
+    }
+  }, [routeMovieId]);
 
   useEffect(() => {
     ApiClient.listMovies().then((list) => {
