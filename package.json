@@ -9,9 +9,11 @@
   ],
   "scripts": {
     "backend:dev": "cd backend && npm run dev",
+    "backend:clean": "cd backend && npm run clean",
     "backend:build": "cd backend && npm run build",
     "backend:test": "cd backend && npm test",
     "dashboard:dev": "cd dashboard && npm run dev",
     "dashboard:build": "cd dashboard && npm run build"
   }
 }
+

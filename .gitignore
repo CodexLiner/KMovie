@@ -1,0 +1,84 @@
+# =============================================================================
+# KMovie OTT Platform - Git Ignore Rules
+# =============================================================================
+
+# Dependencies
+node_modules/
+*/node_modules/
+.pnp
+.pnp.js
+
+# Build Outputs & Compiled Code
+dist/
+*/dist/
+build/
+*/build/
+out/
+.vite/
+*.tsbuildinfo
+
+# Environment & Secrets (Never commit credentials or tokens)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+*.key
+*.cert
+
+# Media Storage Vault & Mezzanine Transcoding Assets
+storage_vault/*
+backend/storage_vault/*
+!backend/storage_vault/**/.gitkeep
+
+# Video Files & Segments
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+*.m3u8
+*.ts.temp
+
+# Logs & Runtime Output
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Test Coverage
+coverage/
+*.lcov
+.nyc_output/
+
+# OS-Specific Files
+.DS_Store
+**/.DS_Store
+*/.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDEs & Editors
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# Android Studio / Gradle artifacts (if Android app added)
+.gradle/
+local.properties
+.cxx/
+captures/

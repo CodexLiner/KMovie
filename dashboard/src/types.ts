@@ -91,3 +91,4 @@ export interface Collection {
   movie_count?: string;
   movies?: Movie[];
 }
+
