@@ -56,7 +56,7 @@ exports.authRouter.post('/token/refresh', (0, validation_middleware_1.validate)(
 // --- User Logout ---
 exports.authRouter.post('/logout', auth_middleware_1.authenticate, async (req, res, next) => {
     try {
-        const deviceId = req.user?.deviceId || 'default';
+        const deviceId = req.user?.deviceId || (req.user?.type === 'ADMIN' ? 'admin-portal' : 'default');
         await auth_service_1.AuthService.logout(req.user.sub, deviceId);
         return response_1.ResponseUtil.success(res, { message: 'Successfully logged out' }, 200);
     }

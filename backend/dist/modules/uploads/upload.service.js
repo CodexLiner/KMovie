@@ -1,6 +1,10 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UploadService = void 0;
+const fs_1 = __importDefault(require("fs"));
 const pool_1 = require("../../database/pool");
 const storage_service_1 = require("../storage/storage.service");
 const audit_service_1 = require("../audit/audit.service");
@@ -76,10 +80,17 @@ class UploadService {
         }
         // Save part chunk to private storage
         await storage_service_1.StorageService.savePart(uploadJobId, partNumber, buffer);
-        // Update job progress
+        // Compute actual unique part files on disk to guarantee idempotency and avoid counter race conditions
+        const partDir = storage_service_1.StorageService.getAbsolutePath(`uploads/parts/${uploadJobId}`);
+        let actualPartsCount = 1;
+        if (fs_1.default.existsSync(partDir)) {
+            const existingParts = fs_1.default.readdirSync(partDir).filter((f) => f.startsWith('part_'));
+            actualPartsCount = existingParts.length;
+        }
+        // Update job progress idempotently
         await pool_1.Database.query(`UPDATE upload_jobs 
-       SET uploaded_parts = uploaded_parts + 1, status = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2`, [enums_1.UploadJobStatus.UPLOADING, uploadJobId]);
+       SET uploaded_parts = $1, status = $2, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $3`, [actualPartsCount, enums_1.UploadJobStatus.UPLOADING, uploadJobId]);
         return { uploadJobId, partNumber, status: 'CHUNK_STORED' };
     }
     static async getUploadProgress(uploadJobId) {

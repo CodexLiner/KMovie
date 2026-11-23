@@ -171,17 +171,17 @@ class MovieService {
              is_premium = COALESCE($11, is_premium),
              updated_at = CURRENT_TIMESTAMP
          WHERE id = $12`, [
-                data.title,
-                data.originalTitle,
-                data.overview,
-                data.releaseDate ? new Date(data.releaseDate) : undefined,
-                data.runtimeMinutes,
-                data.originalLanguage,
-                data.ageRating,
-                data.director,
-                data.imdbId,
-                data.isFeatured,
-                data.isPremium,
+                data.title ?? null,
+                data.originalTitle ?? null,
+                data.overview ?? null,
+                data.releaseDate ? new Date(data.releaseDate) : null,
+                data.runtimeMinutes ?? null,
+                data.originalLanguage ?? null,
+                data.ageRating ?? null,
+                data.director ?? null,
+                data.imdbId ?? null,
+                data.isFeatured !== undefined ? data.isFeatured : null,
+                data.isPremium !== undefined ? data.isPremium : null,
                 id,
             ]);
             if (data.genreIds && Array.isArray(data.genreIds)) {
@@ -279,7 +279,14 @@ class MovieService {
             conditions.push(`(m.title ILIKE $${params.length} OR m.director ILIKE $${params.length})`);
         }
         const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-        const sortBy = filters.sortBy || 'created_at';
+        const ALLOWED_SORT_COLUMNS = {
+            created_at: 'created_at',
+            release_date: 'release_date',
+            title: 'title',
+            runtime_minutes: 'runtime_minutes',
+            published_at: 'published_at',
+        };
+        const sortBy = (filters.sortBy && ALLOWED_SORT_COLUMNS[filters.sortBy]) || 'created_at';
         const sortOrder = filters.sortOrder === 'ASC' ? 'ASC' : 'DESC';
         const countRes = await pool_1.Database.query(`SELECT COUNT(*) as total FROM movies m ${whereClause}`, params);
         const total = parseInt(countRes.rows[0].total, 10);

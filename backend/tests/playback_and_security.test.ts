@@ -180,4 +180,13 @@ describe('4. Secure Playback & Delivery Test Suite', () => {
       .get(`/api/v1/playback/stream/${sessionToken}/master.m3u8`);
     expect(revokedStreamRes.status).toBe(403);
   });
+
+  it('should block unauthenticated direct access to master video files via storage asset route', async () => {
+    const res = await request(app)
+      .get('/api/v1/storage/asset/masters/sample/master.mp4');
+
+    expect(res.status).toBe(403);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('FORBIDDEN');
+  });
 });

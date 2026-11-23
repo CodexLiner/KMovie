@@ -250,17 +250,17 @@ export class MovieService {
              updated_at = CURRENT_TIMESTAMP
          WHERE id = $12`,
         [
-          data.title,
-          data.originalTitle,
-          data.overview,
-          data.releaseDate ? new Date(data.releaseDate) : undefined,
-          data.runtimeMinutes,
-          data.originalLanguage,
-          data.ageRating,
-          data.director,
-          data.imdbId,
-          data.isFeatured,
-          data.isPremium,
+          data.title ?? null,
+          data.originalTitle ?? null,
+          data.overview ?? null,
+          data.releaseDate ? new Date(data.releaseDate) : null,
+          data.runtimeMinutes ?? null,
+          data.originalLanguage ?? null,
+          data.ageRating ?? null,
+          data.director ?? null,
+          data.imdbId ?? null,
+          data.isFeatured !== undefined ? data.isFeatured : null,
+          data.isPremium !== undefined ? data.isPremium : null,
           id,
         ]
       );
@@ -387,7 +387,14 @@ export class MovieService {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-    const sortBy = filters.sortBy || 'created_at';
+    const ALLOWED_SORT_COLUMNS: Record<string, string> = {
+      created_at: 'created_at',
+      release_date: 'release_date',
+      title: 'title',
+      runtime_minutes: 'runtime_minutes',
+      published_at: 'published_at',
+    };
+    const sortBy = (filters.sortBy && ALLOWED_SORT_COLUMNS[filters.sortBy]) || 'created_at';
     const sortOrder = filters.sortOrder === 'ASC' ? 'ASC' : 'DESC';
 
     const countRes = await Database.query(

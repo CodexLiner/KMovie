@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { Database } from '../../database/pool';
 import { StorageService } from '../storage/storage.service';
 import { AuditService } from '../audit/audit.service';
@@ -112,12 +113,20 @@ export class UploadService {
     // Save part chunk to private storage
     await StorageService.savePart(uploadJobId, partNumber, buffer);
 
-    // Update job progress
+    // Compute actual unique part files on disk to guarantee idempotency and avoid counter race conditions
+    const partDir = StorageService.getAbsolutePath(`uploads/parts/${uploadJobId}`);
+    let actualPartsCount = 1;
+    if (fs.existsSync(partDir)) {
+      const existingParts = fs.readdirSync(partDir).filter((f) => f.startsWith('part_'));
+      actualPartsCount = existingParts.length;
+    }
+
+    // Update job progress idempotently
     await Database.query(
       `UPDATE upload_jobs 
-       SET uploaded_parts = uploaded_parts + 1, status = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2`,
-      [UploadJobStatus.UPLOADING, uploadJobId]
+       SET uploaded_parts = $1, status = $2, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $3`,
+      [actualPartsCount, UploadJobStatus.UPLOADING, uploadJobId]
     );
 
     return { uploadJobId, partNumber, status: 'CHUNK_STORED' };

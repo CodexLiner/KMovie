@@ -46,6 +46,7 @@ class AuthService {
             email: admin.email,
             type: enums_1.PrincipalType.ADMIN,
             role: admin.role,
+            deviceId: 'admin-portal',
         });
         const refreshToken = await this.issueRefreshToken(admin.id, 'admin-portal');
         await audit_service_1.AuditService.log({
@@ -192,7 +193,7 @@ class AuthService {
     }
     static async logout(userId, deviceId) {
         await pool_1.Database.query(`UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP 
-       WHERE user_id = $1 AND device_id = $2 AND revoked_at IS NULL`, [userId, deviceId]);
+       WHERE user_id = $1 AND (device_id = $2 OR device_id = 'admin-portal') AND revoked_at IS NULL`, [userId, deviceId]);
         // Terminate active playback sessions for this device
         await pool_1.Database.query(`UPDATE playback_sessions SET status = $1 
        WHERE user_id = $2 AND device_id = $3 AND status = $4`, [enums_1.PlaybackSessionStatus.TERMINATED, userId, deviceId, enums_1.PlaybackSessionStatus.ACTIVE]);

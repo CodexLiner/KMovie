@@ -93,9 +93,14 @@ class PlaybackService {
             throw new errors_1.ConflictError('No processed video renditions found for this title. Please upload and transcode video before previewing.');
         }
         const userRes = await pool_1.Database.query(`SELECT id FROM users LIMIT 1`);
-        const previewUserId = userRes.rowCount ? userRes.rows[0].id : null;
+        let previewUserId = userRes.rowCount ? userRes.rows[0].id : null;
         if (!previewUserId) {
-            throw new errors_1.ConflictError('No subscriber viewer account available for preview session binding');
+            // Auto-provision a system preview user so admin previews never fail even on empty DB
+            const sysUser = await pool_1.Database.query(`INSERT INTO users (email, password_hash, full_name, is_premium, status)
+         VALUES ('system_preview@kmovie.internal', 'SYSTEM_PREVIEW_USER_NO_LOGIN', 'System Preview Viewer', TRUE, 'ACTIVE')
+         ON CONFLICT (email) DO UPDATE SET is_premium = TRUE
+         RETURNING id`);
+            previewUserId = sysUser.rows[0].id;
         }
         const sessionToken = `pst_adm_${crypto_1.CryptoUtil.generateRandomToken(24)}`;
         const sessionExpiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000); // 4-hour preview session
@@ -262,11 +267,14 @@ class PlaybackService {
            current_position_seconds = $1,
            duration_watched_seconds = duration_watched_seconds + $2
        WHERE id = $3`, [currentPositionSeconds, Math.max(0, durationDeltaSeconds), session.id]);
-        // Synchronize user watch history ("Continue Watching")
-        await pool_1.Database.query(`INSERT INTO watch_history (user_id, movie_id, last_position_seconds, total_duration_seconds, updated_at)
-       VALUES ($1, $2, $3, 0, CURRENT_TIMESTAMP)
-       ON CONFLICT (user_id, movie_id) 
-       DO UPDATE SET last_position_seconds = $3, updated_at = CURRENT_TIMESTAMP`, [session.user_id, session.movie_id, currentPositionSeconds]);
+        const isPreview = sessionToken.startsWith('pst_adm_') || session.admin_id != null;
+        // Synchronize user watch history ("Continue Watching") only for real consumer sessions
+        if (!isPreview && session.user_id) {
+            await pool_1.Database.query(`INSERT INTO watch_history (user_id, movie_id, last_position_seconds, total_duration_seconds, updated_at)
+         VALUES ($1, $2, $3, 0, CURRENT_TIMESTAMP)
+         ON CONFLICT (user_id, movie_id) 
+         DO UPDATE SET last_position_seconds = $3, updated_at = CURRENT_TIMESTAMP`, [session.user_id, session.movie_id, currentPositionSeconds]);
+        }
         return { sessionToken, status: 'HEARTBEAT_ACK', position: currentPositionSeconds };
     }
     // Terminate Playback Session

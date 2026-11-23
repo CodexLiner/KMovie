@@ -18,7 +18,7 @@ class UserService {
            avatar_url = COALESCE($2, avatar_url),
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $3
-       RETURNING id, email, full_name, avatar_url, is_premium`, [data.fullName, data.avatarUrl, userId]);
+       RETURNING id, email, full_name, avatar_url, is_premium`, [data.fullName ?? null, data.avatarUrl ?? null, userId]);
         return res.rows[0];
     }
     static async getContinueWatching(userId, limit = 10) {

@@ -140,5 +140,31 @@ describe('1. Authentication & RBAC Test Suite', () => {
     expect(Array.isArray(res.body.data)).toBe(true);
     expect(res.body.data.length).toBeGreaterThan(0);
   });
+
+  it('should revoke admin refresh token on logout', async () => {
+    // 1. Admin login to get a fresh pair
+    const loginRes = await request(app)
+      .post('/api/v1/auth/admin/login')
+      .send({
+        email: 'superadmin@kmovie.com',
+        password: 'SuperAdminSecret123!',
+      });
+    const { accessToken, refreshToken: adminRefresh } = loginRes.body.data;
+
+    // 2. Admin logs out
+    const logoutRes = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Authorization', `Bearer ${accessToken}`);
+    expect(logoutRes.status).toBe(200);
+
+    // 3. Trying to refresh with that admin refresh token should fail with 401
+    const refreshRes = await request(app)
+      .post('/api/v1/auth/token/refresh')
+      .send({
+        refreshToken: adminRefresh,
+        deviceId: 'admin-portal',
+      });
+    expect(refreshRes.status).toBe(401);
+  });
 });
 

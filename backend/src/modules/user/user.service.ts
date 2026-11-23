@@ -22,7 +22,7 @@ export class UserService {
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $3
        RETURNING id, email, full_name, avatar_url, is_premium`,
-      [data.fullName, data.avatarUrl, userId]
+      [data.fullName ?? null, data.avatarUrl ?? null, userId]
     );
     return res.rows[0];
   }

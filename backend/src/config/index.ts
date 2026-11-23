@@ -31,3 +31,12 @@ export const config = {
   },
 };
 
+if (config.env === 'production') {
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.includes('default_jwt_secret')) {
+    throw new Error('FATAL: JWT_SECRET environment variable must be set to a secure string in production!');
+  }
+  if (!process.env.MASTER_ENCRYPTION_KEY || process.env.MASTER_ENCRYPTION_KEY.includes('0123456789abcdef')) {
+    throw new Error('FATAL: MASTER_ENCRYPTION_KEY environment variable must be set to a secure 256-bit hex string in production!');
+  }
+}
+

@@ -26,6 +26,19 @@ storageRouter.get('/asset/*', async (req: Request, res: Response, next: NextFunc
       return ResponseUtil.error(res, 400, 'BAD_REQUEST', 'Asset key is required');
     }
 
+    // Security Gate: Restrict access exclusively to public media folders.
+    // Masters, raw upload chunks, and sensitive keys are forbidden.
+    const ALLOWED_PUBLIC_PREFIXES = ['images/', 'subtitles/'];
+    const isAllowed = ALLOWED_PUBLIC_PREFIXES.some((prefix) => rawKey.startsWith(prefix));
+    if (!isAllowed) {
+      return ResponseUtil.error(
+        res,
+        403,
+        'FORBIDDEN',
+        'Direct access to private master video files, upload chunks, or keys is restricted'
+      );
+    }
+
     const safePath = StorageService.getAbsolutePath(rawKey);
 
     if (!fs.existsSync(safePath)) {

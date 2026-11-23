@@ -81,6 +81,7 @@ export class AuthService {
       email: admin.email,
       type: PrincipalType.ADMIN,
       role: admin.role,
+      deviceId: 'admin-portal',
     });
 
     const refreshToken = await this.issueRefreshToken(admin.id, 'admin-portal');
@@ -294,7 +295,7 @@ export class AuthService {
   static async logout(userId: string, deviceId: string) {
     await Database.query(
       `UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP 
-       WHERE user_id = $1 AND device_id = $2 AND revoked_at IS NULL`,
+       WHERE user_id = $1 AND (device_id = $2 OR device_id = 'admin-portal') AND revoked_at IS NULL`,
       [userId, deviceId]
     );
 

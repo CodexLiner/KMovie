@@ -92,7 +92,7 @@ authRouter.post(
   authenticate,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const deviceId = req.user?.deviceId || 'default';
+      const deviceId = req.user?.deviceId || (req.user?.type === 'ADMIN' ? 'admin-portal' : 'default');
       await AuthService.logout(req.user!.sub, deviceId);
       return ResponseUtil.success(res, { message: 'Successfully logged out' }, 200);
     } catch (err) {

@@ -41,6 +41,9 @@ exports.uploadRouter.put('/:id/part/:partNumber', memoryUpload.single('chunk'), 
             buffer = req.body;
         }
         else {
+            if (req.readableEnded) {
+                return response_1.ResponseUtil.error(res, 400, 'BAD_REQUEST', 'No binary chunk data received or stream already consumed');
+            }
             // Collect raw body stream if sent as application/octet-stream
             buffer = await new Promise((resolve, reject) => {
                 const chunks = [];

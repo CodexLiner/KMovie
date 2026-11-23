@@ -50,6 +50,9 @@ uploadRouter.put(
       } else if (req.body && Buffer.isBuffer(req.body)) {
         buffer = req.body;
       } else {
+        if (req.readableEnded) {
+          return ResponseUtil.error(res, 400, 'BAD_REQUEST', 'No binary chunk data received or stream already consumed');
+        }
         // Collect raw body stream if sent as application/octet-stream
         buffer = await new Promise<Buffer>((resolve, reject) => {
           const chunks: Buffer[] = [];
