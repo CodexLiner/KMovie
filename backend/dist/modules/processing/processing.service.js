@@ -167,8 +167,11 @@ class VideoProcessService {
          SET status = $1, progress_percentage = 100, current_stage = $2,
              finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
          WHERE id = $3`, [enums_1.ProcessingJobStatus.COMPLETED, enums_1.ProcessingStage.DONE, jobId]);
-            await pool_1.Database.query(`UPDATE movies SET status = $1, runtime_minutes = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3`, [enums_1.MovieStatus.READY, Math.round(durationSeconds / 60), movieId]);
-            await appendLog(`Processing completed successfully. Movie status marked READY.`);
+            const currentMovieRes = await pool_1.Database.query(`SELECT status FROM movies WHERE id = $1`, [movieId]);
+            const currentStatus = currentMovieRes.rowCount ? currentMovieRes.rows[0].status : enums_1.MovieStatus.DRAFT;
+            const newStatus = currentStatus === enums_1.MovieStatus.LIVE ? enums_1.MovieStatus.LIVE : enums_1.MovieStatus.READY;
+            await pool_1.Database.query(`UPDATE movies SET status = $1, runtime_minutes = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3`, [newStatus, Math.round(durationSeconds / 60), movieId]);
+            await appendLog(`Processing completed successfully. Movie status is ${newStatus}.`);
         }
         catch (error) {
             logger_1.logger.error(`Processing job ${jobId} failed:`, error);
@@ -176,7 +179,12 @@ class VideoProcessService {
             await pool_1.Database.query(`UPDATE processing_jobs 
          SET status = $1, error_message = $2, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
          WHERE id = $3`, [enums_1.ProcessingJobStatus.FAILED, error.message, jobId]);
-            await pool_1.Database.query(`UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [enums_1.MovieStatus.FAILED, movieId]);
+            // Preserve existing video stream if movie was already LIVE or READY
+            const prevMovieRes = await pool_1.Database.query(`SELECT status FROM movies WHERE id = $1`, [movieId]);
+            const prevStatus = prevMovieRes.rowCount ? prevMovieRes.rows[0].status : enums_1.MovieStatus.FAILED;
+            if (prevStatus !== enums_1.MovieStatus.LIVE && prevStatus !== enums_1.MovieStatus.READY) {
+                await pool_1.Database.query(`UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [enums_1.MovieStatus.FAILED, movieId]);
+            }
         }
     }
     static async retryJob(jobId) {

@@ -7,6 +7,7 @@ import {
   ForbiddenError,
   UnauthorizedError,
   StreamLimitError,
+  ConflictError,
 } from '../../core/errors';
 import { logger } from '../../core/logger';
 import { MovieStatus, UserStatus, PlaybackSessionStatus } from '../../core/enums';
@@ -109,12 +110,77 @@ export class PlaybackService {
     };
   }
 
+  static async createAdminPreviewSession(
+    adminId: string,
+    movieId: string,
+    deviceId: string = 'admin_console',
+    ipAddress: string = '127.0.0.1',
+    userAgent?: string
+  ) {
+    const movieRes = await Database.query(`SELECT * FROM movies WHERE id = $1`, [movieId]);
+    if (movieRes.rowCount === 0) {
+      throw new NotFoundError('Movie not found');
+    }
+    const movie = movieRes.rows[0];
+
+    const adminRes = await Database.query(`SELECT * FROM administrators WHERE id = $1`, [adminId]);
+    if (adminRes.rowCount === 0) {
+      throw new UnauthorizedError('Administrator account not found');
+    }
+
+    // Check if renditions exist for this movie
+    const renditionsRes = await Database.query(
+      `SELECT r.id, r.resolution_label FROM video_renditions r
+       JOIN video_files vf ON r.video_file_id = vf.id
+       WHERE vf.movie_id = $1 LIMIT 1`,
+      [movieId]
+    );
+
+    if (renditionsRes.rowCount === 0) {
+      throw new ConflictError(
+        'No processed video renditions found for this title. Please upload and transcode video before previewing.'
+      );
+    }
+
+    const sessionToken = `pst_adm_${CryptoUtil.generateRandomToken(24)}`;
+    const sessionExpiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000); // 4-hour preview session
+
+    await Database.query(
+      `INSERT INTO playback_sessions 
+        (session_token, user_id, movie_id, device_id, ip_address, user_agent, 
+         status, current_position_seconds, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        sessionToken,
+        adminId,
+        movieId,
+        deviceId,
+        ipAddress,
+        userAgent || null,
+        PlaybackSessionStatus.ACTIVE,
+        0,
+        sessionExpiresAt,
+      ]
+    );
+
+    return {
+      sessionToken,
+      movieId: movie.id,
+      title: movie.title,
+      streamUrl: `/api/v1/playback/stream/${sessionToken}/master.m3u8`,
+      expiresAt: sessionExpiresAt,
+      isPreview: true,
+      movieStatus: movie.status,
+    };
+  }
+
   static async validateActiveSession(sessionToken: string, ipAddress?: string) {
     const res = await Database.query(
-      `SELECT ps.*, m.status as movie_status, u.status as user_status
+      `SELECT ps.*, m.status as movie_status, u.status as user_status, a.id as admin_id
        FROM playback_sessions ps
        JOIN movies m ON ps.movie_id = m.id
-       JOIN users u ON ps.user_id = u.id
+       LEFT JOIN users u ON ps.user_id = u.id
+       LEFT JOIN administrators a ON ps.user_id = a.id
        WHERE ps.session_token = $1`,
       [sessionToken]
     );
@@ -134,7 +200,9 @@ export class PlaybackService {
       throw new ForbiddenError('Playback session has expired');
     }
 
-    if (session.movie_status !== MovieStatus.LIVE) {
+    const isPreview = sessionToken.startsWith('pst_adm_') || session.admin_id != null;
+
+    if (!isPreview && session.movie_status !== MovieStatus.LIVE) {
       await Database.query(`UPDATE playback_sessions SET status = $1 WHERE id = $2`, [PlaybackSessionStatus.REVOKED, session.id]);
       throw new ForbiddenError('Movie has been unpublished');
     }

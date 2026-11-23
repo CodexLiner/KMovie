@@ -248,12 +248,16 @@ export class VideoProcessService {
         [ProcessingJobStatus.COMPLETED, ProcessingStage.DONE, jobId]
       );
 
+      const currentMovieRes = await Database.query(`SELECT status FROM movies WHERE id = $1`, [movieId]);
+      const currentStatus = currentMovieRes.rowCount ? currentMovieRes.rows[0].status : MovieStatus.DRAFT;
+      const newStatus = currentStatus === MovieStatus.LIVE ? MovieStatus.LIVE : MovieStatus.READY;
+
       await Database.query(
         `UPDATE movies SET status = $1, runtime_minutes = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3`,
-        [MovieStatus.READY, Math.round(durationSeconds / 60), movieId]
+        [newStatus, Math.round(durationSeconds / 60), movieId]
       );
 
-      await appendLog(`Processing completed successfully. Movie status marked READY.`);
+      await appendLog(`Processing completed successfully. Movie status is ${newStatus}.`);
     } catch (error: any) {
       logger.error(`Processing job ${jobId} failed:`, error);
       await appendLog(`ERROR: ${error.message}`);
@@ -265,10 +269,15 @@ export class VideoProcessService {
         [ProcessingJobStatus.FAILED, error.message, jobId]
       );
 
-      await Database.query(
-        `UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-        [MovieStatus.FAILED, movieId]
-      );
+      // Preserve existing video stream if movie was already LIVE or READY
+      const prevMovieRes = await Database.query(`SELECT status FROM movies WHERE id = $1`, [movieId]);
+      const prevStatus = prevMovieRes.rowCount ? prevMovieRes.rows[0].status : MovieStatus.FAILED;
+      if (prevStatus !== MovieStatus.LIVE && prevStatus !== MovieStatus.READY) {
+        await Database.query(
+          `UPDATE movies SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+          [MovieStatus.FAILED, movieId]
+        );
+      }
     }
   }
 

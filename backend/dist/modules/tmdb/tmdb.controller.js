@@ -51,6 +51,16 @@ exports.tmdbRouter.post('/import', (0, validation_middleware_1.validate)(TMDBImp
         next(err);
     }
 });
+// Compare current metadata with live TMDB data
+exports.tmdbRouter.get('/compare/:movieId', async (req, res, next) => {
+    try {
+        const comparison = await tmdb_service_1.TMDBService.compareMetadata(req.params.movieId);
+        return response_1.ResponseUtil.success(res, comparison, 200);
+    }
+    catch (err) {
+        next(err);
+    }
+});
 // Refresh metadata of already imported movie
 exports.tmdbRouter.post('/refresh/:movieId', async (req, res, next) => {
     try {

@@ -5,6 +5,51 @@ export interface AdminUser {
   role: 'SUPER_ADMIN' | 'ADMIN' | 'EDITOR' | 'UPLOADER';
 }
 
+export interface Subtitle {
+  id: string;
+  language_code: string;
+  label: string;
+  storage_key: string;
+  is_default: boolean;
+  created_at?: string;
+}
+
+export interface AudioTrack {
+  id: string;
+  language_code: string;
+  label: string;
+  audio_codec: string;
+  channels: number;
+  storage_key: string;
+  is_default: boolean;
+  created_at?: string;
+}
+
+export interface VideoFileInfo {
+  id: string;
+  original_filename: string;
+  file_size_bytes: string | number;
+  duration_seconds: number;
+  width: number;
+  height: number;
+  video_codec: string;
+  audio_codec: string;
+  bitrate_kbps: number;
+  frame_rate?: string;
+  created_at: string;
+}
+
+export interface VideoVersion {
+  id: string;
+  original_filename: string;
+  file_size_bytes: string | number;
+  duration_seconds: number;
+  width: number;
+  height: number;
+  created_at: string;
+  rendition_count?: number | string;
+}
+
 export interface Movie {
   id: string;
   external_id?: number | null;
@@ -24,9 +69,45 @@ export interface Movie {
   published_at?: string;
   created_at: string;
   updated_at: string;
+  poster_storage_key?: string;
+  backdrop_storage_key?: string;
   genres?: Array<{ id: number; name: string; slug: string }>;
-  cast?: Array<{ id: string; name: string; character_name?: string; cast_order: number }>;
-  renditions?: Array<{ id: string; resolution_label: string; width: number; height: number; bitrate_kbps: number }>;
+  cast?: Array<{ id: string; name: string; character_name?: string; cast_order: number; profile_path?: string }>;
+  renditions?: Array<{ id: string; resolution_label: string; width: number; height: number; bitrate_kbps: number; created_at?: string }>;
+  subtitles?: Subtitle[];
+  audioTracks?: AudioTrack[];
+  videoFile?: VideoFileInfo | null;
+  videoVersions?: VideoVersion[];
+  latestProcessingJob?: ProcessingJob | null;
+}
+
+export interface TMDBComparison {
+  movieId: string;
+  tmdbId: number;
+  existing: {
+    title: string;
+    originalTitle?: string;
+    overview?: string;
+    releaseDate?: string | null;
+    runtimeMinutes?: number;
+    originalLanguage?: string;
+    director?: string | null;
+    imdbId?: string | null;
+  };
+  incoming: {
+    title: string;
+    originalTitle: string;
+    overview: string;
+    releaseDate: string | null;
+    runtimeMinutes: number;
+    originalLanguage: string;
+    director: string | null;
+    imdbId: string | null;
+    posterUrl: string | null;
+    backdropUrl: string | null;
+    genres: string[];
+    castCount: number;
+  };
 }
 
 export interface TMDBMovieSummary {

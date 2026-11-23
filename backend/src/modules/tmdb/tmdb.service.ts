@@ -363,4 +363,46 @@ export class TMDBService {
 
     return { movieId, message: 'Metadata refreshed from TMDB successfully' };
   }
+
+  static async compareMetadata(movieId: string) {
+    const movieRes = await Database.query(`SELECT * FROM movies WHERE id = $1`, [movieId]);
+    if (movieRes.rowCount === 0) {
+      throw new NotFoundError('Movie not found');
+    }
+    const movie = movieRes.rows[0];
+    if (!movie.external_id) {
+      throw new ConflictError('Cannot compare metadata: Movie is not linked to an external TMDB ID');
+    }
+
+    const incoming = await this.getMovieDetails(movie.external_id);
+
+    return {
+      movieId,
+      tmdbId: movie.external_id,
+      existing: {
+        title: movie.title,
+        originalTitle: movie.original_title,
+        overview: movie.overview,
+        releaseDate: movie.release_date ? movie.release_date.toISOString().split('T')[0] : null,
+        runtimeMinutes: movie.runtime_minutes,
+        originalLanguage: movie.original_language,
+        director: movie.director,
+        imdbId: movie.imdb_id,
+      },
+      incoming: {
+        title: incoming.title,
+        originalTitle: incoming.originalTitle,
+        overview: incoming.overview,
+        releaseDate: incoming.releaseDate,
+        runtimeMinutes: incoming.runtimeMinutes,
+        originalLanguage: incoming.originalLanguage,
+        director: incoming.director,
+        imdbId: incoming.imdbId,
+        posterUrl: incoming.posterUrl,
+        backdropUrl: incoming.backdropUrl,
+        genres: incoming.genres.map((g) => g.name),
+        castCount: incoming.cast.length,
+      },
+    };
+  }
 }

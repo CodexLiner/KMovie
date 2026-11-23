@@ -1,10 +1,16 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MovieService = void 0;
+const fs_1 = __importDefault(require("fs"));
 const pool_1 = require("../../database/pool");
 const errors_1 = require("../../core/errors");
 const audit_service_1 = require("../audit/audit.service");
 const enums_1 = require("../../core/enums");
+const publishing_service_1 = require("../publishing/publishing.service");
+const storage_service_1 = require("../storage/storage.service");
 class MovieService {
     static async createMovie(adminId, data, ipAddress, userAgent) {
         const client = await pool_1.Database.getClient();
@@ -88,7 +94,29 @@ class MovieService {
         const renditionsRes = await pool_1.Database.query(`SELECT r.id, r.resolution_label, r.width, r.height, r.bitrate_kbps, r.created_at
        FROM video_renditions r
        JOIN video_files vf ON r.video_file_id = vf.id
-       WHERE vf.movie_id = $1`, [id]);
+       WHERE vf.movie_id = $1
+       ORDER BY r.height DESC`, [id]);
+        // Fetch latest master video file
+        const videoFileRes = await pool_1.Database.query(`SELECT id, original_filename, file_size_bytes, duration_seconds, width, height, 
+              video_codec, audio_codec, bitrate_kbps, frame_rate, created_at
+       FROM video_files
+       WHERE movie_id = $1
+       ORDER BY created_at DESC
+       LIMIT 1`, [id]);
+        // Fetch video version history
+        const videoVersionsRes = await pool_1.Database.query(`SELECT vf.id, vf.original_filename, vf.file_size_bytes, vf.duration_seconds, 
+              vf.width, vf.height, vf.created_at,
+              (SELECT COUNT(*) FROM video_renditions vr WHERE vr.video_file_id = vf.id) as rendition_count
+       FROM video_files vf
+       WHERE vf.movie_id = $1
+       ORDER BY vf.created_at DESC`, [id]);
+        // Fetch latest processing job
+        const jobRes = await pool_1.Database.query(`SELECT id, status, progress_percentage, current_stage, retry_count, 
+              logs, error_message, started_at, finished_at, created_at, updated_at
+       FROM processing_jobs
+       WHERE movie_id = $1
+       ORDER BY created_at DESC
+       LIMIT 1`, [id]);
         return {
             ...movie,
             genres: genresRes.rows,
@@ -96,6 +124,9 @@ class MovieService {
             subtitles: subtitlesRes.rows,
             audioTracks: audioRes.rows,
             renditions: renditionsRes.rows,
+            videoFile: videoFileRes.rowCount ? videoFileRes.rows[0] : null,
+            videoVersions: videoVersionsRes.rows,
+            latestProcessingJob: jobRes.rowCount ? jobRes.rows[0] : null,
         };
     }
     static async updateMovie(adminId, id, data, ipAddress, userAgent) {
@@ -134,6 +165,14 @@ class MovieService {
                 await client.query(`DELETE FROM movie_genres WHERE movie_id = $1`, [id]);
                 for (const gId of data.genreIds) {
                     await client.query(`INSERT INTO movie_genres (movie_id, genre_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [id, gId]);
+                }
+            }
+            if (data.cast && Array.isArray(data.cast)) {
+                await client.query(`DELETE FROM movie_cast WHERE movie_id = $1`, [id]);
+                for (let i = 0; i < data.cast.length; i++) {
+                    const c = data.cast[i];
+                    await client.query(`INSERT INTO movie_cast (movie_id, name, character_name, profile_path, cast_order)
+             VALUES ($1, $2, $3, $4, $5)`, [id, c.name, c.characterName || c.character_name || '', c.profilePath || c.profile_path || null, c.order !== undefined ? c.order : i]);
                 }
             }
             await client.query('COMMIT');
@@ -238,14 +277,140 @@ class MovieService {
     }
     // Subtitles & Audio
     static async addSubtitle(movieId, data) {
+        let storageKey = data.storageKey;
+        if (!storageKey && data.content) {
+            storageKey = `subtitles/sub_${movieId}_${Date.now()}.vtt`;
+            const absPath = storage_service_1.StorageService.getAbsolutePath(storageKey);
+            await fs_1.default.promises.writeFile(absPath, data.content, 'utf8');
+        }
+        if (data.isDefault) {
+            await pool_1.Database.query(`UPDATE subtitles SET is_default = false WHERE movie_id = $1`, [movieId]);
+        }
         const res = await pool_1.Database.query(`INSERT INTO subtitles (movie_id, language_code, label, storage_key, is_default)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`, [movieId, data.languageCode, data.label, data.storageKey, data.isDefault || false]);
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`, [movieId, data.languageCode, data.label, storageKey || `subtitles/${movieId}_${data.languageCode}.vtt`, data.isDefault || false]);
+        return res.rows[0];
+    }
+    static async deleteSubtitle(movieId, subtitleId) {
+        const res = await pool_1.Database.query(`DELETE FROM subtitles WHERE id = $1 AND movie_id = $2 RETURNING *`, [subtitleId, movieId]);
+        if (res.rowCount === 0)
+            throw new errors_1.NotFoundError('Subtitle not found');
+        return { id: subtitleId, message: 'Subtitle removed successfully' };
+    }
+    static async setDefaultSubtitle(movieId, subtitleId) {
+        await pool_1.Database.query(`UPDATE subtitles SET is_default = false WHERE movie_id = $1`, [movieId]);
+        const res = await pool_1.Database.query(`UPDATE subtitles SET is_default = true WHERE id = $1 AND movie_id = $2 RETURNING *`, [subtitleId, movieId]);
+        if (res.rowCount === 0)
+            throw new errors_1.NotFoundError('Subtitle not found');
         return res.rows[0];
     }
     static async addAudioTrack(movieId, data) {
+        if (data.isDefault) {
+            await pool_1.Database.query(`UPDATE audio_tracks SET is_default = false WHERE movie_id = $1`, [movieId]);
+        }
         const res = await pool_1.Database.query(`INSERT INTO audio_tracks (movie_id, language_code, label, audio_codec, channels, storage_key, is_default)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`, [movieId, data.languageCode, data.label, data.audioCodec || 'aac', data.channels || 2, data.storageKey, data.isDefault || false]);
         return res.rows[0];
+    }
+    static async deleteAudioTrack(movieId, audioId) {
+        const res = await pool_1.Database.query(`DELETE FROM audio_tracks WHERE id = $1 AND movie_id = $2 RETURNING *`, [audioId, movieId]);
+        if (res.rowCount === 0)
+            throw new errors_1.NotFoundError('Audio track not found');
+        return { id: audioId, message: 'Audio track removed successfully' };
+    }
+    static async setDefaultAudioTrack(movieId, audioId) {
+        await pool_1.Database.query(`UPDATE audio_tracks SET is_default = false WHERE movie_id = $1`, [movieId]);
+        const res = await pool_1.Database.query(`UPDATE audio_tracks SET is_default = true WHERE id = $1 AND movie_id = $2 RETURNING *`, [audioId, movieId]);
+        if (res.rowCount === 0)
+            throw new errors_1.NotFoundError('Audio track not found');
+        return res.rows[0];
+    }
+    static async duplicateMovie(adminId, movieId, ipAddress, userAgent) {
+        const original = await this.getMovieById(movieId);
+        const newTitle = `Copy of ${original.title}`.slice(0, 300);
+        const client = await pool_1.Database.getClient();
+        try {
+            await client.query('BEGIN');
+            const movieRes = await client.query(`INSERT INTO movies 
+          (title, original_title, overview, release_date, runtime_minutes, 
+           original_language, age_rating, director, imdb_id, is_featured, is_premium, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         RETURNING *`, [
+                newTitle,
+                original.original_title,
+                original.overview,
+                original.release_date,
+                original.runtime_minutes,
+                original.original_language,
+                original.age_rating,
+                original.director,
+                original.imdb_id,
+                false,
+                original.is_premium,
+                enums_1.MovieStatus.DRAFT,
+            ]);
+            const newMovie = movieRes.rows[0];
+            // Copy genres
+            if (original.genres && original.genres.length > 0) {
+                for (const g of original.genres) {
+                    await client.query(`INSERT INTO movie_genres (movie_id, genre_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [newMovie.id, g.id]);
+                }
+            }
+            // Copy cast
+            if (original.cast && original.cast.length > 0) {
+                for (const c of original.cast) {
+                    await client.query(`INSERT INTO movie_cast (movie_id, name, character_name, profile_path, cast_order)
+             VALUES ($1, $2, $3, $4, $5)`, [newMovie.id, c.name, c.character_name, c.profile_path, c.cast_order]);
+                }
+            }
+            await client.query('COMMIT');
+            await audit_service_1.AuditService.log({
+                adminId,
+                action: enums_1.AuditAction.MOVIE_CREATE,
+                entityType: enums_1.AuditEntityType.MOVIE,
+                entityId: newMovie.id,
+                ipAddress,
+                userAgent,
+                payloadAfter: { title: newMovie.title, duplicatedFrom: movieId },
+            });
+            return this.getMovieById(newMovie.id);
+        }
+        catch (err) {
+            await client.query('ROLLBACK');
+            throw err;
+        }
+        finally {
+            client.release();
+        }
+    }
+    static async bulkAction(adminId, action, movieIds, reason, ipAddress = '127.0.0.1', userAgent) {
+        const results = [];
+        for (const id of movieIds) {
+            try {
+                if (action === 'PUBLISH') {
+                    await publishing_service_1.PublishingService.publishNow(adminId, id, ipAddress, userAgent);
+                }
+                else if (action === 'UNPUBLISH') {
+                    await publishing_service_1.PublishingService.unpublishNow(adminId, id, reason || 'Bulk unpublish', ipAddress, userAgent);
+                }
+                else if (action === 'ARCHIVE') {
+                    await publishing_service_1.PublishingService.archiveMovie(adminId, id, ipAddress, userAgent);
+                }
+                else if (action === 'DELETE') {
+                    await this.deleteMovie(adminId, id, ipAddress, userAgent);
+                }
+                results.push({ id, success: true });
+            }
+            catch (err) {
+                results.push({ id, success: false, error: err.message });
+            }
+        }
+        return {
+            action,
+            total: movieIds.length,
+            succeeded: results.filter((r) => r.success).length,
+            failed: results.filter((r) => !r.success).length,
+            details: results,
+        };
     }
 }
 exports.MovieService = MovieService;

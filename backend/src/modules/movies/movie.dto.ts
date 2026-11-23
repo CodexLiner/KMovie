@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+export const CastMemberInputSchema = z.object({
+  name: z.string().min(1).max(150),
+  characterName: z.string().max(150).optional(),
+  profilePath: z.string().optional(),
+  order: z.number().int().default(0),
+});
+
 export const CreateMovieSchema = z.object({
   title: z.string().min(1).max(300),
   originalTitle: z.string().max(300).optional(),
@@ -13,9 +20,18 @@ export const CreateMovieSchema = z.object({
   isFeatured: z.boolean().default(false),
   isPremium: z.boolean().default(false),
   genreIds: z.array(z.number().int()).optional(),
+  cast: z.array(CastMemberInputSchema).optional(),
+  posterUrl: z.string().optional(),
+  backdropUrl: z.string().optional(),
 });
 
 export const UpdateMovieSchema = CreateMovieSchema.partial();
+
+export const BulkMovieActionSchema = z.object({
+  action: z.enum(['PUBLISH', 'UNPUBLISH', 'ARCHIVE', 'DELETE']),
+  movieIds: z.array(z.string().uuid()).min(1),
+  reason: z.string().optional(),
+});
 
 export const AddCastSchema = z.object({
   name: z.string().min(1).max(150),
@@ -27,7 +43,8 @@ export const AddCastSchema = z.object({
 export const AddSubtitleSchema = z.object({
   languageCode: z.string().min(2).max(10),
   label: z.string().min(1).max(100),
-  storageKey: z.string().min(1),
+  storageKey: z.string().optional(),
+  content: z.string().optional(),
   isDefault: z.boolean().default(false),
 });
 
@@ -39,4 +56,5 @@ export const AddAudioTrackSchema = z.object({
   storageKey: z.string().min(1),
   isDefault: z.boolean().default(false),
 });
+
 

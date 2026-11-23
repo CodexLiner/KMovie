@@ -37,8 +37,10 @@ class UploadService {
             expiresAt,
         ]);
         const job = jobRes.rows[0];
-        // Transition movie status to UPLOADING
-        await pool_1.Database.query(`UPDATE movies SET status = $1 WHERE id = $2`, [enums_1.MovieStatus.UPLOADING, data.movieId]);
+        // Transition movie status to UPLOADING only if not already published or ready
+        if (movieRes.rows[0].status !== enums_1.MovieStatus.LIVE && movieRes.rows[0].status !== enums_1.MovieStatus.READY) {
+            await pool_1.Database.query(`UPDATE movies SET status = $1 WHERE id = $2`, [enums_1.MovieStatus.UPLOADING, data.movieId]);
+        }
         await audit_service_1.AuditService.log({
             adminId,
             action: enums_1.AuditAction.VIDEO_UPLOAD_INITIATE,

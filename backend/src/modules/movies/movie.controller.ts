@@ -8,6 +8,7 @@ import {
   UpdateMovieSchema,
   AddSubtitleSchema,
   AddAudioTrackSchema,
+  BulkMovieActionSchema,
 } from './movie.dto';
 import { AdminRole } from '../../core/enums';
 
@@ -168,6 +169,36 @@ movieRouter.post(
   }
 );
 
+// Delete Subtitle
+movieRouter.delete(
+  '/admin/:id/subtitles/:subtitleId',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await MovieService.deleteSubtitle(req.params.id, req.params.subtitleId);
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Set Default Subtitle
+movieRouter.patch(
+  '/admin/:id/subtitles/:subtitleId/default',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await MovieService.setDefaultSubtitle(req.params.id, req.params.subtitleId);
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 // Add Audio Track
 movieRouter.post(
   '/admin/:id/audio',
@@ -183,3 +214,79 @@ movieRouter.post(
     }
   }
 );
+
+// Delete Audio Track
+movieRouter.delete(
+  '/admin/:id/audio/:audioTrackId',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await MovieService.deleteAudioTrack(req.params.id, req.params.audioTrackId);
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Set Default Audio Track
+movieRouter.patch(
+  '/admin/:id/audio/:audioTrackId/default',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await MovieService.setDefaultAudioTrack(req.params.id, req.params.audioTrackId);
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Duplicate Movie Metadata
+movieRouter.post(
+  '/admin/:id/duplicate',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+      const result = await MovieService.duplicateMovie(
+        req.user!.sub,
+        req.params.id,
+        ip,
+        req.headers['user-agent']
+      );
+      return ResponseUtil.success(res, result, 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Bulk Movie Actions
+movieRouter.post(
+  '/admin/bulk',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN]),
+  validate(BulkMovieActionSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+      const result = await MovieService.bulkAction(
+        req.user!.sub,
+        req.body.action,
+        req.body.movieIds,
+        req.body.reason,
+        ip,
+        req.headers['user-agent']
+      );
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+

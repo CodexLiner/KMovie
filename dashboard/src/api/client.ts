@@ -174,6 +174,76 @@ export class ApiClient {
     });
   }
 
+  static async duplicateMovie(id: string) {
+    return this.request<any>(`/movies/admin/${id}/duplicate`, { method: 'POST' });
+  }
+
+  static async bulkMovieAction(action: 'PUBLISH' | 'UNPUBLISH' | 'ARCHIVE' | 'DELETE', movieIds: string[], reason?: string) {
+    return this.request<any>('/movies/admin/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ action, movieIds, reason }),
+    });
+  }
+
+  // Subtitles
+  static async addSubtitle(movieId: string, data: { languageCode: string; label: string; content?: string; storageKey?: string; isDefault?: boolean }) {
+    return this.request<any>(`/movies/admin/${movieId}/subtitles`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async deleteSubtitle(movieId: string, subtitleId: string) {
+    return this.request<any>(`/movies/admin/${movieId}/subtitles/${subtitleId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  static async setDefaultSubtitle(movieId: string, subtitleId: string) {
+    return this.request<any>(`/movies/admin/${movieId}/subtitles/${subtitleId}/default`, {
+      method: 'PATCH',
+    });
+  }
+
+  // Audio Tracks
+  static async addAudioTrack(movieId: string, data: { languageCode: string; label: string; audioCodec?: string; channels?: number; storageKey: string; isDefault?: boolean }) {
+    return this.request<any>(`/movies/admin/${movieId}/audio`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async deleteAudioTrack(movieId: string, audioId: string) {
+    return this.request<any>(`/movies/admin/${movieId}/audio/${audioId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  static async setDefaultAudioTrack(movieId: string, audioId: string) {
+    return this.request<any>(`/movies/admin/${movieId}/audio/${audioId}/default`, {
+      method: 'PATCH',
+    });
+  }
+
+  // Preview & Streaming
+  static async createAdminPreviewSession(movieId: string) {
+    return this.request<{ sessionToken: string; movieId: string; title: string; streamUrl: string; expiresAt: string; isPreview: boolean }>(
+      '/playback/admin/preview-session',
+      {
+        method: 'POST',
+        body: JSON.stringify({ movieId }),
+      }
+    );
+  }
+
+  static async compareTMDB(movieId: string) {
+    return this.request<any>(`/admin/tmdb/compare/${movieId}`);
+  }
+
+  static async getMovieAuditLogs(movieId: string) {
+    return this.request<any[]>(`/auth/admin/audit-logs?entityType=MOVIE&entityId=${movieId}&limit=50`);
+  }
+
   // Users & Audit
   static async listUsers(page = 1) {
     return this.request<any[]>(`/auth/admin/users?page=${page}`);

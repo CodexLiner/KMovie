@@ -4,7 +4,8 @@ import { PlaybackService } from './playback.service';
 import { StorageService } from '../storage/storage.service';
 import { ResponseUtil } from '../../core/response';
 import { validate } from '../../middleware/validation.middleware';
-import { authenticate, requireSubscriber } from '../../middleware/auth.middleware';
+import { authenticate, requireSubscriber, requireAdmin } from '../../middleware/auth.middleware';
+import { AdminRole } from '../../core/enums';
 import { NotFoundError } from '../../core/errors';
 
 export const playbackRouter = Router();
@@ -32,6 +33,28 @@ playbackRouter.post(
         req.user!.sub,
         req.body.movieId,
         req.body.deviceId,
+        ip,
+        req.headers['user-agent']
+      );
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// 1b. Create Admin Playback Preview Session (Secure Admin Preview for Published & Unpublished Movies)
+playbackRouter.post(
+  '/admin/preview-session',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR, AdminRole.UPLOADER]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+      const result = await PlaybackService.createAdminPreviewSession(
+        req.user!.sub,
+        req.body.movieId,
+        req.body.deviceId || 'admin_preview_device',
         ip,
         req.headers['user-agent']
       );

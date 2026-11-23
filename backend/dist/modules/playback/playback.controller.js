@@ -8,6 +8,7 @@ const storage_service_1 = require("../storage/storage.service");
 const response_1 = require("../../core/response");
 const validation_middleware_1 = require("../../middleware/validation.middleware");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
+const enums_1 = require("../../core/enums");
 const errors_1 = require("../../core/errors");
 exports.playbackRouter = (0, express_1.Router)();
 const CreateSessionSchema = zod_1.z.object({
@@ -24,6 +25,17 @@ exports.playbackRouter.post('/session', auth_middleware_1.authenticate, (0, vali
     try {
         const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
         const result = await playback_service_1.PlaybackService.createSession(req.user.sub, req.body.movieId, req.body.deviceId, ip, req.headers['user-agent']);
+        return response_1.ResponseUtil.success(res, result, 200);
+    }
+    catch (err) {
+        next(err);
+    }
+});
+// 1b. Create Admin Playback Preview Session (Secure Admin Preview for Published & Unpublished Movies)
+exports.playbackRouter.post('/admin/preview-session', auth_middleware_1.authenticate, (0, auth_middleware_1.requireAdmin)([enums_1.AdminRole.SUPER_ADMIN, enums_1.AdminRole.ADMIN, enums_1.AdminRole.EDITOR, enums_1.AdminRole.UPLOADER]), async (req, res, next) => {
+    try {
+        const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
+        const result = await playback_service_1.PlaybackService.createAdminPreviewSession(req.user.sub, req.body.movieId, req.body.deviceId || 'admin_preview_device', ip, req.headers['user-agent']);
         return response_1.ResponseUtil.success(res, result, 200);
     }
     catch (err) {

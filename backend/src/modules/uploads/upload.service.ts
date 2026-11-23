@@ -61,8 +61,10 @@ export class UploadService {
 
     const job = jobRes.rows[0];
 
-    // Transition movie status to UPLOADING
-    await Database.query(`UPDATE movies SET status = $1 WHERE id = $2`, [MovieStatus.UPLOADING, data.movieId]);
+    // Transition movie status to UPLOADING only if not already published or ready
+    if (movieRes.rows[0].status !== MovieStatus.LIVE && movieRes.rows[0].status !== MovieStatus.READY) {
+      await Database.query(`UPDATE movies SET status = $1 WHERE id = $2`, [MovieStatus.UPLOADING, data.movieId]);
+    }
 
     await AuditService.log({
       adminId,
