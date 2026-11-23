@@ -1424,11 +1424,11 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-slate-700 font-semibold block mb-1">Audio Codec</label>
-                  <select
-                    value={audioCodec}
-                    onChange={(e) => setAudioCodec(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white"
-                  >
+                    <select
+                      value={audioCodec}
+                      onChange={(e) => setAudioCodec(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:border-purple-600 focus:outline-none shadow-2xs"
+                    >
                     <option value="aac">AAC</option>
                     <option value="ac3">AC-3 (Dolby Digital)</option>
                     <option value="eac3">E-AC-3 (Dolby Digital Plus)</option>
@@ -1436,11 +1436,11 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
                 </div>
                 <div>
                   <label className="text-slate-700 font-semibold block mb-1">Channels</label>
-                  <select
-                    value={audioChannels}
-                    onChange={(e) => setAudioChannels(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white"
-                  >
+                    <select
+                      value={audioChannels}
+                      onChange={(e) => setAudioChannels(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:border-purple-600 focus:outline-none shadow-2xs"
+                    >
                     <option value="2">Stereo (2.0)</option>
                     <option value="6">5.1 Surround</option>
                   </select>

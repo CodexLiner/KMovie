@@ -24,6 +24,9 @@ import {
   ChevronRight,
   Eye,
   Send,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { MovieTableSkeleton } from '../common/Skeleton';
 
@@ -310,7 +313,7 @@ export const MovieListingTable: React.FC<Props> = ({
                 setPage(1);
               }}
               placeholder="Search by title or director..."
-              className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-purple-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-purple-600 focus:outline-none shadow-2xs"
             />
           </div>
 
@@ -325,7 +328,7 @@ export const MovieListingTable: React.FC<Props> = ({
                 setPage(1);
               }}
               placeholder="Filter by TMDB ID..."
-              className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-purple-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-purple-600 focus:outline-none shadow-2xs"
             />
           </div>
 
@@ -336,7 +339,7 @@ export const MovieListingTable: React.FC<Props> = ({
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-purple-600 focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-purple-600 focus:outline-none shadow-2xs"
           >
             <option value="ALL">All Publication States</option>
             <option value="LIVE">Live</option>
@@ -356,7 +359,7 @@ export const MovieListingTable: React.FC<Props> = ({
               setTierFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-purple-600 focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-purple-600 focus:outline-none shadow-2xs"
           >
             <option value="ALL">All Tiers (Free & Premium)</option>
             <option value="FREE">Free Tier Only</option>
@@ -365,8 +368,8 @@ export const MovieListingTable: React.FC<Props> = ({
         </div>
 
         {/* Secondary filters row */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
             {/* Featured filter */}
             <select
               value={featuredFilter}
@@ -374,7 +377,7 @@ export const MovieListingTable: React.FC<Props> = ({
                 setFeaturedFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 focus:outline-none"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none shadow-2xs hover:border-slate-300 transition-colors"
             >
               <option value="ALL">Featured & Standard</option>
               <option value="FEATURED">Featured Hero Only</option>
@@ -388,7 +391,7 @@ export const MovieListingTable: React.FC<Props> = ({
                 setLanguageFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 focus:outline-none"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none shadow-2xs hover:border-slate-300 transition-colors"
             >
               <option value="ALL">All Languages</option>
               <option value="en">English (en)</option>
@@ -400,13 +403,16 @@ export const MovieListingTable: React.FC<Props> = ({
               <option value="ko">Korean (ko)</option>
             </select>
 
-            {/* Sort by */}
-            <div className="flex items-center gap-1.5 text-slate-500">
-              <span>Sort:</span>
+            {/* Sort by & Direction (Stripe unified control) */}
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-2xs overflow-hidden">
+              <span className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-50 border-r border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none">
+                <ArrowUpDown className="h-3 w-3 text-slate-400" />
+                <span>Sort</span>
+              </span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:outline-none"
+                className="!border-0 !shadow-none !rounded-none pl-2.5 pr-7 py-1.5 text-xs font-medium text-slate-700 cursor-pointer bg-transparent focus:!ring-0 focus:!border-0"
               >
                 <option value="created_at">Date Created</option>
                 <option value="updated_at">Last Updated</option>
@@ -414,10 +420,22 @@ export const MovieListingTable: React.FC<Props> = ({
                 <option value="release_date">Release Date</option>
               </select>
               <button
+                type="button"
                 onClick={() => setSortOrder(sortOrder === 'ASC' ? 'DESC' : 'ASC')}
-                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-mono text-slate-700"
+                className="flex items-center gap-1 px-2.5 py-1.5 border-l border-slate-200 text-xs font-semibold text-slate-600 hover:text-purple-600 hover:bg-slate-50 transition-colors"
+                title={`Sort order: ${sortOrder === 'ASC' ? 'Ascending' : 'Descending'}. Click to toggle.`}
               >
-                {sortOrder}
+                {sortOrder === 'ASC' ? (
+                  <>
+                    <ArrowUp className="h-3 w-3 text-purple-600" />
+                    <span>ASC</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowDown className="h-3 w-3 text-purple-600" />
+                    <span>DESC</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -826,7 +844,7 @@ export const MovieListingTable: React.FC<Props> = ({
               Showing {totalItems === 0 ? 0 : (page - 1) * pageSize + 1} to{' '}
               {Math.min(page * pageSize, totalItems)} of {totalItems} movies
             </span>
-            <div className="flex items-center gap-1 text-slate-500">
+            <div className="flex items-center gap-1.5 text-slate-500">
               <span>Per page:</span>
               <select
                 value={pageSize}
@@ -834,7 +852,7 @@ export const MovieListingTable: React.FC<Props> = ({
                   setPageSize(Number(e.target.value));
                   setPage(1);
                 }}
-                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700 focus:outline-none"
+                className="rounded-lg border border-slate-200 bg-white pl-2.5 pr-6 py-0.5 text-xs font-medium text-slate-700 focus:outline-none shadow-2xs"
               >
                 <option value={10}>10</option>
                 <option value={15}>15</option>

@@ -335,7 +335,7 @@ export const MoviesView: React.FC = () => {
                   <select
                     value={newAgeRating}
                     onChange={(e) => setNewAgeRating(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white focus:border-purple-600 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:border-purple-600 focus:outline-none shadow-2xs"
                   >
                     <option value="G">G</option>
                     <option value="PG">PG</option>

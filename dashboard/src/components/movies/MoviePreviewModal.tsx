@@ -202,7 +202,7 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
               <select
                 value={currentQuality}
                 onChange={(e) => handleQualityChange(Number(e.target.value))}
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:border-purple-500 focus:outline-none"
+                className="rounded-lg border border-slate-200 bg-white pl-2.5 pr-7 py-1 text-xs font-medium text-slate-800 focus:border-purple-500 focus:outline-none shadow-2xs"
               >
                 <option value={-1}>Auto (Adaptive Bitrate)</option>
                 {qualities.map((q) => (

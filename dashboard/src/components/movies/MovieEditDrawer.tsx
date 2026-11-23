@@ -312,7 +312,7 @@ export const MovieEditDrawer: React.FC<Props> = ({ movie, onClose, onSaved }) =>
                   <select
                     value={ageRating}
                     onChange={(e) => handleFieldChange(setAgeRating, e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-purple-600 focus:outline-none bg-white"
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-purple-600 focus:outline-none bg-white shadow-2xs"
                   >
                     <option value="G">G</option>
                     <option value="PG">PG</option>
