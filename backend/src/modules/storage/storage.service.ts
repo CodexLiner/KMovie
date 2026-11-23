@@ -130,4 +130,72 @@ export class StorageService {
       formatted: `${(bytesUsed / (1024 * 1024)).toFixed(2)} MB`,
     };
   }
+
+  static async downloadAndSaveImage(
+    url: string,
+    subfolder: string = 'images'
+  ): Promise<{ storageKey: string; publicUrl: string; fileSizeBytes: number; sha256: string }> {
+    const dir = path.join(this.rootDir, subfolder);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+
+    let ext = '.jpg';
+    try {
+      const parsedPath = new URL(url).pathname;
+      const parsedExt = path.extname(parsedPath);
+      if (parsedExt) ext = parsedExt;
+    } catch (e) {
+      // default to .jpg
+    }
+
+    const filename = `img_${CryptoUtil.generateRandomToken(12)}${ext}`;
+    const destinationPath = path.join(dir, filename);
+
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to download image from ${url}: ${response.statusText}`);
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    await fs.promises.writeFile(destinationPath, buffer);
+
+    const storageKey = `${subfolder}/${filename}`;
+    const sha256 = CryptoUtil.sha256(buffer);
+
+    return {
+      storageKey,
+      publicUrl: `/api/v1/storage/asset/${storageKey}`,
+      fileSizeBytes: buffer.length,
+      sha256,
+    };
+  }
+
+  static async saveBase64Image(
+    base64Data: string,
+    subfolder: string = 'images',
+    extension: string = 'jpg'
+  ): Promise<{ storageKey: string; publicUrl: string; fileSizeBytes: number; sha256: string }> {
+    const dir = path.join(this.rootDir, subfolder);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+
+    const cleanBase64 = base64Data.replace(/^data:image\/\w+;base64,/, '');
+    const buffer = Buffer.from(cleanBase64, 'base64');
+    const filename = `img_${CryptoUtil.generateRandomToken(12)}.${extension}`;
+    const destinationPath = path.join(dir, filename);
+    await fs.promises.writeFile(destinationPath, buffer);
+
+    const storageKey = `${subfolder}/${filename}`;
+    const sha256 = CryptoUtil.sha256(buffer);
+
+    return {
+      storageKey,
+      publicUrl: `/api/v1/storage/asset/${storageKey}`,
+      fileSizeBytes: buffer.length,
+      sha256,
+    };
+  }
 }

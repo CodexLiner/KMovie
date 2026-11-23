@@ -1,0 +1,46 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import path from 'path';
+import fs from 'fs';
+import { StorageService } from './storage.service';
+import { ResponseUtil } from '../../core/response';
+
+export const storageRouter = Router();
+
+const MIME_MAP: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.gif': 'image/gif',
+  '.vtt': 'text/vtt',
+  '.srt': 'text/plain',
+  '.m3u8': 'application/vnd.apple.mpegurl',
+};
+
+// Stream public assets (posters, backdrops, cast photos, subtitles)
+storageRouter.get('/asset/*', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const rawKey = req.params[0];
+    if (!rawKey) {
+      return ResponseUtil.error(res, 400, 'BAD_REQUEST', 'Asset key is required');
+    }
+
+    const safePath = StorageService.getAbsolutePath(rawKey);
+
+    if (!fs.existsSync(safePath)) {
+      return ResponseUtil.error(res, 404, 'NOT_FOUND', 'Asset not found');
+    }
+
+    const ext = path.extname(safePath).toLowerCase();
+    const contentType = MIME_MAP[ext] || 'application/octet-stream';
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+
+    const stream = fs.createReadStream(safePath);
+    return stream.pipe(res);
+  } catch (err) {
+    next(err);
+  }
+});

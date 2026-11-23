@@ -11,6 +11,8 @@ import { publishingRouter } from './modules/publishing/publishing.controller';
 import { playbackRouter } from './modules/playback/playback.controller';
 import { userRouter } from './modules/user/user.controller';
 import { analyticsRouter } from './modules/analytics/analytics.controller';
+import { storageRouter } from './modules/storage/storage.controller';
+import { systemRouter } from './modules/system/system.controller';
 import { errorHandler } from './middleware/error.middleware';
 import { ResponseUtil } from './core/response';
 
