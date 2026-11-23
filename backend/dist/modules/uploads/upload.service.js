@@ -50,6 +50,7 @@ class UploadService {
         });
         return {
             uploadJobId: job.id,
+            uploadJob: job,
             movieId: data.movieId,
             totalParts: data.totalParts,
             uploadUrlTemplate: `/api/v1/admin/uploads/${job.id}/part/{partNumber}`,

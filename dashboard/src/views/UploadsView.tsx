@@ -89,7 +89,10 @@ export const UploadsView: React.FC<Props> = ({ initialMovieId }) => {
         totalParts: parts,
       });
 
-      const uploadJobId = initRes.uploadJob.id;
+      const uploadJobId = initRes.uploadJobId || initRes.uploadJob?.id || initRes.id;
+      if (!uploadJobId) {
+        throw new Error('Failed to obtain upload session ID from backend.');
+      }
 
       // 2. Upload chunks sequentially
       for (let i = 1; i <= parts; i++) {

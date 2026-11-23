@@ -25,6 +25,7 @@ export function createApp(): express.Application {
     })
   );
   app.use(cors({ origin: true, credentials: true }));
+  app.use(express.raw({ type: 'application/octet-stream', limit: '100mb' }));
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true }));
 

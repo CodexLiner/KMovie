@@ -27,6 +27,7 @@ function createApp() {
         contentSecurityPolicy: false,
     }));
     app.use((0, cors_1.default)({ origin: true, credentials: true }));
+    app.use(express_1.default.raw({ type: 'application/octet-stream', limit: '100mb' }));
     app.use(express_1.default.json({ limit: '10mb' }));
     app.use(express_1.default.urlencoded({ extended: true }));
     // Root Health Check
