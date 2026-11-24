@@ -1,4 +1,4 @@
-package me.meenagopal24.kmovie.feature.home.components
+package me.meenagopal24.kmovie.feature.home.feed.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

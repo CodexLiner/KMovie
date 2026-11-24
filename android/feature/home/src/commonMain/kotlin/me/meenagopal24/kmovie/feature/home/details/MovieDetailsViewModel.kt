@@ -1,4 +1,4 @@
-package me.meenagopal24.kmovie.feature.home
+package me.meenagopal24.kmovie.feature.home.details
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

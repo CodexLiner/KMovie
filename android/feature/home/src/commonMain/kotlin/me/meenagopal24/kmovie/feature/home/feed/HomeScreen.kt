@@ -1,4 +1,4 @@
-package me.meenagopal24.kmovie.feature.home
+package me.meenagopal24.kmovie.feature.home.feed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.meenagopal24.kmovie.core.designsystem.components.HeroFeaturedCarousel
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
-import me.meenagopal24.kmovie.feature.home.components.HomeSkeleton
+import me.meenagopal24.kmovie.feature.home.feed.components.HomeSkeleton
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable

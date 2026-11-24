@@ -6,8 +6,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import me.meenagopal24.kmovie.core.navigation.KMovieNavigation
 import me.meenagopal24.kmovie.core.navigation.Screens
-import me.meenagopal24.kmovie.feature.home.HomeScreen
-import me.meenagopal24.kmovie.feature.home.MovieDetailsScreen
+import me.meenagopal24.kmovie.feature.home.details.MovieDetailsScreen
+import me.meenagopal24.kmovie.feature.home.feed.HomeScreen
 
 class HomeNavigationGraph : KMovieNavigation {
     override fun registerGraph(navGraphBuilder: NavGraphBuilder, navController: NavHostController) {

@@ -1,9 +1,10 @@
-package me.meenagopal24.kmovie.feature.home
+package me.meenagopal24.kmovie.feature.home.details
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,7 +52,7 @@ import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.CastMember
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.MovieMedia
-import me.meenagopal24.kmovie.feature.home.components.MovieDetailsSkeleton
+import me.meenagopal24.kmovie.feature.home.details.components.MovieDetailsSkeleton
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.add_to_watchlist
 import me.meenagopal24.kmovie.resources.cast_and_crew
@@ -94,24 +95,18 @@ fun MovieDetailsScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         when {
-            uiState.isLoading -> {
-                MovieDetailsSkeleton()
-            }
+            uiState.isLoading -> MovieDetailsSkeleton()
 
-            uiState.isError -> {
-                MovieDetailsErrorView(
-                    message = uiState.errorMessage ?: "Failed to load movie details",
-                    onRetry = { viewModel.onEvent(MovieDetailsUiEvent.LoadDetails(movieId)) }
-                )
-            }
+            uiState.isError -> MovieDetailsErrorView(
+                message = uiState.errorMessage ?: "Failed to load movie details",
+                onRetry = { viewModel.onEvent(MovieDetailsUiEvent.LoadDetails(movieId)) }
+            )
 
-            uiState.details != null -> {
-                MovieDetailsContent(
-                    details = uiState.details!!,
-                    isInWatchlist = uiState.isInWatchlist,
-                    onEvent = viewModel::onEvent
-                )
-            }
+            uiState.details != null -> MovieDetailsContent(
+                details = uiState.details!!,
+                isInWatchlist = uiState.isInWatchlist,
+                onEvent = viewModel::onEvent
+            )
         }
 
         KMovieTopBar(
@@ -129,7 +124,6 @@ fun MovieDetailsContent(
     modifier: Modifier = Modifier
 ) {
     val movie = details.movie
-    val backdropUrl = details.fullBackdropUrl(NetworkClientConfig.baseUrl)
 
     Column(
         modifier = modifier
@@ -137,7 +131,7 @@ fun MovieDetailsContent(
             .verticalScroll(rememberScrollState())
     ) {
         MovieDetailsHeroBackdrop(
-            backdropUrl = backdropUrl,
+            backdropUrl = details.fullBackdropUrl(NetworkClientConfig.baseUrl),
             title = movie.title
         )
 
@@ -276,6 +270,7 @@ private fun MovieDetailsHeaderSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MovieDetailsGenresSection(
     details: MovieDetailsData,
@@ -420,23 +415,23 @@ private fun MovieDetailsTechnicalSpecsCard(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (audioLangs.isNotEmpty()) {
+                audioLangs.takeIf { it.isNotEmpty() }?.let { langs ->
                     Text(
-                        text = "Audio: ${audioLangs.joinToString(", ")}",
+                        text = "Audio: ${langs.joinToString(", ")}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                if (subLangs.isNotEmpty()) {
+                subLangs.takeIf { it.isNotEmpty() }?.let { subs ->
                     Text(
-                        text = "Subtitles: ${subLangs.joinToString(", ")}",
+                        text = "Subtitles: ${subs.joinToString(", ")}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (qualities.isNotEmpty()) {
+                qualities.takeIf { it.isNotEmpty() }?.let { qualList ->
                     Text(
-                        text = "Qualities: ${qualities.joinToString(", ")}",
+                        text = "Qualities: ${qualList.joinToString(", ")}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -479,10 +474,10 @@ private fun MovieDetailsRelatedSections(
     Column(modifier = modifier.fillMaxWidth()) {
         if (details.sections.isNotEmpty()) {
             details.sections.forEach { section ->
-                if (section.items.isNotEmpty()) {
+                section.items.takeIf { it.isNotEmpty() }?.let { items ->
                     MovieSectionRow(
                         title = section.title,
-                        movies = section.items,
+                        movies = items,
                         onMovieClick = { movieId ->
                             onEvent(MovieDetailsUiEvent.OnMovieClick(movieId))
                         }
@@ -589,9 +584,9 @@ private fun CastItem(
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                if (cast.displayCharacter.isNotEmpty()) {
+                cast.displayCharacter.takeIf { it.isNotEmpty() }?.let { characterName ->
                     Text(
-                        text = cast.displayCharacter,
+                        text = characterName,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
