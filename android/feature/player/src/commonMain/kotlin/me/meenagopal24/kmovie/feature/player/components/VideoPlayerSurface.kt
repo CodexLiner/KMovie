@@ -1,0 +1,18 @@
+package me.meenagopal24.kmovie.feature.player.components
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import me.meenagopal24.kmovie.feature.player.AspectRatioMode
+
+@Composable
+expect fun VideoPlayerSurface(
+    videoUrl: String,
+    isPlaying: Boolean,
+    isMuted: Boolean,
+    playbackSpeed: Float,
+    aspectRatioMode: AspectRatioMode,
+    selectedAudioTrack: String = "",
+    selectedSubtitleTrack: String = "",
+    onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)? = null,
+    modifier: Modifier = Modifier
+)

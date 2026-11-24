@@ -42,4 +42,13 @@
     <string name="aspect_ratio_toast">Aspect ratio: %1$s</string>
     <string name="failed_to_load_content">Failed to load content</string>
     <string name="failed_to_load_details">Failed to load movie details</string>
+    <string name="unlock_controls">Unlock controls</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="audio_track">Audio Track</string>
+    <string name="play_or_pause">Play or pause video</string>
+    <string name="rewind_15s">Rewind 15 seconds</string>
+    <string name="forward_15s">Forward 15 seconds</string>
+    <string name="rewind_15s_label">-15s</string>
+    <string name="forward_15s_label">+15s</string>
 </resources>
