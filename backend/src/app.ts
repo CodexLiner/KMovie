@@ -9,7 +9,6 @@ import { uploadRouter } from './modules/uploads/upload.controller';
 import { processingRouter } from './modules/processing/processing.controller';
 import { publishingRouter } from './modules/publishing/publishing.controller';
 import { playbackRouter } from './modules/playback/playback.controller';
-import { userRouter } from './modules/user/user.controller';
 import { userMobileRouter } from './modules/user/user-mobile.controller';
 import { homeRouter } from './modules/home/home.controller';
 import { searchRouter } from './modules/search/search.controller';
@@ -59,7 +58,6 @@ export function createApp(): express.Application {
   apiV1.use('/admin/processing', processingRouter);
   apiV1.use('/admin/movies', publishingRouter);
   apiV1.use('/playback', playbackRouter);
-  apiV1.use('/user', userRouter);
   apiV1.use('/user', userMobileRouter);
   apiV1.use('/users/me', userMobileRouter);
   apiV1.use('/home', homeRouter);

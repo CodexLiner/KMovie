@@ -345,7 +345,7 @@ KMovie provides a **single consolidated composite endpoint** that delivers 100% 
 
 ### Auxiliary / Overflow Endpoints
 - `GET /api/v1/movies/:movieId/similar?limit=12&offset=10`: Optional horizontal pagination endpoint for when users scroll past the initial 10 similar titles.
-- *(Note: Standalone `/movies/:movieId/trailers` and `/movies/:movieId/cast/:personId/movies` are deprecated in favor of the composite payload and the unified `GET /api/v1/people/:id` person profile).*
+- *(Note: Standalone cast filmographies are served cleanly by the unified person profile endpoint at `GET /api/v1/people/:id`).*
 
 ---
 

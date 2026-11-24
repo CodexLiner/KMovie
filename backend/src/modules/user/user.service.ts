@@ -27,49 +27,6 @@ export class UserService {
     return res.rows[0];
   }
 
-  static async getContinueWatching(userId: string, limit: number = 10) {
-    const res = await Database.query(
-      `SELECT wh.last_position_seconds, wh.updated_at as last_watched_at,
-              m.id as movie_id, m.title, m.runtime_minutes, m.age_rating, m.is_premium
-       FROM watch_history wh
-       JOIN movies m ON wh.movie_id = m.id
-       WHERE wh.user_id = $1 AND m.status = 'LIVE'
-       ORDER BY wh.updated_at DESC
-       LIMIT $2`,
-      [userId, limit]
-    );
-    return res.rows;
-  }
-
-  static async getWatchlist(userId: string) {
-    const res = await Database.query(
-      `SELECT wl.created_at as added_at,
-              m.id as movie_id, m.title, m.overview, m.release_date, m.runtime_minutes, m.is_premium
-       FROM watchlist wl
-       JOIN movies m ON wl.movie_id = m.id
-       WHERE wl.user_id = $1 AND m.status = 'LIVE'
-       ORDER BY wl.created_at DESC`,
-      [userId]
-    );
-    return res.rows;
-  }
-
-  static async addToWatchlist(userId: string, movieId: string) {
-    await Database.query(
-      `INSERT INTO watchlist (user_id, movie_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-      [userId, movieId]
-    );
-    return { message: 'Added to watchlist', movieId };
-  }
-
-  static async removeFromWatchlist(userId: string, movieId: string) {
-    await Database.query(
-      `DELETE FROM watchlist WHERE user_id = $1 AND movie_id = $2`,
-      [userId, movieId]
-    );
-    return { message: 'Removed from watchlist', movieId };
-  }
-
   static async getRegisteredDevices(userId: string) {
     const res = await Database.query(
       `SELECT id, device_id, device_name, device_type, last_active_at, created_at

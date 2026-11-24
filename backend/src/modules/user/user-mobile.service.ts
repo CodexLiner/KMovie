@@ -191,6 +191,8 @@ export class UserMobileService {
 
     const items = res.rows.map((row) => ({
       ...MovieFormatUtil.formatMovieCard(row),
+      movieId: row.id,
+      movie_id: row.id,
       addedAt: row.added_at,
     }));
 

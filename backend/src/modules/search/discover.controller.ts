@@ -66,57 +66,25 @@ discoverRouter.get('/', async (req: Request, res: Response, next: NextFunction) 
   }
 });
 
-// Backward compatibility sub-routes
-discoverRouter.get('/trending', async (req: Request, res: Response, next: NextFunction) => {
-  req.query.type = 'trending';
-  const page = parseInt(req.query.page as string, 10) || 1;
-  const limit = parseInt(req.query.limit as string, 10) || 20;
-  const userId = req.user?.sub;
-  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'trending', page, limit, userId });
-  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
-});
+// Curated rail shortcuts (/trending, /popular, /top-rated, /latest, /most-watched, /hidden-gems)
+const DISCOVERY_RAIL_TYPES = ['trending', 'popular', 'top-rated', 'latest', 'most-watched', 'hidden-gems'] as const;
 
-discoverRouter.get('/popular', async (req: Request, res: Response, next: NextFunction) => {
-  req.query.type = 'popular';
-  const page = parseInt(req.query.page as string, 10) || 1;
-  const limit = parseInt(req.query.limit as string, 10) || 20;
-  const userId = req.user?.sub;
-  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'popular', page, limit, userId });
-  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
-});
-
-discoverRouter.get('/top-rated', async (req: Request, res: Response, next: NextFunction) => {
-  req.query.type = 'top-rated';
-  const page = parseInt(req.query.page as string, 10) || 1;
-  const limit = parseInt(req.query.limit as string, 10) || 20;
-  const userId = req.user?.sub;
-  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'top-rated', page, limit, userId });
-  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
-});
-
-discoverRouter.get('/latest', async (req: Request, res: Response, next: NextFunction) => {
-  req.query.type = 'latest';
-  const page = parseInt(req.query.page as string, 10) || 1;
-  const limit = parseInt(req.query.limit as string, 10) || 20;
-  const userId = req.user?.sub;
-  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'latest', page, limit, userId });
-  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
-});
-
-discoverRouter.get('/most-watched', async (req: Request, res: Response, next: NextFunction) => {
-  req.query.type = 'most-watched';
-  const page = parseInt(req.query.page as string, 10) || 1;
-  const limit = parseInt(req.query.limit as string, 10) || 20;
-  const userId = req.user?.sub;
-  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'most-watched', page, limit, userId });
-  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
-});
-
-discoverRouter.get('/hidden-gems', async (req: Request, res: Response, next: NextFunction) => {
-  req.query.type = 'hidden-gems';
-  const page = parseInt(req.query.page as string, 10) || 1;
-  const limit = parseInt(req.query.limit as string, 10) || 20;
-  const userId = req.user?.sub;
-  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'hidden-gems', page, limit, userId });
-  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
+DISCOVERY_RAIL_TYPES.forEach((railType) => {
+  discoverRouter.get(`/${railType}`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const page = parseInt(req.query.page as string, 10) || 1;
+      const limit = parseInt(req.query.limit as string, 10) || 20;
+      const userId = req.user?.sub;
+      const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: railType, page, limit, userId });
+      return ResponseUtil.success(res, data.items, 200, {
+        page: data.page,
+        limit,
+        total: data.total,
+        totalPages: data.totalPages,
+        activeFilter: data.activeFilter,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
 });

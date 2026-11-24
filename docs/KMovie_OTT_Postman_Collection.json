@@ -930,47 +930,6 @@
             },
             "description": "Backward-compatibility alias. (In production apps, trailers are already delivered with streamUrl inside GET /movies/:id media.trailers)."
           }
-        },
-        {
-          "name": "[Legacy Alias] Get Cast Member Movies",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/movies/{{movieId}}/cast/{{personId}}/movies?page=1&limit=10",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "movies",
-                "{{movieId}}",
-                "cast",
-                "{{personId}}",
-                "movies"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            },
-            "description": "Backward-compatibility alias. (Prefer the unified GET /api/v1/people/:id endpoint which returns actor bio, photo, acting credits, and directing credits in one call)."
-          }
         }
       ]
     },
