@@ -41,7 +41,6 @@ fun MovieSectionRow(
     if (movies.isEmpty()) return
 
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        // Section Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -65,7 +64,6 @@ fun MovieSectionRow(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Horizontal Movies Row
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -92,7 +90,6 @@ private fun MovieCardItem(
         )
     ) {
         Column {
-            // Poster Card Box
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -100,7 +97,6 @@ private fun MovieCardItem(
                     .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                // Poster Placeholder with Initial
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -112,7 +108,6 @@ private fun MovieCardItem(
                     )
                 }
 
-                // Rating Badge
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -128,7 +123,6 @@ private fun MovieCardItem(
                     )
                 }
 
-                // Quality Badge
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -145,7 +139,6 @@ private fun MovieCardItem(
                 }
             }
 
-            // Title & Subtext
             Column(modifier = Modifier.padding(8.dp)) {
                 Text(
                     text = movie.title,

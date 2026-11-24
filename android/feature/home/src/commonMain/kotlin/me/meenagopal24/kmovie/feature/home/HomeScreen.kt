@@ -51,7 +51,6 @@ fun HomeScreen(
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                 ) {
-                    // Hero Featured Carousel Section
                     when (val featured = state.featuredMovies) {
                         is ResponseResult.Success -> {
                             HeroFeaturedCarousel(
@@ -74,7 +73,6 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Trending Movies Section
                     when (val trending = state.trendingMovies) {
                         is ResponseResult.Success -> {
                             MovieSectionRow(
@@ -86,7 +84,6 @@ fun HomeScreen(
                         else -> {}
                     }
 
-                    // Popular Movies Section
                     when (val popular = state.popularMovies) {
                         is ResponseResult.Success -> {
                             MovieSectionRow(
@@ -98,7 +95,6 @@ fun HomeScreen(
                         else -> {}
                     }
 
-                    // Sci-Fi & Action Section
                     when (val popular = state.popularMovies) {
                         is ResponseResult.Success -> {
                             MovieSectionRow(

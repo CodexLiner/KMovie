@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -59,7 +58,6 @@ fun HeroFeaturedCarousel(
                     .fillMaxSize()
                     .clickable { onMovieClick(movie.id) }
             ) {
-                // Background Gradient Card
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -73,7 +71,6 @@ fun HeroFeaturedCarousel(
                         )
                 )
 
-                // Bottom Content Overlay
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -110,7 +107,6 @@ fun HeroFeaturedCarousel(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Metadata Chips
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -134,7 +130,6 @@ fun HeroFeaturedCarousel(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Action Buttons
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
                                 onClick = { onMovieClick(movie.id) },
@@ -159,7 +154,6 @@ fun HeroFeaturedCarousel(
             }
         }
 
-        // Pager Dots Indicator
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -142,7 +141,6 @@ private fun MovieDetailsContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
-        // Hero Backdrop Section
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -171,7 +169,6 @@ private fun MovieDetailsContent(
             )
         }
 
-        // Main Metadata Section
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -194,7 +191,6 @@ private fun MovieDetailsContent(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Badges Row
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -212,7 +208,6 @@ private fun MovieDetailsContent(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Genre Chips
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 movie.genres.forEach { genre ->
                     AssistChip(
@@ -228,7 +223,6 @@ private fun MovieDetailsContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Primary Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -256,7 +250,6 @@ private fun MovieDetailsContent(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Overview Section
             Text(
                 text = "Overview",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -278,7 +271,6 @@ private fun MovieDetailsContent(
                 )
             }
 
-            // Cast & Crew Section
             if (movie.cast.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(20.dp))
                 Text(
@@ -299,7 +291,6 @@ private fun MovieDetailsContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Recommendations Section
         when (recommendations) {
             is ResponseResult.Success -> {
                 MovieSectionRow(
