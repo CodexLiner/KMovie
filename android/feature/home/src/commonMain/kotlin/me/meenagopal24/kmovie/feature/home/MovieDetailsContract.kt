@@ -13,7 +13,10 @@ data class MovieDetailsUiState(
     val errorMessage: String? = null,
     val isNetworkError: Boolean = false,
     val isInWatchlist: Boolean = false
-)
+) {
+    val isError: Boolean
+        get() = errorMessage != null || isNetworkError
+}
 
 /**
  * User interactions and intents for Movie Details

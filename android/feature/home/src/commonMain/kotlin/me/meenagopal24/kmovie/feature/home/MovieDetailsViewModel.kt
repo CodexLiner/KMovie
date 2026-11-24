@@ -53,7 +53,7 @@ class MovieDetailsViewModel(
     }
 
     fun loadMovieDetails(movieId: String) {
-        if (currentMovieId == movieId && _uiState.value.details != null) return
+        if (currentMovieId == movieId && _uiState.value.details != null && !_uiState.value.isError) return
         currentMovieId = movieId
 
         loadJob?.cancel()
@@ -63,7 +63,9 @@ class MovieDetailsViewModel(
             getMovieDetailsUseCase(movieId).collect { result ->
                 when (result) {
                     is ResponseResult.Loading -> {
-                        _uiState.update { it.copy(isLoading = true, errorMessage = null, isNetworkError = false) }
+                        if (_uiState.value.details == null) {
+                            _uiState.update { it.copy(isLoading = true, errorMessage = null, isNetworkError = false) }
+                        }
                     }
 
                     is ResponseResult.Success -> {
@@ -93,7 +95,7 @@ class MovieDetailsViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                errorMessage = "Network connection error",
+                                errorMessage = "Network connection failed. Please check your internet connection.",
                                 isNetworkError = true
                             )
                         }
