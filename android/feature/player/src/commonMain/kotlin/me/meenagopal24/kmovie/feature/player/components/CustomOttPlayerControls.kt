@@ -79,10 +79,12 @@ fun CustomOttPlayerControls(
     onBrightnessChange: (Float) -> Unit = {},
     onVolumeChange: (Float) -> Unit = {}
 ) {
-    if (uiState.errorMessage != null || (!uiState.isLoading && uiState.videoUrl.isBlank())) {
+    if (uiState.errorMessage != null || uiState.isAuthRequired || (!uiState.isLoading && uiState.videoUrl.isBlank())) {
         PlayerErrorContent(
             errorMessage = uiState.errorMessage ?: "Video stream URL is unavailable.",
+            isAuthRequired = uiState.isAuthRequired,
             onRetry = { onEvent(PlayerUiEvent.Retry) },
+            onSignIn = { onEvent(PlayerUiEvent.OnSignInClick) },
             onBackClick = { onEvent(PlayerUiEvent.OnBackClick) },
             modifier = modifier
         )
@@ -374,7 +376,9 @@ fun CustomOttPlayerControls(
 @Composable
 private fun PlayerErrorContent(
     errorMessage: String,
+    isAuthRequired: Boolean,
     onRetry: () -> Unit,
+    onSignIn: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -406,7 +410,7 @@ private fun PlayerErrorContent(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = stringResource(Res.string.oops),
+                text = if (isAuthRequired) "Sign In Required" else stringResource(Res.string.oops),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -422,19 +426,36 @@ private fun PlayerErrorContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Button(
-                onClick = onRetry,
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(
-                    text = stringResource(Res.string.retry),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
+            if (isAuthRequired) {
+                Button(
+                    onClick = onSignIn,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text(
+                        text = "Sign In to Watch",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+            } else {
+                Button(
+                    onClick = onRetry,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text(
+                        text = stringResource(Res.string.retry),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
     }

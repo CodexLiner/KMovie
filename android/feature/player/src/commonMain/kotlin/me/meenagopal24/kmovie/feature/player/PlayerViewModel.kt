@@ -18,12 +18,14 @@ import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.usecase.CreatePlaybackSessionUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.GetMovieDetailsUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.SendPlaybackHeartbeatUseCase
+import me.meenagopal24.kmovie.domain.store.SessionManager
 import kotlin.time.Duration.Companion.milliseconds
 
 class PlayerViewModel(
     private val getMovieDetailsUseCase: GetMovieDetailsUseCase,
     private val createPlaybackSessionUseCase: CreatePlaybackSessionUseCase,
-    private val sendPlaybackHeartbeatUseCase: SendPlaybackHeartbeatUseCase
+    private val sendPlaybackHeartbeatUseCase: SendPlaybackHeartbeatUseCase,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -44,37 +46,56 @@ class PlayerViewModel(
     }
 
     fun initPlayer(movieId: String, title: String, videoUrl: String) {
-        if (videoUrl.isNotBlank()) {
-            _uiState.update {
-                it.copy(
-                    movieId = movieId,
-                    title = title,
-                    videoUrl = videoUrl,
-                    isLoading = false,
-                    errorMessage = null
-                )
-            }
-            if (movieId.isNotBlank()) {
-                loadMovieDetails(movieId)
-            }
-        } else if (movieId.isNotBlank()) {
-            _uiState.update {
-                it.copy(
-                    movieId = movieId,
-                    title = title,
-                    videoUrl = "",
-                    isLoading = true,
-                    errorMessage = null
-                )
-            }
-            loadMovieDetails(movieId)
-            createPlaybackSession(movieId)
-        } else {
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    errorMessage = "No video stream specified."
-                )
+        viewModelScope.launch {
+            val user = sessionManager.getUser()
+
+            if (videoUrl.isNotBlank()) {
+                _uiState.update {
+                    it.copy(
+                        movieId = movieId,
+                        title = title,
+                        videoUrl = videoUrl,
+                        isLoading = false,
+                        errorMessage = null,
+                        isAuthRequired = false
+                    )
+                }
+                if (movieId.isNotBlank()) {
+                    loadMovieDetails(movieId)
+                }
+            } else if (movieId.isNotBlank()) {
+                if (user == null) {
+                    _uiState.update {
+                        it.copy(
+                            movieId = movieId,
+                            title = title,
+                            isLoading = false,
+                            isAuthRequired = true,
+                            errorMessage = "Sign in to watch this title."
+                        )
+                    }
+                    loadMovieDetails(movieId)
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            movieId = movieId,
+                            title = title,
+                            videoUrl = "",
+                            isLoading = true,
+                            errorMessage = null,
+                            isAuthRequired = false
+                        )
+                    }
+                    loadMovieDetails(movieId)
+                    createPlaybackSession(movieId)
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "No video stream specified."
+                    )
+                }
             }
         }
     }
@@ -82,7 +103,7 @@ class PlayerViewModel(
     private fun createPlaybackSession(movieId: String) {
         sessionJob?.cancel()
         sessionJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, isAuthRequired = false) }
 
             createPlaybackSessionUseCase(movieId).collect { result ->
                 when (result) {
@@ -103,7 +124,8 @@ class PlayerViewModel(
                                     videoUrl = resolvedUrl,
                                     title = session.title.ifEmpty { it.title },
                                     currentPositionMs = if (startPosMs > 0) startPosMs else it.currentPositionMs,
-                                    errorMessage = null
+                                    errorMessage = null,
+                                    isAuthRequired = false
                                 )
                             }
                             startHeartbeatLoop(session.sessionToken)
@@ -118,10 +140,16 @@ class PlayerViewModel(
                     }
 
                     is ResponseResult.Error -> {
+                        val isAuthErr = result.code == 401 || result.code == 403 ||
+                                result.message.contains("unauthorized", ignoreCase = true) ||
+                                result.message.contains("login", ignoreCase = true) ||
+                                result.message.contains("token", ignoreCase = true)
+
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                errorMessage = result.message.ifEmpty { "Failed to load video stream" }
+                                isAuthRequired = isAuthErr,
+                                errorMessage = if (isAuthErr) "Sign in required to stream this content." else result.message.ifEmpty { "Failed to load video stream" }
                             )
                         }
                     }
@@ -143,7 +171,7 @@ class PlayerViewModel(
         heartbeatJob?.cancel()
         heartbeatJob = viewModelScope.launch {
             while (true) {
-                delay(30_000L.milliseconds)
+                delay(15_000L.milliseconds)
                 val currentState = _uiState.value
                 if (currentState.isPlaying && sessionToken.isNotBlank()) {
                     val currentPosSeconds = currentState.currentPositionMs / 1000
@@ -220,6 +248,12 @@ class PlayerViewModel(
             PlayerUiEvent.Retry -> {
                 val state = _uiState.value
                 initPlayer(movieId = state.movieId, title = state.title, videoUrl = "")
+            }
+
+            PlayerUiEvent.OnSignInClick -> {
+                viewModelScope.launch {
+                    _uiEffect.send(PlayerUiEffect.NavigateToLogin)
+                }
             }
 
             PlayerUiEvent.TogglePlayPause -> {

@@ -46,6 +46,7 @@ data class PlayerUiState(
     val activeEpisodeId: String = "",
     val details: MovieDetailsData? = null,
     val errorMessage: String? = null,
+    val isAuthRequired: Boolean = false,
     val activeSheet: PlayerSheet? = null
 ) {
     val hasEpisodes: Boolean
@@ -77,7 +78,9 @@ sealed interface PlayerUiEvent {
     data class SelectAspectRatio(val mode: AspectRatioMode) : PlayerUiEvent
     data class SelectAudioTrack(val track: String) : PlayerUiEvent
     data class SelectSubtitleTrack(val track: String) : PlayerUiEvent
-    data class OnTracksDiscovered(val audioTracks: List<String>, val subtitleTracks: List<String>) : PlayerUiEvent
+    data class OnTracksDiscovered(val audioTracks: List<String>, val subtitleTracks: List<String>) :
+        PlayerUiEvent
+
     data class SelectEpisode(val episodeId: String) : PlayerUiEvent
     data class OpenSheet(val sheet: PlayerSheet) : PlayerUiEvent
     data object CloseSheet : PlayerUiEvent
@@ -86,10 +89,12 @@ sealed interface PlayerUiEvent {
     data object OnSeekHandled : PlayerUiEvent
     data class OnBufferingChanged(val isBuffering: Boolean) : PlayerUiEvent
     data object Retry : PlayerUiEvent
+    data object OnSignInClick : PlayerUiEvent
 }
 
 sealed interface PlayerUiEffect {
     data object NavigateBack : PlayerUiEffect
+    data object NavigateToLogin : PlayerUiEffect
     data class ShowToast(val message: String) : PlayerUiEffect
 }
 
@@ -100,7 +105,9 @@ fun formatDuration(durationMs: Long): String {
     val seconds = totalSeconds % 60
 
     return if (hours > 0) {
-        "${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+        "${hours.toString().padStart(2, '0')}:${
+            minutes.toString().padStart(2, '0')
+        }:${seconds.toString().padStart(2, '0')}"
     } else {
         "${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
     }

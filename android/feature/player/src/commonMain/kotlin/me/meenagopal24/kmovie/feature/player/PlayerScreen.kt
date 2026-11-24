@@ -21,6 +21,7 @@ fun PlayerScreen(
     title: String = "",
     videoUrl: String = "",
     onBackClick: () -> Unit = {},
+    onSignInClick: () -> Unit = {},
     viewModel: PlayerViewModel = koinViewModel()
 ) {
     val globalUiManager: GlobalUiManager = koinInject()
@@ -36,6 +37,7 @@ fun PlayerScreen(
         viewModel.uiEffect.collect { effect ->
             when (effect) {
                 PlayerUiEffect.NavigateBack -> onBackClick()
+                PlayerUiEffect.NavigateToLogin -> onSignInClick()
                 is PlayerUiEffect.ShowToast -> globalUiManager.showToast(effect.message)
             }
         }
