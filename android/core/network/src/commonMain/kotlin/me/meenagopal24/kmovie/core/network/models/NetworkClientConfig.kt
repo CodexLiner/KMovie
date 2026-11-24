@@ -23,6 +23,7 @@ object NetworkClientConfig {
         return HeadersBuilder().apply {
             append(HttpHeaders.ContentType, ContentType.Application.Json)
             append(HttpHeaders.Accept, ContentType.Application.Json)
+            addHeaders?.invoke(this)
         }.build().entries().associate { (key, values) -> key to values.last() }
     }
 

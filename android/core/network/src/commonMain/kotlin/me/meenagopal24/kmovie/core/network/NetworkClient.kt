@@ -10,8 +10,6 @@ import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.plugins.logging.SIMPLE
 import io.ktor.client.request.header
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 
@@ -26,8 +24,9 @@ object KMovieNetwork {
             return mKtorClient ?: HttpClient {
                 defaultRequest {
                     url(NetworkClientConfig.baseUrl)
-                    header(HttpHeaders.ContentType, ContentType.Application.Json)
-                    header(HttpHeaders.Accept, ContentType.Application.Json)
+                    NetworkClientConfig.getMainHeaders().forEach { (key, value) ->
+                        header(key, value)
+                    }
                 }
 
                 install(ContentNegotiation) {

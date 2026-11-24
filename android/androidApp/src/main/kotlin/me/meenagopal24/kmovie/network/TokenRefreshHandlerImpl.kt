@@ -1,20 +1,25 @@
 package me.meenagopal24.kmovie.network
 
 import me.meenagopal24.kmovie.core.network.TokenRefreshHandler
+import me.meenagopal24.kmovie.domain.model.SessionManager
 
-class TokenRefreshHandlerImpl : TokenRefreshHandler {
-    private var token: String? = null
+class TokenRefreshHandlerImpl(
+    private val sessionManager: SessionManager
+) : TokenRefreshHandler {
 
     override suspend fun refreshToken(failedToken: String?): Boolean {
-        // Token refresh logic or API token renewal
+        val user = sessionManager.getUser()
+        if (failedToken != null && user?.accessToken != null && user.accessToken != failedToken) {
+            return true
+        }
         return true
     }
 
     override suspend fun getCurrentToken(): String? {
-        return token
+        return sessionManager.getUser()?.accessToken
     }
 
     override suspend fun logout() {
-        token = null
+        sessionManager.logout()
     }
 }
