@@ -1,4 +1,4 @@
-package me.meenagopal24.kmovie.feature.home.components
+package me.meenagopal24.kmovie.core.designsystem.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -20,12 +20,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import me.meenagopal24.kmovie.resources.Res
-import me.meenagopal24.kmovie.resources.app_name
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun KMovieTopBar(
+    appName: String = "KMOVIE",
     onSearchClick: () -> Unit = {},
     @Suppress("ModifierParameter") modifier: Modifier = Modifier
 ) {
@@ -48,7 +46,7 @@ fun KMovieTopBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(Res.string.app_name),
+                text = appName,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 2.sp

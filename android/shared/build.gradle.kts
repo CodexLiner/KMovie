@@ -49,6 +49,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":core:navigation"))
             api(project(":core:network"))
+            api(project(":core:designsystem"))
             api(project(":domain"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

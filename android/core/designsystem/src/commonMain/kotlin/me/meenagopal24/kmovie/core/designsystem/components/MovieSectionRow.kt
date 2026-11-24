@@ -1,4 +1,4 @@
-package me.meenagopal24.kmovie.feature.home.components
+package me.meenagopal24.kmovie.core.designsystem.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

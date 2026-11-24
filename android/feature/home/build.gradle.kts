@@ -30,6 +30,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared"))
             api(project(":core:navigation"))
+            api(project(":core:designsystem"))
             api(project(":domain"))
             api(project(":common:utils"))
             implementation(libs.compose.runtime)

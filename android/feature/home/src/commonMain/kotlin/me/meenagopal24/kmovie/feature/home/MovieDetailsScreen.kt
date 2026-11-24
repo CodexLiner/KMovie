@@ -30,7 +30,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,12 +46,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.core.designsystem.components.BackArrowIcon
+import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
+import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.CastMember
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.feature.home.components.MovieDetailsSkeleton
-import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
-import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.add_to_watchlist
 import me.meenagopal24.kmovie.resources.cast_and_crew
@@ -77,59 +77,56 @@ fun MovieDetailsScreen(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    KMovieTheme {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            when (val result = uiState.movieDetails) {
-                is ResponseResult.Loading -> {
-                    MovieDetailsSkeleton()
-                }
-
-                is ResponseResult.Success -> {
-                    val details = result.data
-                    MovieDetailsContent(
-                        details = details,
-                        onMovieClick = onMovieClick
-                    )
-                }
-
-                is ResponseResult.Error -> {
-                    Text(
-                        text = result.message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-
-                ResponseResult.NetworkError -> {
-                    Text(
-                        text = stringResource(Res.string.network_error),
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        when (val result = uiState.movieDetails) {
+            is ResponseResult.Loading -> {
+                MovieDetailsSkeleton()
             }
 
-            // Floating Circular Back Button
-            Box(
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .padding(start = 16.dp, top = 8.dp)
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .clickable { onBackClick() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "←",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            is ResponseResult.Success -> {
+                val details = result.data
+                MovieDetailsContent(
+                    details = details,
+                    onMovieClick = onMovieClick
                 )
             }
+
+            is ResponseResult.Error -> {
+                Text(
+                    text = result.message,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            ResponseResult.NetworkError -> {
+                Text(
+                    text = stringResource(Res.string.network_error),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+        }
+
+        // Floating Circular Back Button with crisp vector Back Arrow
+        Box(
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(start = 16.dp, top = 8.dp)
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable { onBackClick() },
+            contentAlignment = Alignment.Center
+        ) {
+            BackArrowIcon(
+                modifier = Modifier.size(18.dp),
+                color = Color.White
+            )
         }
     }
 }
@@ -143,6 +140,9 @@ private fun MovieDetailsContent(
     val movie = details.movie
     val backdropUrl = details.fullBackdropUrl(NetworkClientConfig.baseUrl)
     val isInWatchlist = details.userState?.isInWatchlist ?: false
+    val originalTitle = movie.originalTitle
+    val overview = movie.overview
+    val director = movie.director
 
     Column(
         modifier = Modifier
@@ -180,7 +180,7 @@ private fun MovieDetailsContent(
             )
         }
 
-        // Details Details Body
+        // Details Body
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -195,10 +195,10 @@ private fun MovieDetailsContent(
                 color = MaterialTheme.colorScheme.onBackground
             )
 
-            if (!movie.originalTitle.isNullOrBlank() && movie.originalTitle != movie.title) {
+            if (!originalTitle.isNullOrBlank() && originalTitle != movie.title) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = movie.originalTitle,
+                    text = originalTitle,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -290,7 +290,7 @@ private fun MovieDetailsContent(
             }
 
             // Overview Section
-            if (!movie.overview.isNullOrEmpty()) {
+            if (!overview.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = stringResource(Res.string.overview),
@@ -299,18 +299,18 @@ private fun MovieDetailsContent(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = movie.overview,
+                    text = overview,
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             // Crew Section
-            if (!movie.director.isNullOrEmpty() || movie.writers.isNotEmpty()) {
+            if (!director.isNullOrEmpty() || movie.writers.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
-                if (!movie.director.isNullOrEmpty()) {
+                if (!director.isNullOrEmpty()) {
                     Text(
-                        text = stringResource(Res.string.director_prefix, movie.director),
+                        text = stringResource(Res.string.director_prefix, director),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -406,21 +406,6 @@ private fun MovieDetailsContent(
         }
 
         Spacer(modifier = Modifier.height(36.dp))
-    }
-}
-
-@Composable
-private fun BadgeChip(text: String, isHighlight: Boolean = false) {
-    Surface(
-        shape = RoundedCornerShape(4.dp),
-        color = if (isHighlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = if (isHighlight) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-        )
     }
 }
 

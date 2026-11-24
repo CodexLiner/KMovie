@@ -17,11 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.meenagopal24.kmovie.common.utils.ResponseResult
-import me.meenagopal24.kmovie.feature.home.components.HeroFeaturedCarousel
+import me.meenagopal24.kmovie.core.designsystem.components.HeroFeaturedCarousel
+import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
+import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.feature.home.components.HomeSkeleton
-import me.meenagopal24.kmovie.feature.home.components.KMovieTopBar
-import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
-import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -31,70 +30,67 @@ fun HomeScreen(
 ) {
     val state by viewModel.homeFeedState.collectAsStateWithLifecycle()
 
-    KMovieTheme {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            when (val feed = state) {
-                is ResponseResult.Loading -> {
-                    HomeSkeleton()
-                }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        when (val feed = state) {
+            is ResponseResult.Loading -> {
+                HomeSkeleton()
+            }
 
-                is ResponseResult.Success -> {
-                    val homeData = feed.data
-                    val heroItems = homeData.hero?.items.orEmpty()
+            is ResponseResult.Success -> {
+                val homeData = feed.data
+                val heroItems = homeData.hero?.items.orEmpty()
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        if (heroItems.isNotEmpty()) {
-                            HeroFeaturedCarousel(
-                                movies = heroItems,
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (heroItems.isNotEmpty()) {
+                        HeroFeaturedCarousel(
+                            movies = heroItems,
+                            onMovieClick = onMovieClick
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    homeData.sections.forEach { section ->
+                        if (section.items.isNotEmpty()) {
+                            MovieSectionRow(
+                                title = section.title,
+                                movies = section.items,
                                 onMovieClick = onMovieClick
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        homeData.sections.forEach { section ->
-                            if (section.items.isNotEmpty()) {
-                                MovieSectionRow(
-                                    title = section.title,
-                                    movies = section.items,
-                                    onMovieClick = onMovieClick
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(32.dp))
                     }
-                }
 
-                is ResponseResult.Error -> {
-                    Text(
-                        text = feed.message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-
-                ResponseResult.NetworkError -> {
-                    Text(
-                        text = "Network connection failed",
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                    Spacer(modifier = Modifier.height(32.dp))
                 }
             }
 
-            // Floating Transparent TopBar over the full screen content
-            KMovieTopBar(
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            is ResponseResult.Error -> {
+                Text(
+                    text = feed.message,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            ResponseResult.NetworkError -> {
+                Text(
+                    text = "Network connection failed",
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
         }
+
+        KMovieTopBar(
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
 }
