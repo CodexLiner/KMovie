@@ -31,6 +31,7 @@ kotlin {
             api(project(":domain"))
             api(project(":data"))
             api(project(":feature:home"))
+            api(project(":feature:player"))
             api(libs.koinCore)
         }
     }

@@ -4,6 +4,7 @@ import me.meenagopal24.kmovie.common.utils.utilsModule
 import me.meenagopal24.kmovie.data.movie.movieDataModule
 import me.meenagopal24.kmovie.domain.movie.movieDomainModule
 import me.meenagopal24.kmovie.feature.home.homeModule
+import me.meenagopal24.kmovie.feature.player.playerModule
 import org.koin.core.context.startKoin
 import org.koin.dsl.KoinAppDeclaration
 
@@ -11,7 +12,8 @@ val appModule = listOf(
     utilsModule,
     movieDomainModule,
     movieDataModule,
-    homeModule
+    homeModule,
+    playerModule
 )
 
 fun initKoin(
