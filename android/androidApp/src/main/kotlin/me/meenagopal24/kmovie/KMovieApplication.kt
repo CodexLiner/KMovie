@@ -11,6 +11,7 @@ import org.koin.android.ext.koin.androidContext
 class KMovieApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        me.meenagopal24.kmovie.common.utils.UtilsApp.init(this)
 
         initKoin(
             appDeclaration = {

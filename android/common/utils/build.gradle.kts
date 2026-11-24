@@ -26,6 +26,9 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
+            api(libs.kotlinx.serialization.json)
+            api(libs.androidx.datastore.preferences.core)
+            implementation(libs.androidx.datastore.core)
             api(libs.koinCore)
         }
     }
