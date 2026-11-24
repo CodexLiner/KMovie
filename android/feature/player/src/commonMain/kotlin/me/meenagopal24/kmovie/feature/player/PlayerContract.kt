@@ -68,8 +68,6 @@ sealed interface PlayerUiEvent {
     data object ToggleMute : PlayerUiEvent
     data object ToggleLock : PlayerUiEvent
     data object ToggleControls : PlayerUiEvent
-    data object Rewind10s : PlayerUiEvent
-    data object Forward10s : PlayerUiEvent
     data object Rewind15s : PlayerUiEvent
     data object Forward15s : PlayerUiEvent
     data class SeekTo(val positionMs: Long) : PlayerUiEvent
@@ -81,9 +79,6 @@ sealed interface PlayerUiEvent {
     data class SelectEpisode(val episodeId: String) : PlayerUiEvent
     data class OpenSheet(val sheet: PlayerSheet) : PlayerUiEvent
     data object CloseSheet : PlayerUiEvent
-    data object CaptureScreenshot : PlayerUiEvent
-    data object OnNextEpisode : PlayerUiEvent
-    data object OnPreviousEpisode : PlayerUiEvent
     data object OnBackClick : PlayerUiEvent
     data class UpdateProgress(val currentMs: Long, val totalMs: Long) : PlayerUiEvent
 }

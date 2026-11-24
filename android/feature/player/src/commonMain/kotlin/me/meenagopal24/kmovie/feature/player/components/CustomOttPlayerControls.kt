@@ -75,8 +75,10 @@ import me.meenagopal24.kmovie.feature.player.PlayerSheet
 import me.meenagopal24.kmovie.feature.player.PlayerUiEvent
 import me.meenagopal24.kmovie.feature.player.PlayerUiState
 import me.meenagopal24.kmovie.resources.Res
+import me.meenagopal24.kmovie.resources.aspect_ratio_title
 import me.meenagopal24.kmovie.resources.audio_track
 import me.meenagopal24.kmovie.resources.back
+import me.meenagopal24.kmovie.resources.default_audio
 import me.meenagopal24.kmovie.resources.episodes
 import me.meenagopal24.kmovie.resources.forward_15s
 import me.meenagopal24.kmovie.resources.forward_15s_label
@@ -84,9 +86,14 @@ import me.meenagopal24.kmovie.resources.mute
 import me.meenagopal24.kmovie.resources.play_or_pause
 import me.meenagopal24.kmovie.resources.playback_speed
 import me.meenagopal24.kmovie.resources.player_settings
+import me.meenagopal24.kmovie.resources.quality_auto
+import me.meenagopal24.kmovie.resources.quality_prefix
 import me.meenagopal24.kmovie.resources.rewind_15s
 import me.meenagopal24.kmovie.resources.rewind_15s_label
+import me.meenagopal24.kmovie.resources.speed_format
+import me.meenagopal24.kmovie.resources.speed_normal
 import me.meenagopal24.kmovie.resources.subtitles
+import me.meenagopal24.kmovie.resources.subtitles_off
 import me.meenagopal24.kmovie.resources.unlock_controls
 import me.meenagopal24.kmovie.resources.unmute
 import org.jetbrains.compose.resources.stringResource
@@ -108,7 +115,6 @@ fun CustomOttPlayerControls(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // 1. Background Gesture Touch Surface (Separated so control buttons get instant touch responses)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -133,7 +139,6 @@ fun CustomOttPlayerControls(
                 }
         )
 
-        // 2. Double-Tap Animated Feedback Overlay
         doubleTapFeedback?.let { feedback ->
             Box(
                 modifier = Modifier
@@ -169,7 +174,6 @@ fun CustomOttPlayerControls(
             }
         }
 
-        // 3. Lock Screen Unlock Button
         if (uiState.isLocked) {
             AnimatedVisibility(
                 visible = uiState.showControls,
@@ -197,7 +201,6 @@ fun CustomOttPlayerControls(
             return
         }
 
-        // 4. Interactive Controls Overlay (TopBar, Timeline, Floating Center Dock)
         AnimatedVisibility(
             visible = uiState.showControls,
             enter = fadeIn(),
@@ -219,7 +222,6 @@ fun CustomOttPlayerControls(
                         )
                     )
             ) {
-                // Top Bar with all Action Controls
                 PlayerTopBar(
                     title = uiState.displayTitle,
                     hasEpisodes = uiState.hasEpisodes,
@@ -240,7 +242,6 @@ fun CustomOttPlayerControls(
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
 
-                // Bottom Overlay Area (Progress bar + Floating Center Controls)
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -248,7 +249,6 @@ fun CustomOttPlayerControls(
                         .padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Smooth Timeline Slider & Timestamps
                     PlayerTimelineBar(
                         currentPosMs = uiState.currentPositionMs,
                         totalDurationMs = uiState.totalDurationMs,
@@ -259,7 +259,6 @@ fun CustomOttPlayerControls(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Floating Glassmorphic Center Dock
                     PlayerFloatingControlDock(
                         isPlaying = uiState.isPlaying,
                         isLocked = uiState.isLocked,
@@ -274,7 +273,6 @@ fun CustomOttPlayerControls(
             }
         }
 
-        // Bottom Sheets for OTT Features
         uiState.activeSheet?.let { sheet ->
             PlayerBottomSheet(
                 sheet = sheet,
@@ -313,6 +311,11 @@ private fun PlayerTopBar(
     var showSubtitlesDropdown by remember { mutableStateOf(false) }
     var showSpeedDropdown by remember { mutableStateOf(false) }
     var showSettingsDropdown by remember { mutableStateOf(false) }
+
+    val defaultAudioText = stringResource(Res.string.default_audio)
+    val subtitlesOffText = stringResource(Res.string.subtitles_off)
+    val qualityAutoText = stringResource(Res.string.quality_auto)
+    val speedNormalText = stringResource(Res.string.speed_normal)
 
     Row(
         modifier = modifier
@@ -367,7 +370,6 @@ private fun PlayerTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Audio Track Dropdown
             Box {
                 IconButton(onClick = { showAudioDropdown = true }) {
                     Icon(
@@ -380,14 +382,13 @@ private fun PlayerTopBar(
                 KMovieDropdownMenu(
                     expanded = showAudioDropdown,
                     onDismissRequest = { showAudioDropdown = false },
-                    items = availableAudioTracks.ifEmpty { listOf("Default Audio") },
+                    items = availableAudioTracks.ifEmpty { listOf(defaultAudioText) },
                     selectedItem = selectedAudioTrack,
                     itemLabel = { it },
                     onItemSelected = onSelectAudioTrack
                 )
             }
 
-            // Subtitles / CC Dropdown
             Box {
                 IconButton(onClick = { showSubtitlesDropdown = true }) {
                     Icon(
@@ -400,14 +401,13 @@ private fun PlayerTopBar(
                 KMovieDropdownMenu(
                     expanded = showSubtitlesDropdown,
                     onDismissRequest = { showSubtitlesDropdown = false },
-                    items = availableSubtitleTracks.ifEmpty { listOf("Off", "English [CC]") },
+                    items = availableSubtitleTracks.ifEmpty { listOf(subtitlesOffText) },
                     selectedItem = selectedSubtitleTrack,
                     itemLabel = { it },
                     onItemSelected = onSelectSubtitleTrack
                 )
             }
 
-            // Playback Speed Dropdown
             Box {
                 IconButton(onClick = { showSpeedDropdown = true }) {
                     Icon(
@@ -423,12 +423,11 @@ private fun PlayerTopBar(
                     onDismissRequest = { showSpeedDropdown = false },
                     items = speedOptions,
                     selectedItem = currentSpeed,
-                    itemLabel = { if (it == 1.0f) "1.0x (Normal)" else "${it}x" },
+                    itemLabel = { if (it == 1.0f) speedNormalText else stringResource(Res.string.speed_format, it.toString()) },
                     onItemSelected = onSelectSpeed
                 )
             }
 
-            // Settings / Quality Dropdown
             Box {
                 IconButton(onClick = { showSettingsDropdown = true }) {
                     Icon(
@@ -438,18 +437,17 @@ private fun PlayerTopBar(
                         modifier = Modifier.size(22.dp)
                     )
                 }
-                val qualityOptions = availableQualities.ifEmpty { listOf("Auto (1080p)", "720p", "480p") }
+                val qualityOptions = availableQualities.ifEmpty { listOf(qualityAutoText) }
                 KMovieDropdownMenu(
                     expanded = showSettingsDropdown,
                     onDismissRequest = { showSettingsDropdown = false },
                     items = qualityOptions,
                     selectedItem = qualityOptions.firstOrNull(),
-                    itemLabel = { "Quality: $it" },
+                    itemLabel = { stringResource(Res.string.quality_prefix, it) },
                     onItemSelected = onSelectQuality
                 )
             }
 
-            // Mute / Unmute
             IconButton(onClick = onMuteClick) {
                 Icon(
                     imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
@@ -533,6 +531,7 @@ private fun PlayerFloatingControlDock(
 ) {
     var showAspectRatioDropdown by remember { mutableStateOf(false) }
     val primaryColor = MaterialTheme.colorScheme.primary
+    val aspectRatioTitle = stringResource(Res.string.aspect_ratio_title)
 
     Box(
         modifier = modifier
@@ -587,12 +586,11 @@ private fun PlayerFloatingControlDock(
                 )
             }
 
-            // Single Icon-Based Aspect Ratio Button with Dropdown Menu
             Box {
                 IconButton(onClick = { showAspectRatioDropdown = true }) {
                     Icon(
                         imageVector = Icons.Default.AspectRatio,
-                        contentDescription = "Aspect Ratio",
+                        contentDescription = aspectRatioTitle,
                         tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(22.dp)
                     )

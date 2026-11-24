@@ -18,7 +18,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun PlayerScreen(
     movieId: String,
-    title: String = "Severance S1 E02",
+    title: String = "",
     videoUrl: String = "",
     onBackClick: () -> Unit = {},
     viewModel: PlayerViewModel = koinViewModel()
@@ -45,7 +45,6 @@ fun PlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        // Video Surface Rendering Engine
         VideoPlayerSurface(
             videoUrl = uiState.videoUrl,
             isPlaying = uiState.isPlaying,
@@ -60,7 +59,6 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // OTT Player Custom Overlay Controls
         CustomOttPlayerControls(
             uiState = uiState,
             onEvent = viewModel::onEvent,

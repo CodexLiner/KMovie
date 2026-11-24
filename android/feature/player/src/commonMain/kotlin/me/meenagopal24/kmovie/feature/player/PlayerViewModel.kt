@@ -81,7 +81,6 @@ class PlayerViewModel(
                             )
                         }
 
-                        // Start 30-second heartbeat loop
                         startHeartbeatLoop(session.sessionToken)
                     }
 
@@ -111,7 +110,7 @@ class PlayerViewModel(
         heartbeatJob?.cancel()
         heartbeatJob = viewModelScope.launch {
             while (true) {
-                delay(30_000L.milliseconds) // Every 30 seconds
+                delay(30_000L.milliseconds)
                 val currentState = _uiState.value
                 if (currentState.isPlaying && sessionToken.isNotBlank()) {
                     val currentPosSeconds = currentState.currentPositionMs / 1000
@@ -218,7 +217,7 @@ class PlayerViewModel(
                 }
             }
 
-            PlayerUiEvent.Rewind10s, PlayerUiEvent.Rewind15s -> {
+            PlayerUiEvent.Rewind15s -> {
                 _uiState.update {
                     val newPos = (it.currentPositionMs - 15_000L).coerceAtLeast(0L)
                     it.copy(currentPositionMs = newPos)
@@ -226,7 +225,7 @@ class PlayerViewModel(
                 resetAutoHideTimer()
             }
 
-            PlayerUiEvent.Forward10s, PlayerUiEvent.Forward15s -> {
+            PlayerUiEvent.Forward15s -> {
                 _uiState.update {
                     val newPos = (it.currentPositionMs + 15_000L).coerceAtMost(it.totalDurationMs)
                     it.copy(currentPositionMs = newPos)
@@ -296,28 +295,6 @@ class PlayerViewModel(
             PlayerUiEvent.CloseSheet -> {
                 _uiState.update { it.copy(activeSheet = null) }
                 resetAutoHideTimer()
-            }
-
-            PlayerUiEvent.CaptureScreenshot -> {
-                viewModelScope.launch {
-                    _uiEffect.send(PlayerUiEffect.ShowToast("Screenshot captured"))
-                }
-            }
-
-            PlayerUiEvent.OnNextEpisode -> {
-                val currentIndex = _uiState.value.episodes.indexOfFirst { it.id == _uiState.value.activeEpisodeId }
-                if (currentIndex in 0 until _uiState.value.episodes.lastIndex) {
-                    val nextEp = _uiState.value.episodes[currentIndex + 1]
-                    onEvent(PlayerUiEvent.SelectEpisode(nextEp.id))
-                }
-            }
-
-            PlayerUiEvent.OnPreviousEpisode -> {
-                val currentIndex = _uiState.value.episodes.indexOfFirst { it.id == _uiState.value.activeEpisodeId }
-                if (currentIndex > 0) {
-                    val prevEp = _uiState.value.episodes[currentIndex - 1]
-                    onEvent(PlayerUiEvent.SelectEpisode(prevEp.id))
-                }
             }
 
             PlayerUiEvent.OnBackClick -> {

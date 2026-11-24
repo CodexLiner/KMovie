@@ -51,4 +51,9 @@
     <string name="forward_15s">Forward 15 seconds</string>
     <string name="rewind_15s_label">-15s</string>
     <string name="forward_15s_label">+15s</string>
+    <string name="default_audio">Default Audio</string>
+    <string name="subtitles_off">Off</string>
+    <string name="aspect_ratio_title">Aspect Ratio</string>
+    <string name="quality_prefix">Quality: %1$s</string>
+    <string name="quality_auto">Auto (1080p)</string>
 </resources>
