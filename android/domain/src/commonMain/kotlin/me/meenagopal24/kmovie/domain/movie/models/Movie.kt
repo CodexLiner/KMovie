@@ -63,4 +63,14 @@ data class Movie(
 
     val audioBadge: String
         get() = "5.1"
+
+    fun fullPosterUrl(baseUrl: String): String? {
+        val url = posterUrl ?: return null
+        return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
+    }
+
+    fun fullBackdropUrl(baseUrl: String): String? {
+        val url = backdropUrl ?: return null
+        return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
+    }
 }

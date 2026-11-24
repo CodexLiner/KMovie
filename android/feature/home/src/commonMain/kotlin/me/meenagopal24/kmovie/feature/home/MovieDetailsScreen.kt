@@ -41,11 +41,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.CastMember
 import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
@@ -152,6 +155,8 @@ private fun MovieDetailsContent(
     recommendations: ResponseResult<List<Movie>>,
     onMovieClick: (String) -> Unit
 ) {
+    val backdropUrl = movie.fullBackdropUrl(NetworkClientConfig.baseUrl)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -170,6 +175,14 @@ private fun MovieDetailsContent(
                     )
                 )
         ) {
+            if (!backdropUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = backdropUrl,
+                    contentDescription = movie.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -353,18 +366,29 @@ private fun CastItem(cast: CastMember) {
             modifier = Modifier.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = cast.name.take(1),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary
+            if (!cast.avatarUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = cast.avatarUrl,
+                    contentDescription = cast.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = cast.name.take(1),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(8.dp))
             Column {

@@ -29,8 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.details
@@ -57,23 +60,34 @@ fun HeroFeaturedCarousel(
             modifier = Modifier.fillMaxSize()
         ) { page ->
             val movie = movies[page]
+            val backdropUrl = movie.fullBackdropUrl(NetworkClientConfig.baseUrl)
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clickable { onMovieClick(movie.id) }
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    MaterialTheme.colorScheme.background
+                if (!backdropUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = backdropUrl,
+                        contentDescription = movie.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                        MaterialTheme.colorScheme.background
+                                    )
                                 )
                             )
-                        )
-                )
+                    )
+                }
 
                 Box(
                     modifier = Modifier
@@ -126,7 +140,7 @@ fun HeroFeaturedCarousel(
                                 )
                             }
                             Text(
-                                text = "★ ${movie.voteAverage}  •  ${movie.displayYear}",
+                                text = "${movie.displayRating}  •  ${movie.displayYear}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
