@@ -21,6 +21,7 @@ This document serves as the **single, comprehensive technical specification** fo
 12. [Secure HLS Playback & DRM Key Protocol (`/playback/*`)](#12-secure-hls-playback--drm-key-protocol)
 13. [Android ExoPlayer / Media3 Integration Recipe](#13-android-exoplayer--media3-integration-recipe)
 14. [Postman Collection Integration](#14-postman-collection-integration)
+15. [Real TMDB Catalog Seeding & Developer Scripts](#15-real-tmdb-catalog-seeding--developer-scripts)
 
 ---
 
@@ -590,4 +591,41 @@ The complete suite is packaged in a single importable Postman collection file:
 1. In Postman, click **Import**.
 2. Select or drag-and-drop [`docs/KMovie_OTT_Postman_Collection.json`](file:///Users/gopalmeena/AndroidStudioProjects/kmovie/docs/KMovie_OTT_Postman_Collection.json).
 3. The collection will import with all 13 folders and environment variables pre-configured. Select the collection to immediately start executing calls against `http://localhost:4000/api/v1`.
+
+---
+
+## 15. Real TMDB Catalog Seeding & Developer Scripts
+
+To test the mobile discovery and streaming experience with rich, authentic production data, a dedicated seeding script is provided that imports real movies from The Movie Database (TMDB).
+
+### Running the Seed Script
+From the project root or backend directory, execute:
+```bash
+# From workspace root
+npm run backend:seed:tmdb
+
+# Or from backend directory
+cd backend && npm run seed:tmdb
+```
+
+### What Gets Populated
+1. **18 Standard TMDB Genres**: Action, Adventure, Animation, Comedy, Crime, Documentary, Drama, Family, Fantasy, History, Horror, Music, Mystery, Romance, Science Fiction, Thriller, War, Western.
+2. **6 Editorial Categories**:
+   - `blockbusters` (Blockbusters)
+   - `critically-acclaimed` (Critically Acclaimed)
+   - `originals` (KMovie Originals)
+   - `family-favorites` (Family Favorites)
+   - `mind-bending-thrillers` (Mind Benders)
+   - `sci-fi-epics` (Sci-Fi Epics)
+3. **4 Curated Thematic Collections**:
+   - `christopher-nolan-universe` (*Inception, Interstellar, The Dark Knight, Oppenheimer, Memento*)
+   - `marvel-avengers-saga` (*Avengers: Endgame, Infinity War, The Avengers*)
+   - `sci-fi-masterpieces` (*Interstellar, Inception, The Matrix, Dune, Dune: Part Two*)
+   - `oscar-best-picture-global-cinema` (*Parasite, The Shawshank Redemption, Pulp Fiction, Oppenheimer, Spirited Away*)
+4. **16 Real TMDB Blockbuster Titles**:
+   - Full titles, original titles, directors, synopsis, release dates, runtime, and ratings.
+   - High-resolution TMDB posters and backdrops linked via `movie_assets`.
+   - Complete cast filmographies with character names and portrait links.
+   - Set to `LIVE` status with 4 playable adaptive HLS renditions (360p, 480p, 720p, 1080p) and theatrical trailers.
+
 
