@@ -69,6 +69,7 @@ fun MovieDetailsScreen(
     movieId: String,
     onBackClick: () -> Unit,
     onMovieClick: (String) -> Unit = {},
+    onPlayClick: (String, String) -> Unit = { _, _ -> },
     viewModel: MovieDetailsViewModel = koinViewModel()
 ) {
     val globalUiManager: GlobalUiManager = koinInject()
@@ -84,7 +85,10 @@ fun MovieDetailsScreen(
             when (effect) {
                 is MovieDetailsUiEffect.NavigateToMovie -> onMovieClick(effect.movieId)
                 is MovieDetailsUiEffect.ShowToast -> globalUiManager.showToast(effect.message)
-                is MovieDetailsUiEffect.PlayMedia -> globalUiManager.showToast("Starting playback...")
+                is MovieDetailsUiEffect.PlayMedia -> {
+                    val title = uiState.details?.movie?.title ?: "Severance S1 E02"
+                    onPlayClick(effect.movieId, title)
+                }
             }
         }
     }
