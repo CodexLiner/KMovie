@@ -4,8 +4,12 @@ import kotlinx.coroutines.flow.Flow
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
+import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
+import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 
 interface MovieRepository {
     fun getHomeFeed(): Flow<ResponseResult<HomeData>>
     fun getMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
+    fun createPlaybackSession(movieId: String): Flow<ResponseResult<PlaybackSessionData>>
+    fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>
 }
