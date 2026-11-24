@@ -29,3 +29,10 @@ dependencyResolutionManagement {
 
 include(":androidApp")
 include(":shared")
+include(":common:utils")
+include(":core:network")
+include(":core:navigation")
+include(":domain")
+include(":data")
+include(":di")
+include(":feature:home")

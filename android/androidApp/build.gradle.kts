@@ -12,7 +12,9 @@ kotlin {
 }
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":di"))
 
+    implementation(libs.koinAndroid)
     implementation(libs.androidx.activity.compose)
 
     implementation(libs.compose.uiToolingPreview)
