@@ -1,11 +1,9 @@
 package me.meenagopal24.kmovie.feature.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -47,8 +44,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.common.utils.GlobalUiManager
-import me.meenagopal24.kmovie.core.designsystem.components.BackArrowIcon
 import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
+import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.CastMember
@@ -117,26 +114,13 @@ fun MovieDetailsScreen(
             }
         }
 
-        // Floating Circular Back Button
-        Box(
-            modifier = Modifier
-                .statusBarsPadding()
-                .padding(start = 16.dp, top = 8.dp)
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.55f))
-                .clickable { onBackClick() },
-            contentAlignment = Alignment.Center
-        ) {
-            BackArrowIcon(
-                modifier = Modifier.size(18.dp),
-                color = Color.White
-            )
-        }
+        KMovieTopBar(
+            onBackClick = onBackClick,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MovieDetailsContent(
     details: MovieDetailsData,
