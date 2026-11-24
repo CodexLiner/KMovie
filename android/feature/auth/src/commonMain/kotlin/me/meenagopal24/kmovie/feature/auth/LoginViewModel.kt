@@ -12,6 +12,7 @@ import me.meenagopal24.kmovie.common.utils.withError
 import me.meenagopal24.kmovie.common.utils.withSuccess
 import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
 import me.meenagopal24.kmovie.domain.auth.usecase.LoginUseCase
+import me.meenagopal24.kmovie.domain.store.SessionManager
 import me.meenagopal24.kmovie.feature.auth.presentation.LoginAction
 import me.meenagopal24.kmovie.feature.auth.presentation.LoginEffect
 import me.meenagopal24.kmovie.feature.auth.presentation.LoginReducer
@@ -19,6 +20,7 @@ import me.meenagopal24.kmovie.feature.auth.presentation.LoginUiState
 
 class LoginViewModel(
     private val loginUseCase: LoginUseCase,
+    private val sessionManager: SessionManager,
     private val globalUiManager: GlobalUiManager
 ) : ViewModel() {
 
@@ -38,11 +40,35 @@ class LoginViewModel(
         dispatch(LoginAction.SetEmail(email))
     }
 
+    fun onPasswordChanged(password: String) {
+        dispatch(LoginAction.SetPassword(password))
+    }
+
+    fun togglePasswordVisibility() {
+        dispatch(LoginAction.TogglePasswordVisibility)
+    }
+
+    fun skipLogin() {
+        viewModelScope.launch {
+            sessionManager.setLoginSkipped(true)
+            _event.emit(LoginEffect.SkipLogin)
+        }
+    }
+
     fun login() {
         val email = _uiState.value.email.trim()
+        val password = _uiState.value.password.trim()
+
         if (email.isEmpty()) {
             viewModelScope.launch {
                 globalUiManager.showToast("Please enter an email address")
+            }
+            return
+        }
+
+        if (password.isEmpty()) {
+            viewModelScope.launch {
+                globalUiManager.showToast("Please enter your password")
             }
             return
         }
@@ -51,7 +77,7 @@ class LoginViewModel(
             dispatch(LoginAction.SetLoading(true))
             dispatch(LoginAction.SetError(null))
             try {
-                loginUseCase(LoginRequest(email = email)).collect { result ->
+                loginUseCase(LoginRequest(email = email, password = password)).collect { result ->
                     result.withSuccess {
                         _event.emit(LoginEffect.LoginSuccess)
                         globalUiManager.showToast("Login successful!")

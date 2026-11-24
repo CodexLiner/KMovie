@@ -6,6 +6,9 @@ import kotlinx.serialization.Serializable
 sealed class Screens {
 
     @Serializable
+    data object Splash : Screens()
+
+    @Serializable
     data object Home : Screens()
 
     @Serializable

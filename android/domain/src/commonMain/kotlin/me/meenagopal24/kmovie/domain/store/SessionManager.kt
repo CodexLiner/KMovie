@@ -40,10 +40,19 @@ class SessionManager {
 
     suspend fun saveUser(userSession: UserSession) {
         _userSession.value = userSession
+        setLoginSkipped(false)
         runCatching {
             val jsonStr = json.encodeToString(userSession)
             addPreference(PrefKeys.currentUserKey, jsonStr)
         }
+    }
+
+    suspend fun isLoginSkipped(): Boolean {
+        return getFirstPreference(PrefKeys.isLoginSkippedKey, false)
+    }
+
+    suspend fun setLoginSkipped(skipped: Boolean) {
+        addPreference(PrefKeys.isLoginSkippedKey, skipped)
     }
 
     suspend fun getLanguage(): String {

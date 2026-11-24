@@ -13,7 +13,7 @@ import org.koin.compose.getKoin
 
 @Composable
 fun NavigationHost(
-    startDestination: Screens = Screens.Home,
+    startDestination: Screens = Screens.Splash,
     navController: NavHostController
 ) {
     val graphs = getKoin().getAll<KMovieNavigation>()

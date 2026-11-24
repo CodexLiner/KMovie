@@ -34,6 +34,11 @@ import me.meenagopal24.kmovie.core.designsystem.components.HeroFeaturedCarousel
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.feature.home.feed.components.HomeSkeleton
+import me.meenagopal24.kmovie.resources.Res
+import me.meenagopal24.kmovie.resources.failed_to_load_content
+import me.meenagopal24.kmovie.resources.oops
+import me.meenagopal24.kmovie.resources.retry
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -48,9 +53,7 @@ fun HomeScreen(
         viewModel.uiEffect.collect { effect ->
             when (effect) {
                 is HomeUiEffect.NavigateToMovieDetails -> onMovieClick(effect.movieId)
-                is HomeUiEffect.ShowToast -> {
-                    // Handled by Global UI Toast Manager
-                }
+                is HomeUiEffect.ShowToast -> {}
             }
         }
     }
@@ -86,7 +89,7 @@ fun HomeScreenContent(
 
                 uiState.isError && uiState.homeData == null -> {
                     HomeErrorContent(
-                        errorMessage = uiState.errorMessage ?: "Failed to load content",
+                        errorMessage = uiState.errorMessage ?: stringResource(Res.string.failed_to_load_content),
                         onRetry = { onEvent(HomeUiEvent.Retry) }
                     )
                 }
@@ -166,7 +169,7 @@ private fun HomeErrorContent(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "Oops!",
+            text = stringResource(Res.string.oops),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -191,7 +194,7 @@ private fun HomeErrorContent(
             )
         ) {
             Text(
-                text = "Retry",
+                text = stringResource(Res.string.retry),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )

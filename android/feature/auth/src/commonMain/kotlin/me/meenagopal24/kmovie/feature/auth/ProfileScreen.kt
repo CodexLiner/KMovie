@@ -35,6 +35,13 @@ import androidx.navigation.NavHostController
 import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.navigation.Screens
+import me.meenagopal24.kmovie.resources.Res
+import me.meenagopal24.kmovie.resources.max_streams
+import me.meenagopal24.kmovie.resources.my_profile
+import me.meenagopal24.kmovie.resources.premium_member
+import me.meenagopal24.kmovie.resources.sign_out
+import me.meenagopal24.kmovie.resources.status
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,7 +56,7 @@ fun ProfileScreen(navController: NavHostController) {
             .background(MaterialTheme.colorScheme.background)
     ) {
         KMovieTopBar(
-            title = "My Profile",
+            title = stringResource(Res.string.my_profile),
             onBackClick = { navController.popBackStack() }
         )
 
@@ -86,7 +93,7 @@ fun ProfileScreen(navController: NavHostController) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = profile?.fullName ?: "User Profile",
+                    text = profile?.fullName ?: "",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -101,7 +108,7 @@ fun ProfileScreen(navController: NavHostController) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 if (profile?.isPremium == true) {
-                    BadgeChip(text = "PREMIUM MEMBER")
+                    BadgeChip(text = stringResource(Res.string.premium_member))
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -117,8 +124,8 @@ fun ProfileScreen(navController: NavHostController) {
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        ProfileDetailRow("Status", profile?.status ?: "ACTIVE")
-                        ProfileDetailRow("Max Streams", "${profile?.maxConcurrentStreams ?: 2}")
+                        ProfileDetailRow(stringResource(Res.string.status), profile?.status ?: "")
+                        ProfileDetailRow(stringResource(Res.string.max_streams), "${profile?.maxConcurrentStreams ?: 2}")
                     }
                 }
 
@@ -140,7 +147,11 @@ fun ProfileScreen(navController: NavHostController) {
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Sign Out", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = stringResource(Res.string.sign_out),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

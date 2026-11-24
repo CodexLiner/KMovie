@@ -56,4 +56,21 @@
     <string name="aspect_ratio_title">Aspect Ratio</string>
     <string name="quality_prefix">Quality: %1$s</string>
     <string name="quality_auto">Auto (1080p)</string>
+    <string name="sign_in">Sign In</string>
+    <string name="welcome_to_kmovie">Welcome to KMovie</string>
+    <string name="sign_in_subtitle">Sign in to access your profile and stream content</string>
+    <string name="email_address">Email Address</string>
+    <string name="password">Password</string>
+    <string name="skip">Skip</string>
+    <string name="continue_button">Continue</string>
+    <string name="my_profile">My Profile</string>
+    <string name="status">Status</string>
+    <string name="max_streams">Max Streams</string>
+    <string name="premium_member">PREMIUM MEMBER</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="please_enter_email">Please enter an email address</string>
+    <string name="please_enter_password">Please enter your password</string>
+    <string name="login_successful">Login successful!</string>
+    <string name="logged_out">Logged out</string>
+    <string name="login_failed">Login failed</string>
 </resources>
