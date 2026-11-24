@@ -20,6 +20,8 @@ actual fun VideoPlayerSurface(
     aspectRatioMode: AspectRatioMode,
     selectedAudioTrack: String,
     selectedSubtitleTrack: String,
+    currentPositionMs: Long,
+    onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)?,
     modifier: Modifier
 ) {

@@ -53,6 +53,10 @@ fun PlayerScreen(
             aspectRatioMode = uiState.aspectRatioMode,
             selectedAudioTrack = uiState.selectedAudioTrack,
             selectedSubtitleTrack = uiState.selectedSubtitleTrack,
+            currentPositionMs = uiState.currentPositionMs,
+            onProgressUpdate = { currentMs, totalMs ->
+                viewModel.onEvent(PlayerUiEvent.UpdateProgress(currentMs, totalMs))
+            },
             onTracksDiscovered = { audio, subs ->
                 viewModel.onEvent(PlayerUiEvent.OnTracksDiscovered(audio, subs))
             },

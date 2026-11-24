@@ -26,6 +26,10 @@ class PlayerViewModel(
     private val sendPlaybackHeartbeatUseCase: SendPlaybackHeartbeatUseCase
 ) : ViewModel() {
 
+    companion object {
+        private const val DEFAULT_STREAM_URL = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+    }
+
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
@@ -44,11 +48,13 @@ class PlayerViewModel(
     }
 
     fun initPlayer(movieId: String, title: String, videoUrl: String) {
+        val initialUrl = videoUrl.ifBlank { DEFAULT_STREAM_URL }
         _uiState.update {
             it.copy(
                 movieId = movieId,
                 title = title,
-                videoUrl = videoUrl
+                videoUrl = initialUrl,
+                isLoading = false
             )
         }
         if (movieId.isNotBlank()) {
@@ -62,9 +68,7 @@ class PlayerViewModel(
         sessionJob = viewModelScope.launch {
             createPlaybackSessionUseCase(movieId).collect { result ->
                 when (result) {
-                    is ResponseResult.Loading -> {
-                        _uiState.update { it.copy(isLoading = true) }
-                    }
+                    is ResponseResult.Loading -> {}
 
                     is ResponseResult.Success -> {
                         val session = result.data
@@ -75,7 +79,7 @@ class PlayerViewModel(
                             it.copy(
                                 isLoading = false,
                                 sessionToken = session.sessionToken,
-                                videoUrl = resolvedUrl,
+                                videoUrl = resolvedUrl.ifBlank { it.videoUrl },
                                 title = session.title.ifEmpty { it.title },
                                 currentPositionMs = if (startPosMs > 0) startPosMs else it.currentPositionMs
                             )
@@ -135,7 +139,7 @@ class PlayerViewModel(
                         val details = result.data
                         val media = details.media
                         val audioTracks = media?.audioLanguages.orEmpty().map { it.label.ifEmpty { it.code } }
-                        val subTracks = media?.subtitleLanguages.orEmpty()
+                        val subTracks = media?.subtitleLanguages.orEmpty().map { it.label.ifEmpty { it.code } }
                         val qualities = media?.streamingQualities.orEmpty()
 
                         val isSeriesContent = details.sections.any {
@@ -304,6 +308,7 @@ class PlayerViewModel(
             }
 
             is PlayerUiEvent.UpdateProgress -> {
+                progressJob?.cancel()
                 _uiState.update {
                     it.copy(
                         currentPositionMs = event.currentMs,

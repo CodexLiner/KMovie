@@ -26,10 +26,14 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.DefaultMediaCodecAdapterFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
 import me.meenagopal24.kmovie.feature.player.AspectRatioMode
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -41,13 +45,22 @@ actual fun VideoPlayerSurface(
     aspectRatioMode: AspectRatioMode,
     selectedAudioTrack: String,
     selectedSubtitleTrack: String,
+    currentPositionMs: Long,
+    onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)?,
     modifier: Modifier
 ) {
     val context = LocalContext.current
+    val applicationContext = context.applicationContext
 
-    val exoPlayer = remember(context) {
-        ExoPlayer.Builder(context).build().apply {
+    val exoPlayer = remember(applicationContext) {
+        val mediaCodecAdapterFactory = DefaultMediaCodecAdapterFactory(applicationContext).apply {
+            forceDisableAsynchronous()
+        }
+        val renderersFactory = DefaultRenderersFactory(applicationContext).apply {
+            setEnableDecoderFallback(true)
+        }
+        ExoPlayer.Builder(applicationContext, renderersFactory).build().apply {
             repeatMode = Player.REPEAT_MODE_OFF
             playWhenReady = true
         }
@@ -81,10 +94,17 @@ actual fun VideoPlayerSurface(
                     onTracksDiscovered?.invoke(audioList, subList)
                 }
             }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY && exoPlayer.duration > 0) {
+                    onProgressUpdate?.invoke(exoPlayer.currentPosition, exoPlayer.duration)
+                }
+            }
         }
         exoPlayer.addListener(listener)
         onDispose {
             exoPlayer.removeListener(listener)
+            exoPlayer.release()
         }
     }
 
@@ -108,30 +128,45 @@ actual fun VideoPlayerSurface(
                 val controller = WindowInsetsControllerCompat(window, window.decorView)
                 controller.show(WindowInsetsCompat.Type.systemBars())
             }
-            exoPlayer.release()
         }
     }
 
     LaunchedEffect(videoUrl) {
         if (videoUrl.isNotBlank()) {
-            val mediaItem = if (videoUrl.contains(".m3u8")) {
-                MediaItem.Builder()
-                    .setUri(videoUrl)
-                    .setMimeType(MimeTypes.APPLICATION_M3U8)
-                    .build()
-            } else {
-                MediaItem.fromUri(videoUrl)
+            val currentUri = exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString()
+            if (currentUri != videoUrl || exoPlayer.playbackState == Player.STATE_IDLE) {
+                val mediaItem = if (videoUrl.contains(".m3u8", ignoreCase = true)) {
+                    MediaItem.Builder()
+                        .setUri(videoUrl)
+                        .setMimeType(MimeTypes.APPLICATION_M3U8)
+                        .build()
+                } else {
+                    MediaItem.fromUri(videoUrl)
+                }
+                exoPlayer.setMediaItem(mediaItem)
+                exoPlayer.prepare()
+                exoPlayer.playWhenReady = isPlaying
             }
-            exoPlayer.setMediaItem(mediaItem)
-            exoPlayer.prepare()
         }
     }
 
     LaunchedEffect(isPlaying) {
         if (isPlaying) {
+            if (exoPlayer.playbackState == Player.STATE_ENDED) {
+                exoPlayer.seekTo(0)
+            }
             exoPlayer.play()
         } else {
             exoPlayer.pause()
+        }
+    }
+
+    LaunchedEffect(isPlaying) {
+        while (isPlaying) {
+            if (exoPlayer.playbackState == Player.STATE_READY && exoPlayer.duration > 0) {
+                onProgressUpdate?.invoke(exoPlayer.currentPosition, exoPlayer.duration)
+            }
+            delay(500.milliseconds)
         }
     }
 
@@ -153,18 +188,19 @@ actual fun VideoPlayerSurface(
     }
 
     LaunchedEffect(selectedSubtitleTrack) {
-        if (selectedSubtitleTrack.isBlank() || selectedSubtitleTrack.equals("Off", ignoreCase = true) || selectedSubtitleTrack.equals("None", ignoreCase = true)) {
-            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                .build()
-        } else {
-            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                .setPreferredTextLanguage(selectedSubtitleTrack.lowercase())
-                .build()
-        }
+        val isDisabled = selectedSubtitleTrack.isBlank() ||
+                selectedSubtitleTrack.equals("Off", ignoreCase = true) ||
+                selectedSubtitleTrack.equals("None", ignoreCase = true)
+
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, isDisabled)
+            .apply {
+                if (!isDisabled) {
+                    setPreferredTextLanguage(selectedSubtitleTrack.lowercase())
+                }
+            }
+            .build()
     }
 
     Box(
@@ -177,25 +213,22 @@ actual fun VideoPlayerSurface(
                 PlayerView(ctx).apply {
                     player = exoPlayer
                     useController = false
-                    resizeMode = when (aspectRatioMode) {
-                        AspectRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        AspectRatioMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                        AspectRatioMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                        AspectRatioMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    }
+                    resizeMode = aspectRatioMode.toResizeMode()
                 }
             },
             update = { playerView ->
-                playerView.resizeMode = when (aspectRatioMode) {
-                    AspectRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    AspectRatioMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    AspectRatioMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    AspectRatioMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                }
+                playerView.resizeMode = aspectRatioMode.toResizeMode()
             },
             modifier = Modifier.fillMaxSize()
         )
     }
+}
+
+@OptIn(UnstableApi::class)
+private fun AspectRatioMode.toResizeMode(): Int = when (this) {
+    AspectRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+    AspectRatioMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    AspectRatioMode.FILL, AspectRatioMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

@@ -13,6 +13,8 @@ expect fun VideoPlayerSurface(
     aspectRatioMode: AspectRatioMode,
     selectedAudioTrack: String = "",
     selectedSubtitleTrack: String = "",
+    currentPositionMs: Long = 0L,
+    onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)? = null,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)? = null,
     modifier: Modifier = Modifier
 )
