@@ -815,10 +815,10 @@
       ]
     },
     {
-      "name": "🎬 5. Movie Details & Contextual Content",
+      "name": "🎬 5. Movie Details (Composite Single-Call BFF)",
       "item": [
         {
-          "name": "Get Composite Movie Details",
+          "name": "Get Composite Movie Details (All-In-One Screen State)",
           "event": [
             {
               "listen": "test",
@@ -830,6 +830,9 @@
                   "    pm.expect(res.success).to.be.true;",
                   "    pm.expect(res.data).to.have.property('movie');",
                   "    pm.expect(res.data).to.have.property('media');",
+                  "    pm.expect(res.data).to.have.property('cast');",
+                  "    pm.expect(res.data).to.have.property('userState');",
+                  "    pm.expect(res.data).to.have.property('sections');",
                   "});",
                   "if (res.success && res.data && res.data.cast && res.data.cast.length > 0) {",
                   "    pm.collectionVariables.set('personId', res.data.cast[0].id);",
@@ -862,11 +865,11 @@
                 "{{movieId}}"
               ]
             },
-            "description": "Returns composite movie details, media capabilities, cast, user watchlist/continue states, and contextual recommendation carousels."
+            "description": "Industry-standard single composite endpoint (BFF pattern). Delivers 100% of the movie screen in one roundtrip: metadata, direct streamable trailers, cast with portraits, audio/subtitle tracks, user state (watchlist/continue progress), and contextual recommendation carousels ('More Like This' & 'More by Director')."
           }
         },
         {
-          "name": "Get Similar Movies (More Like This)",
+          "name": "Get Similar Movies (More Like This - Horizontal Pagination)",
           "request": {
             "method": "GET",
             "header": [
@@ -881,7 +884,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/movies/{{movieId}}/similar?limit=10",
+              "raw": "{{baseUrl}}/movies/{{movieId}}/similar?limit=10&offset=10",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -894,14 +897,18 @@
                 {
                   "key": "limit",
                   "value": "10"
+                },
+                {
+                  "key": "offset",
+                  "value": "10"
                 }
               ]
             },
-            "description": "Contextual similar movies sorted by weighted multi-factor scoring."
+            "description": "Optional overflow pagination endpoint when an app user scrolls horizontally past the initial 10 similar titles provided in the composite payload."
           }
         },
         {
-          "name": "Get Movie Trailers",
+          "name": "[Legacy Alias] Get Movie Trailers",
           "request": {
             "method": "GET",
             "header": [
@@ -921,11 +928,11 @@
                 "trailers"
               ]
             },
-            "description": "Returns safe public streaming URLs for movie trailers."
+            "description": "Backward-compatibility alias. (In production apps, trailers are already delivered with streamUrl inside GET /movies/:id media.trailers)."
           }
         },
         {
-          "name": "Get Cast Member Movies",
+          "name": "[Legacy Alias] Get Cast Member Movies",
           "request": {
             "method": "GET",
             "header": [
@@ -961,7 +968,8 @@
                   "value": "10"
                 }
               ]
-            }
+            },
+            "description": "Backward-compatibility alias. (Prefer the unified GET /api/v1/people/:id endpoint which returns actor bio, photo, acting credits, and directing credits in one call)."
           }
         }
       ]

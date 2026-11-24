@@ -244,12 +244,15 @@ When the user clicks "See All" or scrolls horizontally to the end of a rail:
 
 ---
 
-## 4. Composite Movie Details & Contextual Content
+## 4. Single-Call Composite Movie Details (BFF Pattern)
 
-Provides everything required to render the Netflix-style movie screen in a single round-trip.
+In production mobile OTT architectures (Netflix, Disney+, HBO Max), loading a movie detail screen via multiple sequential network requests creates waterfall latency, layout thrashing, and unnecessary cellular radio churn.
 
-- **Endpoint**: `GET /api/v1/movies/:movieId`
-- **Auth**: Optional
+KMovie provides a **single consolidated composite endpoint** that delivers 100% of the Movie Detail Screen in a single HTTP request ($< 50$ ms):
+
+- **Primary Endpoint**: `GET /api/v1/movies/:movieId`
+- **Optional Query Params**: `similarLimit` (default: 10)
+- **Auth**: Optional (delivers anonymous catalog or enriched personalized `userState` if Bearer token present)
 
 ### Response Schema
 ```json
@@ -299,7 +302,14 @@ Provides everything required to render the Netflix-style movie screen in a singl
         { "id": "sub-01", "code": "en", "label": "English [CC]", "isDefault": true }
       ],
       "trailers": [
-        { "id": "tr-01", "title": "Official Trailer", "durationSeconds": 145, "streamUrl": "/api/v1/storage/asset/tr-01" }
+        {
+          "id": "tr-01",
+          "title": "Official Theatrical Trailer",
+          "durationSeconds": 145,
+          "thumbnailUrl": "/api/v1/storage/asset/tr-01-thumb",
+          "streamUrl": "/api/v1/storage/asset/tr-01.mp4",
+          "isDefault": true
+        }
       ],
       "requiresSubscription": false,
       "canPlay": true
@@ -310,29 +320,32 @@ Provides everything required to render the Netflix-style movie screen in a singl
       "watchProgress": { "positionSeconds": 1500, "totalDurationSeconds": 9120, "progressPercentage": 16 },
       "isCompleted": false
     },
+    "similar": [ ...MovieCardDTO ],
     "sections": [
       {
-        "id": "similar",
+        "id": "more_like_this",
         "title": "More Like This",
-        "recommendationType": "similar",
-        "items": [ ... ],
+        "recommendationType": "content_similarity",
+        "reason": "Titles sharing similar genres, themes and creators",
+        "items": [ ...MovieCardDTO ],
         "hasMore": true
       },
       {
         "id": "more_from_director",
-        "title": "More From Christopher Nolan",
-        "recommendationType": "director",
-        "items": [ ... ]
+        "title": "More from Christopher Nolan",
+        "recommendationType": "director_filmography",
+        "reason": "Other films directed by Christopher Nolan",
+        "items": [ ...MovieCardDTO ],
+        "hasMore": false
       }
     ]
   }
 }
 ```
 
-### Sub-Endpoints
-- `GET /api/v1/movies/:movieId/similar?limit=12`: Returns similar movies with recommendation reason strings.
-- `GET /api/v1/movies/:movieId/trailers`: Returns safe public streaming URLs for MP4 trailers.
-- `GET /api/v1/movies/:movieId/cast/:personId/movies`: Cross-filmography for a cast member.
+### Auxiliary / Overflow Endpoints
+- `GET /api/v1/movies/:movieId/similar?limit=12&offset=10`: Optional horizontal pagination endpoint for when users scroll past the initial 10 similar titles.
+- *(Note: Standalone `/movies/:movieId/trailers` and `/movies/:movieId/cast/:personId/movies` are deprecated in favor of the composite payload and the unified `GET /api/v1/people/:id` person profile).*
 
 ---
 

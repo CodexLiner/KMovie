@@ -52,9 +52,41 @@ movieRouter.get('/public/:id', async (req: Request, res: Response, next: NextFun
   }
 });
 
-// --- Netflix-Style Mobile Movie Details & Related Content Endpoints ---
+// --- Netflix-Style Unified Composite Movie Details API ---
 
-// GET /api/v1/movies/:id/similar
+/**
+ * GET /api/v1/movies/:id
+ * Primary Single-Call Composite Movie Details Endpoint.
+ * Delivers 100% of the movie screen in one roundtrip:
+ * - Metadata (title, overview, director, rating, age rating, runtime, genres, categories)
+ * - Media & streaming qualities (qualities, audio languages, subtitles)
+ * - Playable trailers with streamUrl & thumbnailUrl
+ * - Cast & crew with portraits and character roles
+ * - User personal state (isInWatchlist, watchProgress %, canPlay, requiresSubscription)
+ * - Contextual shelves ("More Like This" similar titles + "More From Director")
+ */
+movieRouter.get('/:id', optionalAuthenticate, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    // Avoid capturing admin or other sub-routes
+    if (['admin', 'public', 'genres'].includes(req.params.id)) return next();
+
+    const userId = req.user?.sub;
+    const isAdmin = req.user?.type === 'ADMIN';
+    const similarLimit = req.query.similarLimit ? parseInt(req.query.similarLimit as string, 10) : undefined;
+
+    const details = await MovieDetailsService.getMovieDetails(req.params.id, userId, isAdmin, { similarLimit });
+    return ResponseUtil.success(res, details, 200);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Auxiliary / Pagination & Backward-Compatibility Sub-Endpoints ---
+
+/**
+ * GET /api/v1/movies/:id/similar
+ * Optional overflow pagination endpoint when a client scrolls past the first 10 similar titles.
+ */
 movieRouter.get('/:id/similar', optionalAuthenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const limit = parseInt(req.query.limit as string, 10) || 12;
@@ -72,7 +104,10 @@ movieRouter.get('/:id/similar', optionalAuthenticate, async (req: Request, res: 
   }
 });
 
-// GET /api/v1/movies/:id/trailers
+/**
+ * GET /api/v1/movies/:id/trailers
+ * Backward-compatibility alias (trailers are already included inside GET /movies/:id media.trailers).
+ */
 movieRouter.get('/:id/trailers', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const trailers = await MovieDetailsService.getMovieTrailers(req.params.id);
@@ -82,7 +117,10 @@ movieRouter.get('/:id/trailers', async (req: Request, res: Response, next: NextF
   }
 });
 
-// GET /api/v1/movies/:movieId/cast/:personId/movies
+/**
+ * GET /api/v1/movies/:movieId/cast/:personId/movies
+ * Backward-compatibility alias (prefer unified GET /api/v1/people/:id).
+ */
 movieRouter.get('/:movieId/cast/:personId/movies', optionalAuthenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = parseInt(req.query.page as string, 10) || 1;
@@ -96,22 +134,6 @@ movieRouter.get('/:movieId/cast/:personId/movies', optionalAuthenticate, async (
       total: data.movieCount,
       totalPages: Math.ceil(data.movieCount / limit) || 1,
     });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// GET /api/v1/movies/:id (Netflix-style complete composite details)
-movieRouter.get('/:id', optionalAuthenticate, async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    // Avoid capturing admin or other sub-routes
-    if (['admin', 'public', 'genres'].includes(req.params.id)) return next();
-
-    const userId = req.user?.sub;
-    const isAdmin = req.user?.type === 'ADMIN';
-
-    const details = await MovieDetailsService.getMovieDetails(req.params.id, userId, isAdmin);
-    return ResponseUtil.success(res, details, 200);
   } catch (err) {
     next(err);
   }

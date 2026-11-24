@@ -44,7 +44,7 @@ export interface MovieFullDetailsResponse {
     streamingQualities: string[];
     audioLanguages: { code: string; label: string; codec: string; channels: number; isDefault: boolean }[];
     subtitleLanguages: { id: string; code: string; label: string; isDefault: boolean }[];
-    trailers: { id: string; title: string; durationSeconds: number; thumbnailUrl: string | null; isDefault: boolean }[];
+    trailers: { id: string; title: string; durationSeconds: number; thumbnailUrl: string | null; streamUrl: string | null; isDefault: boolean }[];
     requiresSubscription: boolean;
     canPlay: boolean;
   };
@@ -58,6 +58,7 @@ export interface MovieFullDetailsResponse {
     } | null;
     isCompleted: boolean;
   };
+  similar: MovieCardDTO[];
   sections: {
     id: string;
     title: string;
@@ -72,7 +73,12 @@ export class MovieDetailsService {
   /**
    * Fetches complete Netflix-style movie details with media metadata, user state, and related sections.
    */
-  static async getMovieDetails(movieId: string, userId?: string, isAdmin: boolean = false): Promise<MovieFullDetailsResponse> {
+  static async getMovieDetails(
+    movieId: string,
+    userId?: string,
+    isAdmin: boolean = false,
+    options: { similarLimit?: number } = {}
+  ): Promise<MovieFullDetailsResponse> {
     const movieWhere = isAdmin ? 'm.id = $1' : "m.id = $1 AND m.status = 'LIVE'";
     const movieRes = await Database.query(`SELECT m.* FROM movies m WHERE ${movieWhere}`, [movieId]);
 
@@ -155,7 +161,7 @@ export class MovieDetailsService {
 
     // 5. Fetch Trailers
     const trailersRes = await Database.query(
-      `SELECT id, title, duration_seconds, thumbnail_key, is_default 
+      `SELECT id, title, duration_seconds, thumbnail_key, is_default, storage_key 
        FROM trailers 
        WHERE movie_id = $1 
        ORDER BY is_default DESC`,
@@ -166,6 +172,7 @@ export class MovieDetailsService {
       title: t.title,
       durationSeconds: t.duration_seconds,
       thumbnailUrl: t.thumbnail_key ? `/api/v1/storage/asset/${t.thumbnail_key}` : null,
+      streamUrl: t.storage_key ? `/api/v1/storage/asset/${t.storage_key}` : null,
       isDefault: t.is_default,
     }));
 
@@ -212,7 +219,8 @@ export class MovieDetailsService {
     const usedMovieIds = new Set<string>([movieId]);
 
     // Section 1: More Like This (Multi-Factor Similarity)
-    const similar = await RecommendationService.getSimilarMovies(movieId, userId, 10, 0);
+    const simLimit = options.similarLimit && options.similarLimit > 0 ? options.similarLimit : 10;
+    const similar = await RecommendationService.getSimilarMovies(movieId, userId, simLimit, 0);
     const similarItems = similar.items.filter((m) => !usedMovieIds.has(m.id));
     similarItems.forEach((m) => usedMovieIds.add(m.id));
 
@@ -222,7 +230,7 @@ export class MovieDetailsService {
       recommendationType: 'content_similarity',
       reason: 'Titles sharing similar genres, themes and creators',
       items: similarItems,
-      hasMore: similar.total > 10,
+      hasMore: similar.total > simLimit,
     });
 
     // Section 2: More From This Director
@@ -357,6 +365,7 @@ export class MovieDetailsService {
         watchProgress,
         isCompleted,
       },
+      similar: similarItems,
       sections,
     };
   }
