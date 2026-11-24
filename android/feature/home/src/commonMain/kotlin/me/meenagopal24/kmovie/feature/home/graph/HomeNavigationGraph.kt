@@ -23,7 +23,10 @@ class HomeNavigationGraph : KMovieNavigation {
             val args = backStackEntry.toRoute<Screens.MovieDetails>()
             MovieDetailsScreen(
                 movieId = args.movieId,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                onMovieClick = { movieId ->
+                    navController.navigate(Screens.MovieDetails(movieId))
+                }
             )
         }
     }

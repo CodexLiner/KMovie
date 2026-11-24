@@ -1,17 +1,14 @@
 package me.meenagopal24.kmovie.feature.home
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -23,7 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.meenagopal24.kmovie.common.utils.ResponseResult
-import me.meenagopal24.kmovie.domain.model.Movie
+import me.meenagopal24.kmovie.feature.home.components.HeroFeaturedCarousel
+import me.meenagopal24.kmovie.feature.home.components.KMovieTopBar
+import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
+import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -31,74 +31,86 @@ fun HomeScreen(
     onMovieClick: (String) -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
-    val state by viewModel.moviesState.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize()
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            when (val result = state) {
-                is ResponseResult.Loading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-                is ResponseResult.Success -> {
-                    MovieList(movies = result.data, onMovieClick = onMovieClick)
-                }
-                is ResponseResult.Error -> {
-                    Text(
-                        text = result.message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-                ResponseResult.NetworkError -> {
-                    Text(
-                        text = "Network connection failed",
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MovieList(
-    movies: List<Movie>,
-    onMovieClick: (String) -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp)
-    ) {
-        item {
-            Text(
-                text = "Popular Movies",
-                style = MaterialTheme.typography.headlineMedium
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-        items(movies, key = { it.id }) { movie ->
-            Card(
+    KMovieTheme {
+        Scaffold(
+            topBar = {
+                KMovieTopBar()
+            },
+            containerColor = MaterialTheme.colorScheme.background
+        ) { paddingValues ->
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-                    .clickable { onMovieClick(movie.id) },
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .background(MaterialTheme.colorScheme.background)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(text = movie.title, style = MaterialTheme.typography.titleLarge)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(text = movie.overview, style = MaterialTheme.typography.bodyMedium)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    // Hero Featured Carousel Section
+                    when (val featured = state.featuredMovies) {
+                        is ResponseResult.Success -> {
+                            HeroFeaturedCarousel(
+                                movies = featured.data,
+                                onMovieClick = onMovieClick
+                            )
+                        }
+                        is ResponseResult.Loading -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .height(250.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        else -> {}
+                    }
+
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Rating: ${movie.voteAverage} ★",
-                        style = MaterialTheme.typography.labelSmall
-                    )
+
+                    // Trending Movies Section
+                    when (val trending = state.trendingMovies) {
+                        is ResponseResult.Success -> {
+                            MovieSectionRow(
+                                title = "Trending Now",
+                                movies = trending.data,
+                                onMovieClick = onMovieClick
+                            )
+                        }
+                        else -> {}
+                    }
+
+                    // Popular Movies Section
+                    when (val popular = state.popularMovies) {
+                        is ResponseResult.Success -> {
+                            MovieSectionRow(
+                                title = "Popular Movies",
+                                movies = popular.data,
+                                onMovieClick = onMovieClick
+                            )
+                        }
+                        else -> {}
+                    }
+
+                    // Sci-Fi & Action Section
+                    when (val popular = state.popularMovies) {
+                        is ResponseResult.Success -> {
+                            MovieSectionRow(
+                                title = "Action & Sci-Fi",
+                                movies = popular.data.reversed(),
+                                onMovieClick = onMovieClick
+                            )
+                        }
+                        else -> {}
+                    }
+
+                    Spacer(modifier = Modifier.height(32.dp))
                 }
             }
         }

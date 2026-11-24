@@ -9,5 +9,6 @@ import org.koin.dsl.module
 
 val homeModule = module {
     viewModelOf(::HomeViewModel)
+    viewModelOf(::MovieDetailsViewModel)
     singleOf(::HomeNavigationGraph) { bind<KMovieNavigation>() }
 }
