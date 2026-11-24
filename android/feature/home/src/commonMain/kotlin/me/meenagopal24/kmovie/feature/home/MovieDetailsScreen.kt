@@ -41,11 +41,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.core.designsystem.components.BackArrowIcon
 import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
@@ -58,10 +59,10 @@ import me.meenagopal24.kmovie.resources.add_to_watchlist
 import me.meenagopal24.kmovie.resources.cast_and_crew
 import me.meenagopal24.kmovie.resources.director_prefix
 import me.meenagopal24.kmovie.resources.more_like_this
-import me.meenagopal24.kmovie.resources.network_error
 import me.meenagopal24.kmovie.resources.overview
 import me.meenagopal24.kmovie.resources.play_movie
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -69,50 +70,54 @@ fun MovieDetailsScreen(
     movieId: String,
     onBackClick: () -> Unit,
     onMovieClick: (String) -> Unit = {},
-    viewModel: MovieDetailsViewModel = koinViewModel()
+    viewModel: MovieDetailsViewModel = koinViewModel(),
+    globalUiManager: GlobalUiManager = koinInject()
 ) {
     LaunchedEffect(movieId) {
-        viewModel.loadMovieDetails(movieId)
+        viewModel.onEvent(MovieDetailsUiEvent.LoadDetails(movieId))
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.uiEffect.collect { effect ->
+            when (effect) {
+                is MovieDetailsUiEffect.NavigateToMovie -> onMovieClick(effect.movieId)
+                is MovieDetailsUiEffect.ShowToast -> globalUiManager.showToast(effect.message)
+                is MovieDetailsUiEffect.PlayMedia -> {
+                    globalUiManager.showToast("Starting playback for movie...")
+                }
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        when (val result = uiState.movieDetails) {
-            is ResponseResult.Loading -> {
+        when {
+            uiState.isLoading -> {
                 MovieDetailsSkeleton()
             }
 
-            is ResponseResult.Success -> {
-                val details = result.data
+            uiState.errorMessage != null -> {
+                MovieDetailsErrorView(
+                    message = uiState.errorMessage ?: "Failed to load details",
+                    onRetry = { viewModel.onEvent(MovieDetailsUiEvent.LoadDetails(movieId)) }
+                )
+            }
+
+            uiState.details != null -> {
                 MovieDetailsContent(
-                    details = details,
-                    onMovieClick = onMovieClick
-                )
-            }
-
-            is ResponseResult.Error -> {
-                Text(
-                    text = result.message,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-
-            ResponseResult.NetworkError -> {
-                Text(
-                    text = stringResource(Res.string.network_error),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.align(Alignment.Center)
+                    details = uiState.details!!,
+                    isInWatchlist = uiState.isInWatchlist,
+                    onEvent = viewModel::onEvent
                 )
             }
         }
 
-        // Floating Circular Back Button with crisp vector Back Arrow
+        // Floating Circular Back Button
         Box(
             modifier = Modifier
                 .statusBarsPadding()
@@ -135,11 +140,11 @@ fun MovieDetailsScreen(
 @Composable
 private fun MovieDetailsContent(
     details: MovieDetailsData,
-    onMovieClick: (String) -> Unit
+    isInWatchlist: Boolean,
+    onEvent: (MovieDetailsUiEvent) -> Unit
 ) {
     val movie = details.movie
     val backdropUrl = details.fullBackdropUrl(NetworkClientConfig.baseUrl)
-    val isInWatchlist = details.userState?.isInWatchlist ?: false
     val originalTitle = movie.originalTitle
     val overview = movie.overview
     val director = movie.director
@@ -266,7 +271,7 @@ private fun MovieDetailsContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
-                    onClick = { },
+                    onClick = { onEvent(MovieDetailsUiEvent.PlayMovie) },
                     modifier = Modifier.weight(1f).height(50.dp),
                     shape = RoundedCornerShape(25.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -281,7 +286,7 @@ private fun MovieDetailsContent(
                 }
 
                 OutlinedButton(
-                    onClick = { },
+                    onClick = { onEvent(MovieDetailsUiEvent.ToggleWatchlist) },
                     modifier = Modifier.height(50.dp),
                     shape = RoundedCornerShape(25.dp)
                 ) {
@@ -393,7 +398,9 @@ private fun MovieDetailsContent(
                     MovieSectionRow(
                         title = section.title,
                         movies = section.items,
-                        onMovieClick = onMovieClick
+                        onMovieClick = { movieId ->
+                            onEvent(MovieDetailsUiEvent.OnMovieClick(movieId))
+                        }
                     )
                 }
             }
@@ -401,11 +408,42 @@ private fun MovieDetailsContent(
             MovieSectionRow(
                 title = stringResource(Res.string.more_like_this),
                 movies = details.similar.filter { it.id != movie.id },
-                onMovieClick = onMovieClick
+                onMovieClick = { movieId ->
+                    onEvent(MovieDetailsUiEvent.OnMovieClick(movieId))
+                }
             )
         }
 
         Spacer(modifier = Modifier.height(36.dp))
+    }
+}
+
+@Composable
+private fun MovieDetailsErrorView(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = onRetry,
+            shape = RoundedCornerShape(24.dp)
+        ) {
+            Text("Retry")
+        }
     }
 }
 

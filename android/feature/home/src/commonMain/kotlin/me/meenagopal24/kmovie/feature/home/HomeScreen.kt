@@ -1,22 +1,31 @@
 package me.meenagopal24.kmovie.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.core.designsystem.components.HeroFeaturedCarousel
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
@@ -28,69 +37,140 @@ fun HomeScreen(
     onMovieClick: (String) -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
-    val state by viewModel.homeFeedState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    LaunchedEffect(viewModel) {
+        viewModel.uiEffect.collect { effect ->
+            when (effect) {
+                is HomeUiEffect.NavigateToMovieDetails -> onMovieClick(effect.movieId)
+                is HomeUiEffect.ShowToast -> {
+                    // Handled by Global UI Toast Manager
+                }
+            }
+        }
+    }
+
+    HomeScreenContent(
+        uiState = uiState,
+        onEvent = viewModel::onEvent
+    )
+}
+
+@Composable
+fun HomeScreenContent(
+    uiState: HomeUiState,
+    onEvent: (HomeUiEvent) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        when (val feed = state) {
-            is ResponseResult.Loading -> {
-                HomeSkeleton()
-            }
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = { onEvent(HomeUiEvent.RefreshFeed) },
+            modifier = Modifier.fillMaxSize()
+        ) {
+            when {
+                uiState.isLoading && uiState.homeData == null -> {
+                    HomeSkeleton()
+                }
 
-            is ResponseResult.Success -> {
-                val homeData = feed.data
-                val heroItems = homeData.hero?.items.orEmpty()
+                uiState.isError && uiState.homeData == null -> {
+                    HomeErrorContent(
+                        errorMessage = uiState.errorMessage ?: "Failed to load content",
+                        onRetry = { onEvent(HomeUiEvent.Retry) }
+                    )
+                }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    if (heroItems.isNotEmpty()) {
-                        HeroFeaturedCarousel(
-                            movies = heroItems,
-                            onMovieClick = onMovieClick
-                        )
-                    }
+                uiState.homeData != null -> {
+                    val homeData = uiState.homeData
+                    val heroItems = homeData.hero?.items.orEmpty()
+                    val sections = homeData.sections.filter { it.items.isNotEmpty() }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 32.dp)
+                    ) {
+                        if (heroItems.isNotEmpty()) {
+                            item(key = "hero_carousel") {
+                                HeroFeaturedCarousel(
+                                    movies = heroItems,
+                                    onMovieClick = { movieId ->
+                                        onEvent(HomeUiEvent.OnMovieClick(movieId))
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                        }
 
-                    homeData.sections.forEach { section ->
-                        if (section.items.isNotEmpty()) {
+                        items(
+                            items = sections,
+                            key = { section -> section.id.ifEmpty { section.title } }
+                        ) { section ->
                             MovieSectionRow(
                                 title = section.title,
                                 movies = section.items,
-                                onMovieClick = onMovieClick
+                                onMovieClick = { movieId ->
+                                    onEvent(HomeUiEvent.OnMovieClick(movieId))
+                                }
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(32.dp))
                 }
-            }
-
-            is ResponseResult.Error -> {
-                Text(
-                    text = feed.message,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-
-            ResponseResult.NetworkError -> {
-                Text(
-                    text = "Network connection failed",
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.align(Alignment.Center)
-                )
             }
         }
 
         KMovieTopBar(
             modifier = Modifier.align(Alignment.TopCenter)
         )
+    }
+}
+
+@Composable
+private fun HomeErrorContent(
+    errorMessage: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "Oops!",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = errorMessage,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = onRetry,
+            shape = RoundedCornerShape(24.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Text(
+                text = "Retry",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
     }
 }
