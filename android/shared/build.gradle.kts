@@ -7,6 +7,11 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "me.meenagopal24.kmovie.resources"
+}
+
 kotlin {
     listOf(
         iosArm64(),
@@ -42,7 +47,6 @@ kotlin {
             implementation(libs.compose.uiTooling)
         }
         commonMain.dependencies {
-            api(project(":di"))
             api(project(":core:navigation"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

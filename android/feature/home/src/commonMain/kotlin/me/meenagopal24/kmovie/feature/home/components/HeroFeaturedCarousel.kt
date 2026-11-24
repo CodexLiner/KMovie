@@ -32,6 +32,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import me.meenagopal24.kmovie.domain.model.Movie
+import me.meenagopal24.kmovie.resources.Res
+import me.meenagopal24.kmovie.resources.details
+import me.meenagopal24.kmovie.resources.watch_movie
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun HeroFeaturedCarousel(
@@ -139,14 +143,14 @@ fun HeroFeaturedCarousel(
                                     contentColor = MaterialTheme.colorScheme.onPrimary
                                 )
                             ) {
-                                Text("▶ Watch Movie", fontWeight = FontWeight.Bold)
+                                Text(stringResource(Res.string.watch_movie), fontWeight = FontWeight.Bold)
                             }
 
                             OutlinedButton(
                                 onClick = { onMovieClick(movie.id) },
                                 shape = RoundedCornerShape(24.dp)
                             ) {
-                                Text("Details")
+                                Text(stringResource(Res.string.details))
                             }
                         }
                     }

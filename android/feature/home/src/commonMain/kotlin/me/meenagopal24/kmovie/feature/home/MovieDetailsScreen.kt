@@ -50,6 +50,16 @@ import me.meenagopal24.kmovie.domain.model.CastMember
 import me.meenagopal24.kmovie.domain.model.Movie
 import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
 import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
+import me.meenagopal24.kmovie.resources.Res
+import me.meenagopal24.kmovie.resources.add_to_watchlist
+import me.meenagopal24.kmovie.resources.back
+import me.meenagopal24.kmovie.resources.cast_and_crew
+import me.meenagopal24.kmovie.resources.director_prefix
+import me.meenagopal24.kmovie.resources.more_like_this
+import me.meenagopal24.kmovie.resources.network_error
+import me.meenagopal24.kmovie.resources.overview
+import me.meenagopal24.kmovie.resources.play_movie
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,7 +90,10 @@ fun MovieDetailsScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant
                             )
                         ) {
-                            Text("← Back", color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                stringResource(Res.string.back),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -102,6 +115,7 @@ fun MovieDetailsScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+
                     is ResponseResult.Success -> {
                         val movie = result.data
                         MovieDetailsContent(
@@ -110,6 +124,7 @@ fun MovieDetailsScreen(
                             onMovieClick = onMovieClick
                         )
                     }
+
                     is ResponseResult.Error -> {
                         Text(
                             text = result.message,
@@ -117,9 +132,10 @@ fun MovieDetailsScreen(
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }
+
                     ResponseResult.NetworkError -> {
                         Text(
-                            text = "Network connection failed",
+                            text = stringResource(Res.string.network_error),
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.align(Alignment.Center)
                         )
@@ -236,7 +252,10 @@ private fun MovieDetailsContent(
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
-                    Text("▶ Play Movie", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(
+                        stringResource(Res.string.play_movie),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
                 }
 
                 OutlinedButton(
@@ -244,14 +263,14 @@ private fun MovieDetailsContent(
                     modifier = Modifier.height(48.dp),
                     shape = RoundedCornerShape(24.dp)
                 ) {
-                    Text("+ Watchlist")
+                    Text(stringResource(Res.string.add_to_watchlist))
                 }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Overview",
+                text = stringResource(Res.string.overview),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -265,7 +284,7 @@ private fun MovieDetailsContent(
             if (movie.director.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Director: ${movie.director}",
+                    text = stringResource(Res.string.director_prefix, movie.director),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -274,7 +293,7 @@ private fun MovieDetailsContent(
             if (movie.cast.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(20.dp))
                 Text(
-                    text = "Cast & Crew",
+                    text = stringResource(Res.string.cast_and_crew),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -294,11 +313,12 @@ private fun MovieDetailsContent(
         when (recommendations) {
             is ResponseResult.Success -> {
                 MovieSectionRow(
-                    title = "More Like This",
+                    title = stringResource(Res.string.more_like_this),
                     movies = recommendations.data.filter { it.id != movie.id },
                     onMovieClick = onMovieClick
                 )
             }
+
             else -> {}
         }
 

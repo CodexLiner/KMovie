@@ -30,6 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.meenagopal24.kmovie.domain.model.Movie
+import me.meenagopal24.kmovie.resources.Res
+import me.meenagopal24.kmovie.resources.see_all
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun MovieSectionRow(
@@ -55,7 +58,7 @@ fun MovieSectionRow(
             )
             TextButton(onClick = { }) {
                 Text(
-                    text = "See All",
+                    text = stringResource(Res.string.see_all),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )

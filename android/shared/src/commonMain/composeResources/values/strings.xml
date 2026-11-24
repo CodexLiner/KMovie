@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">KMOVIE</string>
+    <string name="watch_movie">▶ Watch Movie</string>
+    <string name="play_movie">▶ Play Movie</string>
+    <string name="details">Details</string>
+    <string name="see_all">See All</string>
+    <string name="trending_now">Trending Now</string>
+    <string name="popular_movies">Popular Movies</string>
+    <string name="action_and_scifi">Action &amp; Sci-Fi</string>
+    <string name="more_like_this">More Like This</string>
+    <string name="overview">Overview</string>
+    <string name="director_prefix">Director: %1$s</string>
+    <string name="cast_and_crew">Cast &amp; Crew</string>
+    <string name="add_to_watchlist">+ Watchlist</string>
+    <string name="back">← Back</string>
+    <string name="network_error">Network connection failed</string>
+    <string name="default_error">Something went wrong</string>
+    <string name="movie_details">Movie Details</string>
+</resources>

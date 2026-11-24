@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -24,6 +23,11 @@ import me.meenagopal24.kmovie.feature.home.components.HeroFeaturedCarousel
 import me.meenagopal24.kmovie.feature.home.components.KMovieTopBar
 import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
 import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
+import me.meenagopal24.kmovie.resources.Res
+import me.meenagopal24.kmovie.resources.action_and_scifi
+import me.meenagopal24.kmovie.resources.popular_movies
+import me.meenagopal24.kmovie.resources.trending_now
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -76,7 +80,7 @@ fun HomeScreen(
                     when (val trending = state.trendingMovies) {
                         is ResponseResult.Success -> {
                             MovieSectionRow(
-                                title = "Trending Now",
+                                title = stringResource(Res.string.trending_now),
                                 movies = trending.data,
                                 onMovieClick = onMovieClick
                             )
@@ -87,7 +91,7 @@ fun HomeScreen(
                     when (val popular = state.popularMovies) {
                         is ResponseResult.Success -> {
                             MovieSectionRow(
-                                title = "Popular Movies",
+                                title = stringResource(Res.string.popular_movies),
                                 movies = popular.data,
                                 onMovieClick = onMovieClick
                             )
@@ -98,7 +102,7 @@ fun HomeScreen(
                     when (val popular = state.popularMovies) {
                         is ResponseResult.Success -> {
                             MovieSectionRow(
-                                title = "Action & Sci-Fi",
+                                title = stringResource(Res.string.action_and_scifi),
                                 movies = popular.data.reversed(),
                                 onMovieClick = onMovieClick
                             )
