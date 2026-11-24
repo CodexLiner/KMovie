@@ -6,9 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
-import me.meenagopal24.kmovie.core.designsystem.components.GlobalSignInOverlay
 import me.meenagopal24.kmovie.core.designsystem.theme.KMovieTheme
 import me.meenagopal24.kmovie.core.navigation.NavigationHost
+import me.meenagopal24.kmovie.ui.GlobalSignInOverlay
 
 @Composable
 fun App() {

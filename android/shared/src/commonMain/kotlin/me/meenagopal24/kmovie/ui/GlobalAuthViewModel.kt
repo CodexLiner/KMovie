@@ -1,4 +1,4 @@
-package me.meenagopal24.kmovie.core.designsystem
+package me.meenagopal24.kmovie.ui
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -16,8 +16,8 @@ import me.meenagopal24.kmovie.domain.auth.usecase.LoginUseCase
 @Immutable
 data class GlobalAuthState(
     val isVisible: Boolean = false,
-    val email: String = "",
-    val password: String = "",
+    val email: String = "viewer@kmovie.com",
+    val password: String = "ViewerSecret123!",
     val isSigningIn: Boolean = false,
     val errorMessage: String? = null
 )
