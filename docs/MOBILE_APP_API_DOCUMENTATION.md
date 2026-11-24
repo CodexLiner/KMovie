@@ -531,50 +531,89 @@ GET /api/v1/discover?genre=sci-fi&type=top-rated&page=1&limit=20
 
 ## 12. Secure HLS Playback & DRM Key Protocol
 
+> [!IMPORTANT]
+> **Mobile Developer Note — How Many APIs Does Your App Call?**
+>
+> To play an encrypted video in Android (ExoPlayer / Media3) or iOS (AVPlayer), your application code calls **ONLY ONE API**:
+> 👉 `POST /api/v1/playback/session`
+>
+> This endpoint authorizes the subscriber, validates the concurrent stream cap, and returns:
+> ```json
+> {
+>   "sessionToken": "jwt_session_token_...",
+>   "streamUrl": "http://10.0.2.2:4000/api/v1/playback/stream/jwt_session_token_.../master.m3u8"
+> }
+> ```
+> Your app passes `streamUrl` directly to ExoPlayer (`MediaItem.fromUri(streamUrl)`).
+>
+> **ExoPlayer handles everything else automatically:**
+> 1. ExoPlayer requests the Master Playlist (`master.m3u8`).
+> 2. ExoPlayer chooses the best bitrate rendition (`1080p/index.m3u8`).
+> 3. ExoPlayer reads `#EXT-X-KEY:METHOD=AES-128,URI="..."` and requests the AES-128 key.
+> 4. ExoPlayer downloads and decrypts `.ts` video chunks in real-time.
+>
+> **You do NOT write HTTP client code for the HLS playlists or DRM keys!**
+> Beyond starting playback, your app only sends:
+> - `POST /api/v1/playback/heartbeat` (simple 15-second timer to sync watch progress)
+> - `POST /api/v1/playback/stop` (when the user closes the video player)
+
 ```mermaid
 sequenceDiagram
     autonumber
-    actor App as Android ExoPlayer
+    actor Dev as Mobile App Code
+    actor Exo as ExoPlayer Engine (C++/Media3)
     participant API as Playback Gateway
     participant KMS as KMS / Vault
     participant CDN as Encrypted HLS CDN
 
-    App->>API: POST /api/v1/playback/session (movieId, deviceId)
+    Note over Dev,API: Step 1: App Developer Calls Exactly ONE Endpoint
+    Dev->>API: POST /api/v1/playback/session (movieId, deviceId)
     API->>API: Verify Subscription & Concurrent Stream Cap
-    API-->>App: { sessionToken, streamUrl: "/playback/stream/:token/master.m3u8" }
+    API-->>Dev: { sessionToken, streamUrl }
+    Dev->>Exo: player.setMediaItem(MediaItem.fromUri(streamUrl))
 
-    App->>CDN: GET /api/v1/playback/stream/:token/master.m3u8
-    CDN-->>App: Multi-Variant Adaptive Playlist (360p - 1080p)
-
-    App->>CDN: GET /api/v1/playback/stream/:token/720p/index.m3u8
-    CDN-->>App: Media Segments + #EXT-X-KEY:METHOD=AES-128,URI=".../key"
-
-    App->>API: GET /api/v1/playback/stream/:token/key
+    Note over Exo,CDN: Step 2: ExoPlayer Internal Protocol (Zero App Code Required)
+    Exo->>CDN: GET master.m3u8
+    CDN-->>Exo: Multi-Variant Adaptive Playlist (360p - 1080p)
+    Exo->>CDN: GET 720p/index.m3u8
+    CDN-->>Exo: Segments + #EXT-X-KEY:METHOD=AES-128,URI=".../key"
+    Exo->>API: GET .../key
     API->>KMS: Decrypt Content Key
-    API-->>App: 16-byte AES-128 binary key
+    API-->>Exo: 16-byte AES-128 binary key
+    Exo->>CDN: GET segment_001.ts
+    CDN-->>Exo: Encrypted Video Segment (Decrypted natively by ExoPlayer)
 
-    loop Every 15-30s
-        App->>API: POST /api/v1/playback/heartbeat (sessionToken, position)
-        API-->>App: { status: "HEARTBEAT_ACK" }
+    Note over Dev,API: Step 3: Lifecycle Management
+    loop Every 15s (Background Timer)
+        Dev->>API: POST /api/v1/playback/heartbeat (sessionToken, position)
+        API-->>Dev: { status: "HEARTBEAT_ACK" }
     end
 
-    App->>API: POST /api/v1/playback/stop (sessionToken)
-    API-->>App: Session Terminated
+    Dev->>API: POST /api/v1/playback/stop (sessionToken)
+    API-->>Dev: Session Terminated
 ```
 
-### Endpoints
+### Endpoints Breakdown
+
+#### Application-Facing Endpoints (Called by Mobile App)
 1. `POST /api/v1/playback/session`: Authorizes streaming, enforces stream concurrency, and returns `sessionToken` + `streamUrl`.
-2. `POST /api/v1/playback/heartbeat`: Renews session lease (`{ sessionToken, currentPositionSeconds, durationDeltaSeconds }`).
-3. `GET /api/v1/playback/stream/:token/master.m3u8`: Bandwidth-tagged adaptive HLS manifest.
-4. `GET /api/v1/playback/stream/:token/key`: Time-delimited AES-128 key retrieval.
-5. `POST /api/v1/playback/stop`: Releases concurrent stream slot upon player dismissal.
+2. `POST /api/v1/playback/heartbeat`: Renews session lease and syncs watch progress (`{ sessionToken, currentPositionSeconds, durationDeltaSeconds }`).
+3. `POST /api/v1/playback/stop`: Releases concurrent stream slot upon player dismissal (`{ sessionToken }`).
+
+#### Player-Facing Endpoints (Requested Automatically by ExoPlayer / AVPlayer)
+4. `GET /api/v1/playback/stream/:token/master.m3u8`: Bandwidth-tagged adaptive HLS manifest (RFC 8216).
+5. `GET /api/v1/playback/stream/:token/:rendition/index.m3u8`: Rendition playlist pointing to encrypted video chunks and key URI.
+6. `GET /api/v1/playback/stream/:token/key` or `/playback/keys/:keyId`: Time-delimited AES-128 key retrieval (delivered to ExoPlayer DRM CDM).
+7. `GET /api/v1/playback/stream/:token/:rendition/:segment`: Binary video segment chunks (`.ts`).
 
 ---
 
 ## 13. Android ExoPlayer / Media3 Integration Recipe
 
+Here is the exact code required in an Android application:
+
 ```kotlin
-// 1. Authorize Playback
+// 1. Authorize Playback (The ONLY API call needed to start video)
 val sessionRequest = PlaybackSessionRequest(movieId = movie.id, deviceId = deviceId)
 val session = apiService.createPlaybackSession(sessionRequest).data
 
@@ -590,17 +629,28 @@ exoPlayer.setMediaSource(hlsMediaSource)
 exoPlayer.prepare()
 exoPlayer.playWhenReady = true
 
-// 3. Periodic Heartbeat (Every 15s)
+// 3. Periodic Heartbeat (Every 15s while playing)
 val heartbeatRunnable = object : Runnable {
     override fun run() {
-        apiService.sendHeartbeat(
-            sessionToken = session.sessionToken,
-            currentPositionSeconds = (exoPlayer.currentPosition / 1000).toInt()
-        )
+        if (exoPlayer.isPlaying) {
+            apiService.sendHeartbeat(
+                sessionToken = session.sessionToken,
+                currentPositionSeconds = (exoPlayer.currentPosition / 1000).toInt(),
+                durationDeltaSeconds = 15
+            )
+        }
         handler.postDelayed(this, 15000)
     }
 }
 handler.postDelayed(heartbeatRunnable, 15000)
+
+// 4. Player Cleanup (On back button or activity destroy)
+override fun onDestroy() {
+    super.onDestroy()
+    handler.removeCallbacks(heartbeatRunnable)
+    apiService.stopPlayback(session.sessionToken)
+    exoPlayer.release()
+}
 ```
 
 ---
@@ -610,32 +660,33 @@ handler.postDelayed(heartbeatRunnable, 15000)
 The complete suite is packaged in a single importable Postman collection file:
 - **Location**: [`docs/KMovie_OTT_Postman_Collection.json`](file:///Users/gopalmeena/AndroidStudioProjects/kmovie/docs/KMovie_OTT_Postman_Collection.json)
 - **Schema**: Postman Collection v2.1.0 (`_postman_id: c1f7b82e-9d22-4467-91f8-958866184511`)
-- **Total Endpoints**: 47 pre-configured requests across 13 folders with automatic variable chaining (`{{baseUrl}}`, `{{userToken}}`, `{{movieId}}`, `{{sessionToken}}`, `{{keyId}}`).
+- **Total Endpoints**: 48 pre-configured requests across 14 folders with automatic variable chaining (`{{baseUrl}}`, `{{userToken}}`, `{{movieId}}`, `{{sessionToken}}`, `{{keyId}}`).
 
 ### Collection Folder Directory
 
 | # | Folder Name | Requests Included |
 | :--- | :--- | :--- |
-| **1** | `🎬 1. Complete User Playback Flow (Run In Order)` | Viewer Login ➔ Browse Catalog ➔ Start Session ➔ Master Playlist ➔ 1080p Manifest ➔ **Fetch AES-128 DRM Key** ➔ Heartbeat ➔ Continue Watching ➔ Stop Session |
-| **2** | `👑 2. Administrator Operations` | Admin Login ➔ TMDB Search ➔ Import TMDB Movie ➔ Publish Movie ➔ Platform Analytics ➔ Audit Trail Logs |
-| **3** | `📱 3. Mobile App Bootstrap & Config` | App Versioning, CDN Hosts, Supported Qualities, Feature Flags, and **Pre-bundled Filter Facets** |
-| **4** | `🏠 4. Home Screen APIs` | Unified Home Screen Feed + Dynamic Section Pagination (Trending, Popular...) |
-| **5** | `🎬 5. Movie Details & Contextual Content` | Composite Movie Details, Similar Movies, Preview Trailers, and Cast Movies |
-| **6** | `🔍 6. Multi-Entity Search & Autocomplete` | Sub-50ms Keystroke Autocomplete (`/search/suggestions`) + Multi-Entity Search (`/search?q=...`) |
-| **7** | `🌟 7. Unified Content Discovery & Catalog Browsing` | **Browsing Taxonomies** (`/discover/taxonomies`) + Composable Catalog Queries (by Genre, by Category, by Sort Metric) |
-| **8** | `🎭 8. People & Filmography` | Unified Composite Profile (`/people/:id`) returning Person Metadata + Acting Credits + Directing Credits |
-| **9** | `🤖 9. Algorithmic Recommendations` | Personalized Recommendations Feed with Hybrid Weighted Affinity Scoring |
-| **10** | `⏯️ 10. Continue Watching & Progress` | Get Rail, Record Heartbeat, $\ge 90\%$ Auto-Completion, and Manual Rail Dismissal |
-| **11** | `📌 11. Watchlist (My List)` | Paginated Watchlist, Status Check, Idempotent Add, and Remove |
-| **12** | `📜 12. Watch History` | Complete Audit History, Single Title History, Remove Entry, and Clear All History |
-| **13** | `📚 13. Curated Collections` | List Curated Collections, List Featured Collections, and Get Collection Movies |
+| **1** | `🔐 1. Authentication & Viewer Account` | Viewer User Login, Current User Profile, Registered Devices |
+| **2** | `▶️ 2. Video Playback & Streaming (ExoPlayer)` | Start Playback Session, Heartbeat, Stop Session, + Under-The-Hood HLS Protocols (`master.m3u8`, `1080p/index.m3u8`, `AES-128 DRM Key`) |
+| **3** | `👑 3. Administrator Operations` | Admin Login ➔ TMDB Search ➔ Import TMDB Movie ➔ Publish Movie ➔ Platform Analytics ➔ Audit Trail Logs |
+| **4** | `📱 4. Mobile App Bootstrap & Config` | App Versioning, CDN Hosts, Supported Qualities, Feature Flags, and **Pre-bundled Filter Facets** |
+| **5** | `🏠 5. Home Screen APIs` | Unified Home Screen Feed + Dynamic Section Pagination (Trending, Popular...) |
+| **6** | `🎬 6. Movie Details & Contextual Content` | Composite Movie Details, Similar Movies, Preview Trailers, and Cast Movies |
+| **7** | `🔍 7. Multi-Entity Search & Autocomplete` | Sub-50ms Keystroke Autocomplete (`/search/suggestions`) + Multi-Entity Search (`/search?q=...`) |
+| **8** | `🌟 8. Unified Content Discovery & Catalog Browsing` | **Browsing Taxonomies** (`/discover/taxonomies`) + Composable Catalog Queries (by Genre, by Category, by Sort Metric) |
+| **9** | `🎭 9. People & Filmography` | Unified Composite Profile (`/people/:id`) returning Person Metadata + Acting Credits + Directing Credits |
+| **10** | `🤖 10. Algorithmic Recommendations` | Personalized Recommendations Feed with Hybrid Weighted Affinity Scoring |
+| **11** | `⏯️ 11. Continue Watching & Progress` | Get Rail, Record Heartbeat, $\ge 90\%$ Auto-Completion, and Manual Rail Dismissal |
+| **12** | `📌 12. Watchlist (My List)` | Paginated Watchlist, Status Check, Idempotent Add, and Remove |
+| **13** | `📜 13. Watch History` | Complete Audit History, Single Title History, Remove Entry, and Clear All History |
+| **14** | `📚 14. Curated Collections` | List Curated Collections, List Featured Collections, and Get Collection Movies |
 
 ---
 
 ### How to Import
 1. In Postman, click **Import**.
 2. Select or drag-and-drop [`docs/KMovie_OTT_Postman_Collection.json`](file:///Users/gopalmeena/AndroidStudioProjects/kmovie/docs/KMovie_OTT_Postman_Collection.json).
-3. The collection will import with all 13 folders and environment variables pre-configured. Select the collection to immediately start executing calls against `http://localhost:4000/api/v1`.
+3. The collection will import with all 14 folders and environment variables pre-configured. Select the collection to immediately start executing calls against `http://localhost:4000/api/v1`.
 
 ---
 

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c1f7b82e-9d22-4467-91f8-958866184511",
     "name": "KMovie OTT Platform - Complete API Suite",
-    "description": "# KMovie OTT Platform — Complete API Suite (Netflix & Disney+ Hotstar Architecture)\n\nProduction-ready mobile content discovery, personal recommendations, multi-entity search, continue watching, watchlist, and encrypted HLS streaming APIs for Android ExoPlayer / Media3.\n\n### 📚 Structure (13 Folders, 47 Requests)\n1. **🎬 1. Complete User Playback Flow**: End-to-end player lifecycle (Login ➔ Catalog ➔ Session Token ➔ Master HLS ➔ 1080p Manifest ➔ DRM Key Delivery ➔ Heartbeat ➔ Stop).\n2. **👑 2. Administrator Operations**: TMDB movie search, metadata import, publishing, and telemetry analytics.\n3. **📱 3. Mobile App Bootstrap & Config**: Launch configuration, CDN endpoints, DRM buffer settings, and pre-bundled search filters.\n4. **🏠 4. Home Screen APIs**: Dynamic home feed with featured hero banner and infinite horizontal section pagination.\n5. **🎬 5. Movie Details & Contextual Content**: Comprehensive movie details, similar titles, trailers, and cast filmography.\n6. **🔍 6. Multi-Entity Search & Autocomplete**: Sub-50ms keystroke typeahead + full-text multi-entity search (movies, actors, collections).\n7. **🌟 7. Unified Content Discovery & Catalog Browsing**: Unified composable browsing by genre, category, and sorting algorithms (trending, popular, top-rated, latest, most-watched).\n8. **🎭 8. People & Filmography**: Unified composite person profile returning biography, acting credits, and directing credits all-in-one.\n9. **🤖 9. Algorithmic Recommendations**: Personalized recommendation rails with weighted hybrid scoring.\n10. **⏯️ 10. Continue Watching & Progress**: Heartbeat progress sync, resume timestamps, and >=90% auto-completion.\n11. **📌 11. Watchlist (My List)**: Idempotent add/remove and sorted retrieval.\n12. **📜 12. Watch History**: Granular audit log and history management.\n13. **📚 13. Curated Collections**: Thematic anthologies and featured collections.",
+    "description": "# KMovie OTT Platform \u2014 Complete API Suite (Netflix & Disney+ Hotstar Architecture)\n\nProduction-ready mobile content discovery, personal recommendations, multi-entity search, continue watching, watchlist, and encrypted HLS streaming APIs for Android ExoPlayer / Media3.\n\n### \ud83d\udcda Structure (14 Folders, 48 Requests)\n1. **\ud83d\udd10 1. Authentication & Viewer Account**: Subscriber login, profile, and device management.\n2. **\u25b6\ufe0f 2. Video Playback & Streaming (ExoPlayer)**: Single-call playback session (`POST /playback/session`), heartbeat, and under-the-hood HLS/DRM endpoints.\n3. **\ud83d\udc51 3. Administrator Operations**: TMDB movie search, metadata import, publishing, and telemetry analytics.\n4. **\ud83d\udcf1 4. Mobile App Bootstrap & Config**: Launch configuration, CDN endpoints, DRM buffer settings, and pre-bundled search filters.\n5. **\ud83c\udfe0 5. Home Screen APIs**: Dynamic home feed with featured hero banner and infinite horizontal section pagination.\n6. **\ud83c\udfac 6. Movie Details & Contextual Content**: Comprehensive composite BFF movie details and trailers.\n7. **\ud83d\udd0d 7. Multi-Entity Search & Autocomplete**: Sub-50ms keystroke typeahead + full-text multi-entity search (movies, actors, collections).\n8. **\ud83c\udf1f 8. Unified Content Discovery & Catalog Browsing**: Unified composable browsing by genre, category, and sorting algorithms.\n9. **\ud83c\udfad 9. People & Filmography**: Unified composite person profile returning biography, acting credits, and directing credits all-in-one.\n10. **\ud83e\udd16 10. Algorithmic Recommendations**: Personalized recommendation rails with weighted hybrid scoring.\n11. **\u23ef\ufe0f 11. Continue Watching & Progress**: Heartbeat progress sync, resume timestamps, and >=90% auto-completion.\n12. **\ud83d\udccc 12. Watchlist (My List)**: Idempotent add/remove and sorted retrieval.\n13. **\ud83d\udcdc 13. Watch History**: Granular audit log and history management.\n14. **\ud83d\udcda 14. Curated Collections**: Thematic anthologies and featured collections.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "28374912"
   },
@@ -70,10 +70,11 @@
   ],
   "item": [
     {
-      "name": "🎬 1. Complete User Playback Flow (Run In Order)",
+      "name": "\ud83d\udd10 1. Authentication & Viewer Account",
+      "description": "Subscriber authentication and account profile endpoints. Login auto-populates {{userToken}} for all subsequent authenticated requests.",
       "item": [
         {
-          "name": "Step 1 - Viewer User Login",
+          "name": "1. Viewer User Login (Auto-Saves userToken)",
           "event": [
             {
               "listen": "test",
@@ -86,7 +87,7 @@
                   "});",
                   "if (res.success && res.data && res.data.accessToken) {",
                   "    pm.collectionVariables.set('userToken', res.data.accessToken);",
-                  "    console.log('✅ Auto-saved userToken:', res.data.accessToken);",
+                  "    console.log('\u2705 Auto-saved userToken:', res.data.accessToken);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -120,56 +121,61 @@
           }
         },
         {
-          "name": "Step 2 - Browse Public Catalog (Auto-Saves movieId)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "const res = pm.response.json();",
-                  "pm.test('Catalog Loaded', () => {",
-                  "    pm.expect(res.success).to.be.true;",
-                  "    pm.expect(res.data).to.be.an('array');",
-                  "});",
-                  "if (res.success && res.data && res.data.length > 0) {",
-                  "    const firstMovie = res.data[0];",
-                  "    pm.collectionVariables.set('movieId', firstMovie.id);",
-                  "    console.log('✅ Auto-selected LIVE Movie:', firstMovie.title, '(' + firstMovie.id + ')');",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
+          "name": "2. Get Viewer Profile",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/movies/public/catalog?page=1&limit=10",
+              "raw": "{{baseUrl}}/users/me/profile",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "movies",
-                "public",
-                "catalog"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
+                "users",
+                "me",
+                "profile"
               ]
             },
-            "description": "Fetches published LIVE movies and automatically captures the first movie's UUID into {{movieId}}."
+            "description": "Retrieves the authenticated subscriber's profile, subscription tier, and concurrency limits."
           }
         },
         {
-          "name": "Step 3 - Start Playback Session (Watch Movie)",
+          "name": "3. Get Registered Devices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "devices"
+              ]
+            },
+            "description": "Lists all active registered devices for the current subscriber with concurrency tracking."
+          }
+        }
+      ]
+    },
+    {
+      "name": "\u25b6\ufe0f 2. Video Playback & Streaming (ExoPlayer Integration)",
+      "description": "### \ud83d\udcf1 How Mobile Video Playback Works (ExoPlayer / Media3)\n\nTo play a video, the Android app calls **EXACTLY ONE API**:\n1. `POST /api/v1/playback/session` (Returns `streamUrl`)\n2. App passes `streamUrl` to `ExoPlayer.setMediaItem(MediaItem.fromUri(streamUrl))` and calls `player.prepare()`.\n\nWhile playing:\n- `POST /api/v1/playback/heartbeat` (15s background timer for watch progress)\n\nWhen player closes:\n- `POST /api/v1/playback/stop` (Releases concurrency slot)\n\n---\n### \ud83d\udd2c Under-The-Hood HLS Protocols (Subfolder)\nThe requests inside the subfolder below (`master.m3u8`, `1080p/index.m3u8`, `keys/:keyId`) are executed **automatically by ExoPlayer / AVPlayer** under the hood via the standard RFC 8216 HLS protocol. You do **NOT** write HTTP client code for them in your mobile app!",
+      "item": [
+        {
+          "name": "1. Start Playback Session [Mobile App Only Calls This]",
           "event": [
             {
               "listen": "test",
@@ -184,8 +190,8 @@
                   "if (res.success && res.data && res.data.sessionToken) {",
                   "    pm.collectionVariables.set('sessionToken', res.data.sessionToken);",
                   "    pm.collectionVariables.set('streamUrl', res.data.streamUrl);",
-                  "    console.log('✅ Auto-saved sessionToken:', res.data.sessionToken);",
-                  "    console.log('✅ Auto-saved streamUrl:', res.data.streamUrl);",
+                  "    console.log('\u2705 Auto-saved sessionToken:', res.data.sessionToken);",
+                  "    console.log('\u2705 Auto-saved streamUrl:', res.data.streamUrl);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -219,111 +225,11 @@
               ]
             },
             "description": "Authorizes playback, checks subscription and concurrent stream limit, and returns a short-lived session token with the rewritten HLS playlist URL."
-          }
-        },
-        {
-          "name": "Step 4 - Fetch Adaptive HLS Master Playlist",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Valid HLS Master Playlist Returned', () => {",
-                  "    pm.expect(pm.response.code).to.equal(200);",
-                  "    pm.expect(pm.response.text()).to.include('#EXTM3U');",
-                  "    pm.expect(pm.response.text()).to.include('1080p');",
-                  "});"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/playback/stream/{{sessionToken}}/master.m3u8",
-              "protocol": "http",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "port": "4000",
-              "path": [
-                "playback",
-                "stream",
-                "{{sessionToken}}",
-                "master.m3u8"
-              ]
-            },
-            "description": "Returns the dynamically rewritten adaptive HLS Master playlist with 1080p, 720p, 480p, and 360p streams."
-          }
-        },
-        {
-          "name": "Step 5 - Fetch 1080p Stream Playlist & Key URI",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Valid 1080p Encrypted Playlist', () => {",
-                  "    pm.expect(pm.response.code).to.equal(200);",
-                  "    pm.expect(pm.response.text()).to.include('#EXT-X-KEY:METHOD=AES-128');",
-                  "    pm.expect(pm.response.text()).to.include('.ts');",
-                  "});"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/playback/stream/{{sessionToken}}/1080p/index.m3u8",
-              "protocol": "http",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "port": "4000",
-              "path": [
-                "playback",
-                "stream",
-                "{{sessionToken}}",
-                "1080p",
-                "index.m3u8"
-              ]
-            },
-            "description": "Returns the 1080p variant playlist pointing to individual encrypted video segments and the short-lived key delivery endpoint."
-          }
-        },
-        {
-          "name": "Step 5b - Fetch AES-128 DRM Decryption Key",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/playback/keys/{{keyId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "playback",
-                "keys",
-                "{{keyId}}"
-              ]
-            },
-            "description": "Secure DRM Key Delivery endpoint. Returns raw 16-byte binary decryption key after entitlement check."
           },
-          "response": []
+          "description": "CRITICAL: This is the ONLY API mobile developers call to start playback! Returns { sessionToken, streamUrl }. Mobile app passes streamUrl directly to ExoPlayer/AVPlayer."
         },
         {
-          "name": "Step 6 - Send Playback Heartbeat (Sync Progress)",
+          "name": "2. Send Playback Heartbeat [15s Background Progress Sync]",
           "event": [
             {
               "listen": "test",
@@ -362,48 +268,11 @@
               ]
             },
             "description": "Keeps the playback session active (preventing idle timeouts) and records watch progress."
-          }
+          },
+          "description": "Periodic background timer (every 15s) sent while playing to sync watch position and prevent session expiration."
         },
         {
-          "name": "Step 7 - Check Continue Watching Rail",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "const res = pm.response.json();",
-                  "pm.test('Continue Watching Syncs Position', () => {",
-                  "    pm.expect(res.success).to.be.true;",
-                  "    pm.expect(res.data).to.be.an('array');",
-                  "});"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/user/continue-watching",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "user",
-                "continue-watching"
-              ]
-            },
-            "description": "Displays the user's resumed movies with timestamps and positions saved from the heartbeats."
-          }
-        },
-        {
-          "name": "Step 8 - Stop Playback Session",
+          "name": "3. Stop Playback Session [On Player Dismissal]",
           "event": [
             {
               "listen": "test",
@@ -441,12 +310,123 @@
               ]
             },
             "description": "Closes the playback session, freeing concurrency slots for the subscriber."
-          }
+          },
+          "description": "Called when user dismisses the video player to immediately release the concurrency slot."
+        },
+        {
+          "name": "\ud83d\udd2c Under-The-Hood HLS Stream Protocols (Handled Automatically by ExoPlayer - No App Code Required)",
+          "description": "ExoPlayer / AVPlayer natively fetches these manifests, variants, and AES-128 DRM keys under the hood. They are listed here only for backend testing and verification.",
+          "item": [
+            {
+              "name": "HLS Master Playlist (Auto-Fetched by ExoPlayer)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Valid HLS Master Playlist Returned', () => {",
+                      "    pm.expect(pm.response.code).to.equal(200);",
+                      "    pm.expect(pm.response.text()).to.include('#EXTM3U');",
+                      "    pm.expect(pm.response.text()).to.include('1080p');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/playback/stream/{{sessionToken}}/master.m3u8",
+                  "protocol": "http",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "port": "4000",
+                  "path": [
+                    "playback",
+                    "stream",
+                    "{{sessionToken}}",
+                    "master.m3u8"
+                  ]
+                },
+                "description": "Returns the dynamically rewritten adaptive HLS Master playlist with 1080p, 720p, 480p, and 360p streams."
+              },
+              "description": "Internal RFC 8216 HLS master manifest. Automatically requested by ExoPlayer/AVPlayer. No mobile client code needed."
+            },
+            {
+              "name": "HLS 1080p Stream Playlist (Auto-Fetched by ExoPlayer)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Valid 1080p Encrypted Playlist', () => {",
+                      "    pm.expect(pm.response.code).to.equal(200);",
+                      "    pm.expect(pm.response.text()).to.include('#EXT-X-KEY:METHOD=AES-128');",
+                      "    pm.expect(pm.response.text()).to.include('.ts');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/playback/stream/{{sessionToken}}/1080p/index.m3u8",
+                  "protocol": "http",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "port": "4000",
+                  "path": [
+                    "playback",
+                    "stream",
+                    "{{sessionToken}}",
+                    "1080p",
+                    "index.m3u8"
+                  ]
+                },
+                "description": "Returns the 1080p variant playlist pointing to individual encrypted video segments and the short-lived key delivery endpoint."
+              },
+              "description": "Internal rendition manifest. Automatically requested by ExoPlayer/AVPlayer based on network bandwidth."
+            },
+            {
+              "name": "AES-128 DRM Key Delivery (Auto-Fetched by ExoPlayer)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{userToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/playback/keys/{{keyId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "playback",
+                    "keys",
+                    "{{keyId}}"
+                  ]
+                },
+                "description": "Secure DRM Key Delivery endpoint. Returns raw 16-byte binary decryption key after entitlement check."
+              },
+              "response": [],
+              "description": "Internal DRM key retrieval. Automatically requested by ExoPlayer/AVPlayer when reading #EXT-X-KEY."
+            }
+          ]
         }
       ]
     },
     {
-      "name": "👑 2. Administrator Operations",
+      "name": "\ud83d\udc51 3. Administrator Operations",
       "item": [
         {
           "name": "Admin Login",
@@ -458,7 +438,7 @@
                   "const res = pm.response.json();",
                   "if (res.success && res.data && res.data.accessToken) {",
                   "    pm.collectionVariables.set('adminToken', res.data.accessToken);",
-                  "    console.log('✅ Auto-saved adminToken:', res.data.accessToken);",
+                  "    console.log('\u2705 Auto-saved adminToken:', res.data.accessToken);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -533,7 +513,7 @@
                   "const res = pm.response.json();",
                   "if (res.success && res.data && res.data.id) {",
                   "    pm.collectionVariables.set('movieId', res.data.id);",
-                  "    console.log('✅ Auto-saved newly imported movieId:', res.data.id);",
+                  "    console.log('\u2705 Auto-saved newly imported movieId:', res.data.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -648,7 +628,7 @@
       ]
     },
     {
-      "name": "📱 3. Mobile App Bootstrap & Config",
+      "name": "\ud83d\udcf1 4. Mobile App Bootstrap & Config",
       "item": [
         {
           "name": "Get Mobile App Bootstrapping Configuration",
@@ -676,7 +656,7 @@
       ]
     },
     {
-      "name": "🏠 4. Home Screen APIs (Netflix / Hotstar Style)",
+      "name": "\ud83c\udfe0 5. Home Screen APIs (Netflix / Hotstar Style)",
       "item": [
         {
           "name": "Get Unified Home Screen Feed",
@@ -701,7 +681,7 @@
                   "    }",
                   "    if (foundMovieId) {",
                   "        pm.collectionVariables.set('movieId', foundMovieId);",
-                  "        console.log('✅ Auto-saved movieId:', foundMovieId);",
+                  "        console.log('\u2705 Auto-saved movieId:', foundMovieId);",
                   "    }",
                   "}"
                 ]
@@ -815,7 +795,7 @@
       ]
     },
     {
-      "name": "🎬 5. Movie Details (Composite Single-Call BFF)",
+      "name": "\ud83c\udfac 6. Movie Details (Composite Single-Call BFF)",
       "item": [
         {
           "name": "Get Composite Movie Details (All-In-One Screen State)",
@@ -836,7 +816,7 @@
                   "});",
                   "if (res.success && res.data && res.data.cast && res.data.cast.length > 0) {",
                   "    pm.collectionVariables.set('personId', res.data.cast[0].id);",
-                  "    console.log('✅ Auto-saved personId:', res.data.cast[0].id);",
+                  "    console.log('\u2705 Auto-saved personId:', res.data.cast[0].id);",
                   "}"
                 ]
               }
@@ -934,7 +914,7 @@
       ]
     },
     {
-      "name": "🔍 6. Multi-Entity Search & Autocomplete",
+      "name": "\ud83d\udd0d 7. Multi-Entity Search & Autocomplete",
       "item": [
         {
           "name": "Step 1 - Instant Autocomplete Suggestions (Fires on keystroke)",
@@ -1010,7 +990,7 @@
       ]
     },
     {
-      "name": "🌟 7. Unified Content Discovery & Catalog Browsing",
+      "name": "\ud83c\udf1f 8. Unified Content Discovery & Catalog Browsing",
       "item": [
         {
           "name": "1. Get Browsing Taxonomies (Genres & Categories)",
@@ -1193,7 +1173,7 @@
       ]
     },
     {
-      "name": "🎭 8. People & Filmography",
+      "name": "\ud83c\udfad 9. People & Filmography",
       "item": [
         {
           "name": "Get Unified Person Profile & Complete Filmography",
@@ -1233,7 +1213,7 @@
       ]
     },
     {
-      "name": "🤖 9. Algorithmic Recommendations",
+      "name": "\ud83e\udd16 10. Algorithmic Recommendations",
       "item": [
         {
           "name": "Get Personalized Recommendations Feed",
@@ -1265,7 +1245,7 @@
       ]
     },
     {
-      "name": "⏯️ 10. Continue Watching & Progress",
+      "name": "\u23ef\ufe0f 11. Continue Watching & Progress",
       "item": [
         {
           "name": "Get User Continue Watching Rail",
@@ -1395,7 +1375,7 @@
       ]
     },
     {
-      "name": "📌 11. Watchlist (My List)",
+      "name": "\ud83d\udccc 12. Watchlist (My List)",
       "item": [
         {
           "name": "Get User Watchlist",
@@ -1513,7 +1493,7 @@
       ]
     },
     {
-      "name": "📜 12. Watch History",
+      "name": "\ud83d\udcdc 13. Watch History",
       "item": [
         {
           "name": "Get Complete Watch History",
@@ -1626,7 +1606,7 @@
       ]
     },
     {
-      "name": "📚 13. Curated Collections",
+      "name": "\ud83d\udcda 14. Curated Collections",
       "item": [
         {
           "name": "List All Curated Collections",
