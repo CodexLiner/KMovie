@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.Flow
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
+import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
+import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 import me.meenagopal24.kmovie.domain.movie.repository.MovieRepository
 
 class MovieRepositoryImpl(
@@ -16,5 +18,13 @@ class MovieRepositoryImpl(
 
     override fun getMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>> {
         return remoteDataSource.fetchMovieDetails(movieId)
+    }
+
+    override fun createPlaybackSession(movieId: String): Flow<ResponseResult<PlaybackSessionData>> {
+        return remoteDataSource.createPlaybackSession(movieId)
+    }
+
+    override fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>> {
+        return remoteDataSource.sendPlaybackHeartbeat(request)
     }
 }
