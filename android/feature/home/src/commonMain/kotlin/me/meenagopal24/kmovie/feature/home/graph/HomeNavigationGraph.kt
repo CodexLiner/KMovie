@@ -26,6 +26,9 @@ class HomeNavigationGraph : KMovieNavigation {
                 onBackClick = { navController.popBackStack() },
                 onMovieClick = { movieId ->
                     navController.navigate(Screens.MovieDetails(movieId))
+                },
+                onPlayClick = { movieId, title ->
+                    navController.navigate(Screens.Player(movieId = movieId, title = title))
                 }
             )
         }
