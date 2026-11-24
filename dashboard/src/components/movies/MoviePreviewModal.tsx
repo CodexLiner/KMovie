@@ -210,7 +210,7 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
 
         hls.on(Hls.Events.ERROR, (_event, data) => {
           // Non-fatal subtitle track failures must never kill playback
-          if (data.details === 'subtitleTrackLoadError' || data.details === 'subtitleTrackLoadTimeout') {
+          if ((data.details as string) === 'subtitleTrackLoadError' || (data.details as string) === 'subtitleTrackLoadTimeout') {
             console.warn('Subtitle track failed to load, falling back to disabled:', data);
             if (hlsRef.current) {
               hlsRef.current.subtitleTrack = -1;

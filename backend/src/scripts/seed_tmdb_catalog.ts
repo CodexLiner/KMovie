@@ -76,6 +76,8 @@ const CURATED_COLLECTIONS = [
     description: 'The complete definitive filmography of visionary auteur Christopher Nolan: Inception, Interstellar, Oppenheimer, The Dark Knight, Memento.',
     isFeatured: true,
     displayOrder: 1,
+    backdropUrl: 'https://image.tmdb.org/t/p/original/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg',
   },
   {
     slug: 'marvel-avengers-saga',
@@ -83,6 +85,8 @@ const CURATED_COLLECTIONS = [
     description: 'Earth’s mightiest heroes assembling across time, space, and the multiverse.',
     isFeatured: true,
     displayOrder: 2,
+    backdropUrl: 'https://image.tmdb.org/t/p/original/7RyHsO4yDXtBv1zUU3mTpHeQ0d5.jpg',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/or06FN3Dka5tukK1e9sl16pB3iy.jpg',
   },
   {
     slug: 'sci-fi-masterpieces',
@@ -90,6 +94,8 @@ const CURATED_COLLECTIONS = [
     description: 'Mind-bending realities, deep space voyages, and futuristic wonders that redefine cinema.',
     isFeatured: true,
     displayOrder: 3,
+    backdropUrl: 'https://image.tmdb.org/t/p/original/xOMo8BRK7PfcJv9JCnx7s520DRq.jpg',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/czembW0Rk1Ke7lCJGahbOhdCuhV.jpg',
   },
   {
     slug: 'oscar-best-picture-global-cinema',
@@ -97,6 +103,8 @@ const CURATED_COLLECTIONS = [
     description: 'Academy Award winners and globally celebrated cinema that captured the hearts of critics worldwide.',
     isFeatured: false,
     displayOrder: 4,
+    backdropUrl: 'https://image.tmdb.org/t/p/original/rSPw7tgCH9c6NqICZef4kZjFOQ5.jpg',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/3bhkrj58Vtu7enYsRolD1fZdja1.jpg',
   },
 ];
 
@@ -601,15 +609,17 @@ export async function seedTMDBCatalog() {
   const collectionMap = new Map<string, string>(); // slug -> UUID
   for (const col of CURATED_COLLECTIONS) {
     const res = await Database.query(
-      `INSERT INTO collections (title, slug, description, is_featured, display_order)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO collections (title, slug, description, is_featured, display_order, backdrop_url, poster_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (slug) DO UPDATE SET 
          title = EXCLUDED.title,
          description = EXCLUDED.description,
          is_featured = EXCLUDED.is_featured,
-         display_order = EXCLUDED.display_order
+         display_order = EXCLUDED.display_order,
+         backdrop_url = EXCLUDED.backdrop_url,
+         poster_url = EXCLUDED.poster_url
        RETURNING id, slug`,
-      [col.title, col.slug, col.description, col.isFeatured, col.displayOrder]
+      [col.title, col.slug, col.description, col.isFeatured, col.displayOrder, col.backdropUrl, col.posterUrl]
     );
     collectionMap.set(col.slug, res.rows[0].id);
   }

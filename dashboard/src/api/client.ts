@@ -304,10 +304,47 @@ export class ApiClient {
     return this.request<any[]>('/collections/public');
   }
 
+  static async getCollection(id: string) {
+    return this.request<any>(`/collections/admin/${id}`);
+  }
+
   static async createCollection(data: any) {
     return this.request<any>('/collections/admin', {
       method: 'POST',
       body: JSON.stringify(data),
+    });
+  }
+
+  static async updateCollection(id: string, data: any) {
+    return this.request<any>(`/collections/admin/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async deleteCollection(id: string) {
+    return this.request<any>(`/collections/admin/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  static async addMovieToCollection(collectionId: string, movieId: string, sortOrder: number = 0) {
+    return this.request<any>(`/collections/admin/${collectionId}/movies`, {
+      method: 'POST',
+      body: JSON.stringify({ movieId, sortOrder }),
+    });
+  }
+
+  static async removeMovieFromCollection(collectionId: string, movieId: string) {
+    return this.request<any>(`/collections/admin/${collectionId}/movies/${movieId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  static async reorderCollectionMovies(collectionId: string, orders: { movieId: string; sortOrder: number }[]) {
+    return this.request<any>(`/collections/admin/${collectionId}/movies/reorder`, {
+      method: 'PUT',
+      body: JSON.stringify({ orders }),
     });
   }
 

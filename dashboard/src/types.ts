@@ -201,7 +201,16 @@ export interface Collection {
   slug: string;
   description?: string;
   is_featured: boolean;
-  movie_count?: string;
+  display_order?: number;
+  backdrop_url?: string | null;
+  poster_url?: string | null;
+  movie_count?: string | number;
   movies?: Movie[];
+  preview_movies?: {
+    id: string;
+    title: string;
+    posterUrl: string | null;
+    backdropUrl: string | null;
+  }[];
 }
 
