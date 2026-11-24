@@ -6,6 +6,6 @@ import org.koin.dsl.module
 
 val movieDataModule = module {
     single { KMovieNetwork.ktorClient }
-    single { MovieRemoteDataSource(get()) }
+    single<MovieRemoteDataSource> { MovieRemoteDataSourceImpl(get()) }
     single<MovieRepository> { MovieRepositoryImpl(get()) }
 }
