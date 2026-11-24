@@ -35,7 +35,7 @@ data class SubtitleLanguageInfo(
 
 @Serializable
 data class MovieDetailsRaw(
-    val id: String,
+    val id: String = "",
     val title: String = "",
     val originalTitle: String? = null,
     val overview: String? = null,
@@ -79,7 +79,7 @@ data class MovieMedia(
 data class MovieUserState(
     val isInWatchlist: Boolean = false,
     val isCurrentlyWatching: Boolean = false,
-    val watchProgress: Float? = null,
+    val watchProgress: WatchProgressData? = null,
     val isCompleted: Boolean = false
 )
 
@@ -94,13 +94,11 @@ data class MovieDetailsData(
     val sections: List<HomeSection> = emptyList()
 ) {
     fun fullBackdropUrl(baseUrl: String): String? {
-        val url = images?.backdropUrl ?: return null
-        return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
+        return formatAssetUrl(images?.backdropUrl, baseUrl)
     }
 
     fun fullPosterUrl(baseUrl: String): String? {
-        val url = images?.posterUrl ?: return null
-        return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
+        return formatAssetUrl(images?.posterUrl, baseUrl)
     }
 
     val displayRating: String

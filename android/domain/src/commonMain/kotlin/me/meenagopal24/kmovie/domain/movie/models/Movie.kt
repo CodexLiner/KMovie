@@ -23,8 +23,7 @@ data class CastMember(
         get() = characterName ?: character ?: ""
 
     fun fullProfileUrl(baseUrl: String): String? {
-        val url = profileUrl ?: avatarUrl ?: return null
-        return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
+        return formatAssetUrl(profileUrl ?: avatarUrl, baseUrl)
     }
 }
 
@@ -106,12 +105,24 @@ data class Movie(
         }
 
     fun fullPosterUrl(baseUrl: String): String? {
-        val url = posterUrl ?: poster_url ?: return null
-        return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
+        return formatAssetUrl(posterUrl ?: poster_url, baseUrl)
     }
 
     fun fullBackdropUrl(baseUrl: String): String? {
-        val url = backdropUrl ?: backdrop_url ?: return null
-        return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
+        return formatAssetUrl(backdropUrl ?: backdrop_url, baseUrl)
+    }
+}
+
+fun formatAssetUrl(url: String?, baseUrl: String): String? {
+    if (url.isNullOrBlank()) return null
+    if (url.startsWith("http://") || url.startsWith("https://")) return url
+
+    val cleanBase = baseUrl.removeSuffix("/")
+    val cleanUrl = url.removePrefix("/")
+
+    return if (cleanBase.endsWith("api/v1") && cleanUrl.startsWith("api/v1/")) {
+        "${cleanBase.removeSuffix("api/v1").removeSuffix("/")}/$cleanUrl"
+    } else {
+        "$cleanBase/$cleanUrl"
     }
 }

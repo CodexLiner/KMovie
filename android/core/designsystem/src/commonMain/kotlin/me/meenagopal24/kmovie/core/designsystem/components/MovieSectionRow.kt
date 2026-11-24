@@ -1,5 +1,7 @@
 package me.meenagopal24.kmovie.core.designsystem.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -123,12 +126,14 @@ private fun ContinueWatchingCardItem(
 ) {
     val backdropUrl = movie.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: movie.fullPosterUrl(NetworkClientConfig.baseUrl)
     val progressFraction = movie.progressFraction
+    val primaryColor = MaterialTheme.colorScheme.primary
 
     Card(
         modifier = Modifier
             .width(220.dp)
             .clickable { onMovieClick(movie.id) },
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
@@ -138,7 +143,7 @@ private fun ContinueWatchingCardItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(124.dp)
-                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 if (!backdropUrl.isNullOrBlank()) {
@@ -156,7 +161,7 @@ private fun ContinueWatchingCardItem(
                         Text(
                             text = movie.title.take(1),
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            color = primaryColor
                         )
                     }
                 }
@@ -164,24 +169,31 @@ private fun ContinueWatchingCardItem(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.25f)),
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.65f)
+                                )
+                            )
+                        )
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .align(Alignment.Center)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.65f))
-                            .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Play",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = "Play",
+                        tint = primaryColor,
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
 
                 Box(
@@ -189,21 +201,29 @@ private fun ContinueWatchingCardItem(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(4.dp)
-                        .background(Color.White.copy(alpha = 0.3f))
+                        .background(Color.White.copy(alpha = 0.25f))
                 ) {
-                    Box(
+                    Canvas(
                         modifier = Modifier
                             .fillMaxHeight()
                             .fillMaxWidth(progressFraction.coerceIn(0.05f, 1.0f))
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
+                    ) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    primaryColor,
+                                    Color(0xFFFFD700)
+                                )
+                            )
+                        )
+                    }
                 }
             }
 
-            Column(modifier = Modifier.padding(10.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(
                     text = movie.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -213,8 +233,8 @@ private fun ContinueWatchingCardItem(
                     ?: "${(progressFraction * 100).toInt()}% completed"
                 Text(
                     text = percentageText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = primaryColor
                 )
             }
         }
