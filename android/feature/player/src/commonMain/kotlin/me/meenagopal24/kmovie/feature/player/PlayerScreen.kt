@@ -54,6 +54,10 @@ fun PlayerScreen(
             selectedAudioTrack = uiState.selectedAudioTrack,
             selectedSubtitleTrack = uiState.selectedSubtitleTrack,
             currentPositionMs = uiState.currentPositionMs,
+            seekToPositionMs = uiState.seekToPositionMs,
+            onSeekHandled = {
+                viewModel.onEvent(PlayerUiEvent.OnSeekHandled)
+            },
             onProgressUpdate = { currentMs, totalMs ->
                 viewModel.onEvent(PlayerUiEvent.UpdateProgress(currentMs, totalMs))
             },

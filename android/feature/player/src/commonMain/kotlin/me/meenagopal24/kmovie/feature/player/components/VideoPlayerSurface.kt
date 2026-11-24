@@ -14,6 +14,8 @@ expect fun VideoPlayerSurface(
     selectedAudioTrack: String = "",
     selectedSubtitleTrack: String = "",
     currentPositionMs: Long = 0L,
+    seekToPositionMs: Long? = null,
+    onSeekHandled: (() -> Unit)? = null,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)? = null,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)? = null,
     modifier: Modifier = Modifier

@@ -46,6 +46,8 @@ actual fun VideoPlayerSurface(
     selectedAudioTrack: String,
     selectedSubtitleTrack: String,
     currentPositionMs: Long,
+    seekToPositionMs: Long?,
+    onSeekHandled: (() -> Unit)?,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)?,
     modifier: Modifier
@@ -167,6 +169,13 @@ actual fun VideoPlayerSurface(
                 onProgressUpdate?.invoke(exoPlayer.currentPosition, exoPlayer.duration)
             }
             delay(500.milliseconds)
+        }
+    }
+
+    LaunchedEffect(seekToPositionMs) {
+        seekToPositionMs?.let { targetMs ->
+            exoPlayer.seekTo(targetMs)
+            onSeekHandled?.invoke()
         }
     }
 

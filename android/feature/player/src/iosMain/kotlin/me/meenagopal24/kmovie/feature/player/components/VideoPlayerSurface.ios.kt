@@ -21,6 +21,8 @@ actual fun VideoPlayerSurface(
     selectedAudioTrack: String,
     selectedSubtitleTrack: String,
     currentPositionMs: Long,
+    seekToPositionMs: Long?,
+    onSeekHandled: (() -> Unit)?,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)?,
     modifier: Modifier

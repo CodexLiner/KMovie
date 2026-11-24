@@ -33,6 +33,7 @@ data class PlayerUiState(
     val showControls: Boolean = true,
     val currentPositionMs: Long = 0L,
     val totalDurationMs: Long = 0L,
+    val seekToPositionMs: Long? = null,
     val playbackSpeed: Float = 1.0f,
     val aspectRatioMode: AspectRatioMode = AspectRatioMode.FIT,
     val selectedAudioTrack: String = "",
@@ -81,6 +82,7 @@ sealed interface PlayerUiEvent {
     data object CloseSheet : PlayerUiEvent
     data object OnBackClick : PlayerUiEvent
     data class UpdateProgress(val currentMs: Long, val totalMs: Long) : PlayerUiEvent
+    data object OnSeekHandled : PlayerUiEvent
 }
 
 sealed interface PlayerUiEffect {

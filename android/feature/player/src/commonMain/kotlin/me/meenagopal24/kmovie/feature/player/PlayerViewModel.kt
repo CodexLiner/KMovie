@@ -224,22 +224,38 @@ class PlayerViewModel(
             PlayerUiEvent.Rewind15s -> {
                 _uiState.update {
                     val newPos = (it.currentPositionMs - 15_000L).coerceAtLeast(0L)
-                    it.copy(currentPositionMs = newPos)
+                    it.copy(
+                        currentPositionMs = newPos,
+                        seekToPositionMs = newPos
+                    )
                 }
                 resetAutoHideTimer()
             }
 
             PlayerUiEvent.Forward15s -> {
                 _uiState.update {
-                    val newPos = (it.currentPositionMs + 15_000L).coerceAtMost(it.totalDurationMs)
-                    it.copy(currentPositionMs = newPos)
+                    val maxDuration = if (it.totalDurationMs > 0) it.totalDurationMs else Long.MAX_VALUE
+                    val newPos = (it.currentPositionMs + 15_000L).coerceAtMost(maxDuration)
+                    it.copy(
+                        currentPositionMs = newPos,
+                        seekToPositionMs = newPos
+                    )
                 }
                 resetAutoHideTimer()
             }
 
             is PlayerUiEvent.SeekTo -> {
-                _uiState.update { it.copy(currentPositionMs = event.positionMs) }
+                _uiState.update {
+                    it.copy(
+                        currentPositionMs = event.positionMs,
+                        seekToPositionMs = event.positionMs
+                    )
+                }
                 resetAutoHideTimer()
+            }
+
+            PlayerUiEvent.OnSeekHandled -> {
+                _uiState.update { it.copy(seekToPositionMs = null) }
             }
 
             is PlayerUiEvent.SetPlaybackSpeed -> {
