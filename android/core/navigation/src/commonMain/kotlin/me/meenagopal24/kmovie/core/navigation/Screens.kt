@@ -17,4 +17,10 @@ sealed class Screens {
         val title: String = "Severance S1 E02",
         val videoUrl: String = ""
     ) : Screens()
+
+    @Serializable
+    data object Login : Screens()
+
+    @Serializable
+    data object Profile : Screens()
 }

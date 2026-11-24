@@ -1,0 +1,14 @@
+package me.meenagopal24.kmovie.feature.auth
+
+import me.meenagopal24.kmovie.core.navigation.KMovieNavigation
+import me.meenagopal24.kmovie.feature.auth.graph.AuthNavigationGraph
+import org.koin.core.module.dsl.bind
+import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.module
+
+val authModule = module {
+    viewModelOf(::LoginViewModel)
+    viewModelOf(::ProfileViewModel)
+    singleOf(::AuthNavigationGraph) { bind<KMovieNavigation>() }
+}

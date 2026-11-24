@@ -15,6 +15,9 @@ class HomeNavigationGraph : KMovieNavigation {
             HomeScreen(
                 onMovieClick = { movieId ->
                     navController.navigate(Screens.MovieDetails(movieId))
+                },
+                onProfileClick = {
+                    navController.navigate(Screens.Profile)
                 }
             )
         }
