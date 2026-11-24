@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { StorageService } from './storage.service';
 import { ResponseUtil } from '../../core/response';
+import { Database } from '../../database/pool';
 
 export const storageRouter = Router();
 
@@ -21,9 +22,30 @@ const MIME_MAP: Record<string, string> = {
 // Stream public assets (posters, backdrops, cast photos, subtitles)
 storageRouter.get('/asset/*', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const rawKey = req.params[0];
+    let rawKey = req.params[0];
     if (!rawKey) {
       return ResponseUtil.error(res, 400, 'BAD_REQUEST', 'Asset key is required');
+    }
+
+    // Resolve UUID asset IDs from movie_assets table
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawKey);
+    if (isUuid) {
+      const assetRes = await Database.query(
+        `SELECT storage_key FROM movie_assets WHERE id = $1`,
+        [rawKey]
+      );
+      if (assetRes.rowCount && assetRes.rows[0].storage_key) {
+        const storedKey = assetRes.rows[0].storage_key;
+        if (storedKey.startsWith('http://') || storedKey.startsWith('https://')) {
+          return res.redirect(storedKey);
+        }
+        rawKey = storedKey;
+      }
+    }
+
+    // Direct HTTP URL redirect
+    if (rawKey.startsWith('http://') || rawKey.startsWith('https://')) {
+      return res.redirect(rawKey);
     }
 
     // Security Gate: Restrict access exclusively to public media folders.
