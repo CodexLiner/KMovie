@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
@@ -53,7 +54,7 @@ fun HeroFeaturedCarousel(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(380.dp)
+            .height(460.dp)
     ) {
         HorizontalPager(
             state = pagerState,
@@ -96,7 +97,8 @@ fun HeroFeaturedCarousel(
                             Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
+                                    MaterialTheme.colorScheme.background.copy(alpha = 0.4f),
+                                    MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
                                     MaterialTheme.colorScheme.background
                                 )
                             )
@@ -106,24 +108,28 @@ fun HeroFeaturedCarousel(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(horizontal = 20.dp, vertical = 24.dp)
                     ) {
                         Text(
                             text = movie.title,
-                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onBackground
+                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
 
-                        if (movie.tagline.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(4.dp))
+                        if (movie.displayOverview.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = movie.tagline,
+                                text = movie.displayOverview,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -134,19 +140,21 @@ fun HeroFeaturedCarousel(
                                     onClick = { },
                                     label = { Text(genre, style = MaterialTheme.typography.labelSmall) },
                                     colors = AssistChipDefaults.assistChipColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
                                         labelColor = MaterialTheme.colorScheme.onSurface
                                     )
                                 )
                             }
-                            Text(
-                                text = "${movie.displayRating}  •  ${movie.displayYear}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (movie.displayRating.isNotEmpty()) {
+                                Text(
+                                    text = "${movie.displayRating}  •  ${movie.displayYear}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
@@ -175,7 +183,7 @@ fun HeroFeaturedCarousel(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp),
+                .padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             repeat(movies.size) { iteration ->
