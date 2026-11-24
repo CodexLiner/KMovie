@@ -3,7 +3,7 @@ package me.meenagopal24.kmovie
 import android.app.Application
 import me.meenagopal24.kmovie.core.network.KMovieNetwork
 import me.meenagopal24.kmovie.di.initKoin
-import me.meenagopal24.kmovie.domain.model.SessionManager
+import me.meenagopal24.kmovie.domain.store.SessionManager
 import me.meenagopal24.kmovie.network.TokenRefreshHandlerImpl
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext

@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import me.meenagopal24.kmovie.domain.model.Movie
+import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.see_all
 import org.jetbrains.compose.resources.stringResource
@@ -120,7 +120,7 @@ private fun MovieCardItem(
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "★ ${movie.voteAverage}",
+                        text = movie.displayRating,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -152,7 +152,7 @@ private fun MovieCardItem(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${movie.releaseDate} • ${movie.contentRating}",
+                    text = "${movie.displayYear} • ${movie.contentRating}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

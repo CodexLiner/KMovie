@@ -46,8 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.meenagopal24.kmovie.common.utils.ResponseResult
-import me.meenagopal24.kmovie.domain.model.CastMember
-import me.meenagopal24.kmovie.domain.model.Movie
+import me.meenagopal24.kmovie.domain.movie.models.CastMember
+import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
 import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
 import me.meenagopal24.kmovie.resources.Res
@@ -214,9 +214,11 @@ private fun MovieDetailsContent(
                 BadgeChip(text = movie.qualityBadge, isHighlight = true)
                 BadgeChip(text = movie.audioBadge)
                 BadgeChip(text = movie.contentRating)
-                BadgeChip(text = movie.runtime)
+                if (movie.formattedRuntime.isNotEmpty()) {
+                    BadgeChip(text = movie.formattedRuntime)
+                }
                 Text(
-                    text = "★ ${movie.voteAverage} (${movie.releaseDate})",
+                    text = "${movie.displayRating} (${movie.displayYear})",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -276,15 +278,15 @@ private fun MovieDetailsContent(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = movie.overview,
+                text = movie.displayOverview,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            if (movie.director.isNotEmpty()) {
+            if (!movie.director.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = stringResource(Res.string.director_prefix, movie.director),
+                    text = stringResource(Res.string.director_prefix, movie.director.orEmpty()),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface
                 )

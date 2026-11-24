@@ -55,14 +55,15 @@ fun HomeScreen(
                     }
                     is ResponseResult.Success -> {
                         val homeData = feed.data
+                        val heroItems = homeData.hero?.items.orEmpty()
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
                         ) {
-                            if (homeData.heroItems.isNotEmpty()) {
+                            if (heroItems.isNotEmpty()) {
                                 HeroFeaturedCarousel(
-                                    movies = homeData.heroItems,
+                                    movies = heroItems,
                                     onMovieClick = onMovieClick
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))

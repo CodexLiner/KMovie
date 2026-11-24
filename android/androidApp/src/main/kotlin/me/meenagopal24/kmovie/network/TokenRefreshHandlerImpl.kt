@@ -1,7 +1,7 @@
 package me.meenagopal24.kmovie.network
 
 import me.meenagopal24.kmovie.core.network.TokenRefreshHandler
-import me.meenagopal24.kmovie.domain.model.SessionManager
+import me.meenagopal24.kmovie.domain.store.SessionManager
 
 class TokenRefreshHandlerImpl(
     private val sessionManager: SessionManager

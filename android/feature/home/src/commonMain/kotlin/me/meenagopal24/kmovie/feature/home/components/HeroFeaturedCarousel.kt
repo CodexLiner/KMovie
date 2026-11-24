@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import me.meenagopal24.kmovie.domain.model.Movie
+import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.details
 import me.meenagopal24.kmovie.resources.watch_movie
@@ -126,7 +126,7 @@ fun HeroFeaturedCarousel(
                                 )
                             }
                             Text(
-                                text = "★ ${movie.voteAverage}  •  ${movie.releaseDate}",
+                                text = "★ ${movie.voteAverage}  •  ${movie.displayYear}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

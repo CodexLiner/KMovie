@@ -1,8 +1,8 @@
 package me.meenagopal24.kmovie.di
 
 import me.meenagopal24.kmovie.common.utils.utilsModule
-import me.meenagopal24.kmovie.data.movieDataModule
-import me.meenagopal24.kmovie.domain.movieDomainModule
+import me.meenagopal24.kmovie.data.movie.movieDataModule
+import me.meenagopal24.kmovie.domain.movie.movieDomainModule
 import me.meenagopal24.kmovie.feature.home.homeModule
 import org.koin.core.context.startKoin
 import org.koin.dsl.KoinAppDeclaration

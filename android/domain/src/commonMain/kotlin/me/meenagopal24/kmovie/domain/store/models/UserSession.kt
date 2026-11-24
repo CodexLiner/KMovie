@@ -1,4 +1,4 @@
-package me.meenagopal24.kmovie.domain.model
+package me.meenagopal24.kmovie.domain.store.models
 
 import kotlinx.serialization.Serializable
 

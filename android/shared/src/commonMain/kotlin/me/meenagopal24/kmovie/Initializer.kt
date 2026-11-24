@@ -5,7 +5,7 @@ import kotlinx.coroutines.runBlocking
 import me.meenagopal24.kmovie.core.network.KMovieNetwork
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.core.network.utils.mapHttpError
-import me.meenagopal24.kmovie.domain.model.SessionManager
+import me.meenagopal24.kmovie.domain.store.SessionManager
 
 object Initializer {
     private const val BASE_URL = "http://10.0.2.2:4000"

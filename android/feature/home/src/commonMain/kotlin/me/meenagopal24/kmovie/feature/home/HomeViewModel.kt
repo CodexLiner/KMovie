@@ -7,15 +7,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import me.meenagopal24.kmovie.common.utils.ResponseResult
-import me.meenagopal24.kmovie.domain.model.HomeFeed
-import me.meenagopal24.kmovie.domain.usecase.GetHomeFeedUseCase
+import me.meenagopal24.kmovie.domain.movie.models.HomeData
+import me.meenagopal24.kmovie.domain.movie.usecase.GetHomeFeedUseCase
 
 class HomeViewModel(
     private val getHomeFeedUseCase: GetHomeFeedUseCase
 ) : ViewModel() {
 
-    private val _homeFeedState = MutableStateFlow<ResponseResult<HomeFeed>>(ResponseResult.Loading)
-    val homeFeedState: StateFlow<ResponseResult<HomeFeed>> = _homeFeedState.asStateFlow()
+    private val _homeFeedState = MutableStateFlow<ResponseResult<HomeData>>(ResponseResult.Loading)
+    val homeFeedState: StateFlow<ResponseResult<HomeData>> = _homeFeedState.asStateFlow()
 
     init {
         loadHomeFeed()

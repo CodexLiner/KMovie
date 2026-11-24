@@ -7,9 +7,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import me.meenagopal24.kmovie.common.utils.ResponseResult
-import me.meenagopal24.kmovie.domain.model.Movie
-import me.meenagopal24.kmovie.domain.usecase.GetMovieDetailsUseCase
-import me.meenagopal24.kmovie.domain.usecase.GetPopularMoviesUseCase
+import me.meenagopal24.kmovie.domain.movie.models.Movie
+import me.meenagopal24.kmovie.domain.movie.usecase.GetHomeFeedUseCase
+import me.meenagopal24.kmovie.domain.movie.usecase.GetMovieDetailsUseCase
 
 data class MovieDetailsUiState(
     val movie: ResponseResult<Movie> = ResponseResult.Loading,
@@ -18,7 +18,7 @@ data class MovieDetailsUiState(
 
 class MovieDetailsViewModel(
     private val getMovieDetailsUseCase: GetMovieDetailsUseCase,
-    private val getPopularMoviesUseCase: GetPopularMoviesUseCase
+    private val getHomeFeedUseCase: GetHomeFeedUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MovieDetailsUiState())
@@ -28,11 +28,6 @@ class MovieDetailsViewModel(
         viewModelScope.launch {
             getMovieDetailsUseCase(movieId).collect { result ->
                 _uiState.value = _uiState.value.copy(movie = result)
-            }
-        }
-        viewModelScope.launch {
-            getPopularMoviesUseCase().collect { result ->
-                _uiState.value = _uiState.value.copy(recommendations = result)
             }
         }
     }

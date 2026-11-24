@@ -1,8 +1,9 @@
-package me.meenagopal24.kmovie.domain.model
+package me.meenagopal24.kmovie.domain.store
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import me.meenagopal24.kmovie.domain.store.models.UserSession
 
 class SessionManager {
     private val _userSession = MutableStateFlow<UserSession?>(null)

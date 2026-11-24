@@ -1,9 +1,9 @@
-package me.meenagopal24.kmovie.domain.usecase
+package me.meenagopal24.kmovie.domain.movie.usecase
 
 import kotlinx.coroutines.flow.Flow
 import me.meenagopal24.kmovie.common.utils.ResponseResult
-import me.meenagopal24.kmovie.domain.model.Movie
-import me.meenagopal24.kmovie.domain.repository.MovieRepository
+import me.meenagopal24.kmovie.domain.movie.models.Movie
+import me.meenagopal24.kmovie.domain.movie.repository.MovieRepository
 
 class GetMovieDetailsUseCase(
     private val movieRepository: MovieRepository
