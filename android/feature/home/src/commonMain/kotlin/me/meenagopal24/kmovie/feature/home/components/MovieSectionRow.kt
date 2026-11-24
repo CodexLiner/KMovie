@@ -46,7 +46,7 @@ fun MovieSectionRow(
 ) {
     if (movies.isEmpty()) return
 
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -56,19 +56,19 @@ fun MovieSectionRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onBackground
             )
             TextButton(onClick = { }) {
                 Text(
                     text = stringResource(Res.string.see_all),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -90,7 +90,7 @@ private fun MovieCardItem(
 
     Card(
         modifier = Modifier
-            .width(135.dp)
+            .width(130.dp)
             .clickable { onMovieClick(movie.id) },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
@@ -101,7 +101,7 @@ private fun MovieCardItem(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(190.dp)
+                    .height(180.dp)
                     .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
@@ -119,7 +119,7 @@ private fun MovieCardItem(
                     ) {
                         Text(
                             text = movie.title.take(1),
-                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -161,7 +161,7 @@ private fun MovieCardItem(
             Column(modifier = Modifier.padding(8.dp)) {
                 Text(
                     text = movie.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

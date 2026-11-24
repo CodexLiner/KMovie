@@ -24,7 +24,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -51,6 +50,7 @@ import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.CastMember
 import me.meenagopal24.kmovie.domain.movie.models.Movie
+import me.meenagopal24.kmovie.feature.home.components.MovieDetailsSkeleton
 import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
 import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
 import me.meenagopal24.kmovie.resources.Res
@@ -113,10 +113,7 @@ fun MovieDetailsScreen(
             ) {
                 when (val result = uiState.movie) {
                     is ResponseResult.Loading -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        MovieDetailsSkeleton()
                     }
 
                     is ResponseResult.Success -> {
