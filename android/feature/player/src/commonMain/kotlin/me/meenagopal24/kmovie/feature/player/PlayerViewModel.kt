@@ -332,6 +332,10 @@ class PlayerViewModel(
                     )
                 }
             }
+
+            is PlayerUiEvent.OnBufferingChanged -> {
+                _uiState.update { it.copy(isBuffering = event.isBuffering) }
+            }
         }
     }
 

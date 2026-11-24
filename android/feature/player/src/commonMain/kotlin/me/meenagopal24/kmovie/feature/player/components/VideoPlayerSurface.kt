@@ -16,6 +16,7 @@ expect fun VideoPlayerSurface(
     currentPositionMs: Long = 0L,
     seekToPositionMs: Long? = null,
     onSeekHandled: (() -> Unit)? = null,
+    onBufferingChanged: ((Boolean) -> Unit)? = null,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)? = null,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)? = null,
     modifier: Modifier = Modifier

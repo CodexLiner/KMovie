@@ -23,6 +23,7 @@ actual fun VideoPlayerSurface(
     currentPositionMs: Long,
     seekToPositionMs: Long?,
     onSeekHandled: (() -> Unit)?,
+    onBufferingChanged: ((Boolean) -> Unit)?,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)?,
     modifier: Modifier

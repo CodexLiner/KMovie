@@ -27,6 +27,7 @@ data class PlayerUiState(
     val videoUrl: String = "",
     val isSeries: Boolean = false,
     val isLoading: Boolean = true,
+    val isBuffering: Boolean = false,
     val isPlaying: Boolean = true,
     val isMuted: Boolean = false,
     val isLocked: Boolean = false,
@@ -83,6 +84,7 @@ sealed interface PlayerUiEvent {
     data object OnBackClick : PlayerUiEvent
     data class UpdateProgress(val currentMs: Long, val totalMs: Long) : PlayerUiEvent
     data object OnSeekHandled : PlayerUiEvent
+    data class OnBufferingChanged(val isBuffering: Boolean) : PlayerUiEvent
 }
 
 sealed interface PlayerUiEffect {

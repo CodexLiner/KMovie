@@ -58,6 +58,9 @@ fun PlayerScreen(
             onSeekHandled = {
                 viewModel.onEvent(PlayerUiEvent.OnSeekHandled)
             },
+            onBufferingChanged = { isBuffering ->
+                viewModel.onEvent(PlayerUiEvent.OnBufferingChanged(isBuffering))
+            },
             onProgressUpdate = { currentMs, totalMs ->
                 viewModel.onEvent(PlayerUiEvent.UpdateProgress(currentMs, totalMs))
             },

@@ -48,6 +48,7 @@ actual fun VideoPlayerSurface(
     currentPositionMs: Long,
     seekToPositionMs: Long?,
     onSeekHandled: (() -> Unit)?,
+    onBufferingChanged: ((Boolean) -> Unit)?,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)?,
     modifier: Modifier
@@ -98,6 +99,7 @@ actual fun VideoPlayerSurface(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                onBufferingChanged?.invoke(playbackState == Player.STATE_BUFFERING)
                 if (playbackState == Player.STATE_READY && exoPlayer.duration > 0) {
                     onProgressUpdate?.invoke(exoPlayer.currentPosition, exoPlayer.duration)
                 }
