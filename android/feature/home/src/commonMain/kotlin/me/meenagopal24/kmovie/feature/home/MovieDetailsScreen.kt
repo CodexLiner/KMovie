@@ -151,6 +151,7 @@ private fun MovieDetailsContent(
 ) {
     val movie = details.movie
     val backdropUrl = details.fullBackdropUrl(NetworkClientConfig.baseUrl)
+    val isInWatchlist = details.userState?.isInWatchlist ?: false
 
     Column(
         modifier = Modifier
@@ -223,7 +224,7 @@ private fun MovieDetailsContent(
                 )
             }
 
-            if (movie.genres.isNotEmpty()) {
+            if (movie.genres.isNotEmpty() || movie.categories.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     movie.genres.forEach { genre ->
@@ -233,6 +234,16 @@ private fun MovieDetailsContent(
                             colors = AssistChipDefaults.assistChipColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 labelColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        )
+                    }
+                    movie.categories.forEach { category ->
+                        AssistChip(
+                            onClick = { },
+                            label = { Text(category.name, style = MaterialTheme.typography.labelMedium) },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                labelColor = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         )
                     }
@@ -265,7 +276,7 @@ private fun MovieDetailsContent(
                     modifier = Modifier.height(48.dp),
                     shape = RoundedCornerShape(24.dp)
                 ) {
-                    Text(stringResource(Res.string.add_to_watchlist))
+                    Text(if (isInWatchlist) "✓ In Watchlist" else stringResource(Res.string.add_to_watchlist))
                 }
             }
 
@@ -284,13 +295,45 @@ private fun MovieDetailsContent(
                 )
             }
 
-            if (!movie.director.isNullOrEmpty()) {
+            if (!movie.director.isNullOrEmpty() || movie.writers.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = stringResource(Res.string.director_prefix, movie.director.orEmpty()),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                if (!movie.director.isNullOrEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.director_prefix, movie.director.orEmpty()),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                if (movie.writers.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Writers: ${movie.writers.joinToString(", ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            val audioLangs = details.media?.audioLanguages.orEmpty()
+            val subLangs = details.media?.subtitleLanguages.orEmpty()
+            if (audioLangs.isNotEmpty() || subLangs.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (audioLangs.isNotEmpty()) {
+                        Text(
+                            text = "Audio: ${audioLangs.joinToString(", ")}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (subLangs.isNotEmpty()) {
+                        Text(
+                            text = "Subtitles: ${subLangs.joinToString(", ")}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
 
             if (details.cast.isNotEmpty()) {
@@ -313,22 +356,22 @@ private fun MovieDetailsContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (details.similar.isNotEmpty()) {
+        if (details.sections.isNotEmpty()) {
+            details.sections.forEach { section ->
+                if (section.items.isNotEmpty()) {
+                    MovieSectionRow(
+                        title = section.title,
+                        movies = section.items,
+                        onMovieClick = onMovieClick
+                    )
+                }
+            }
+        } else if (details.similar.isNotEmpty()) {
             MovieSectionRow(
                 title = stringResource(Res.string.more_like_this),
                 movies = details.similar.filter { it.id != movie.id },
                 onMovieClick = onMovieClick
             )
-        }
-
-        details.sections.forEach { section ->
-            if (section.items.isNotEmpty()) {
-                MovieSectionRow(
-                    title = section.title,
-                    movies = section.items,
-                    onMovieClick = onMovieClick
-                )
-            }
         }
 
         Spacer(modifier = Modifier.height(32.dp))
