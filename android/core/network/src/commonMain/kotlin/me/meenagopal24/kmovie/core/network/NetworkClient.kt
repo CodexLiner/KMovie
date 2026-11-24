@@ -41,7 +41,7 @@ object KMovieNetwork {
 
                 install(Logging) {
                     logger = Logger.SIMPLE
-                    level = LogLevel.BODY
+                    level = LogLevel.ALL
                 }
             }.also { mKtorClient = it }
         }

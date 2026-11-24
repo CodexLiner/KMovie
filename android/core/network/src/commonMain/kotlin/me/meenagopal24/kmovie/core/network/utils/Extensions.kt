@@ -19,7 +19,7 @@ fun <T> executeNetworkCall(call: suspend () -> HttpResponse): Flow<ResponseResul
         val baseResponse = response.body<BaseResponse<T>>()
         if (baseResponse.data != null) {
             emit(ResponseResult.Success(baseResponse.data))
-        } else if (baseResponse.status) {
+        } else if (baseResponse.isSuccessful) {
             @Suppress("UNCHECKED_CAST")
             emit(ResponseResult.Success(Unit as T))
         } else {

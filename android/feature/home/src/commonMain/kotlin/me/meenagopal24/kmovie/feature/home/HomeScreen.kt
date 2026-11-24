@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -23,11 +24,6 @@ import me.meenagopal24.kmovie.feature.home.components.HeroFeaturedCarousel
 import me.meenagopal24.kmovie.feature.home.components.KMovieTopBar
 import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
 import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
-import me.meenagopal24.kmovie.resources.Res
-import me.meenagopal24.kmovie.resources.action_and_scifi
-import me.meenagopal24.kmovie.resources.popular_movies
-import me.meenagopal24.kmovie.resources.trending_now
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -35,7 +31,7 @@ fun HomeScreen(
     onMovieClick: (String) -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val state by viewModel.homeFeedState.collectAsStateWithLifecycle()
 
     KMovieTheme {
         Scaffold(
@@ -50,67 +46,55 @@ fun HomeScreen(
                     .padding(paddingValues)
                     .background(MaterialTheme.colorScheme.background)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    when (val featured = state.featuredMovies) {
-                        is ResponseResult.Success -> {
-                            HeroFeaturedCarousel(
-                                movies = featured.data,
-                                onMovieClick = onMovieClick
-                            )
-                        }
-                        is ResponseResult.Loading -> {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .height(250.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                when (val feed = state) {
+                    is ResponseResult.Loading -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    is ResponseResult.Success -> {
+                        val homeData = feed.data
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            if (homeData.heroItems.isNotEmpty()) {
+                                HeroFeaturedCarousel(
+                                    movies = homeData.heroItems,
+                                    onMovieClick = onMovieClick
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
                             }
+
+                            homeData.sections.forEach { section ->
+                                if (section.items.isNotEmpty()) {
+                                    MovieSectionRow(
+                                        title = section.title,
+                                        movies = section.items,
+                                        onMovieClick = onMovieClick
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(32.dp))
                         }
-                        else -> {}
                     }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    when (val trending = state.trendingMovies) {
-                        is ResponseResult.Success -> {
-                            MovieSectionRow(
-                                title = stringResource(Res.string.trending_now),
-                                movies = trending.data,
-                                onMovieClick = onMovieClick
-                            )
-                        }
-                        else -> {}
+                    is ResponseResult.Error -> {
+                        Text(
+                            text = feed.message,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
                     }
-
-                    when (val popular = state.popularMovies) {
-                        is ResponseResult.Success -> {
-                            MovieSectionRow(
-                                title = stringResource(Res.string.popular_movies),
-                                movies = popular.data,
-                                onMovieClick = onMovieClick
-                            )
-                        }
-                        else -> {}
+                    ResponseResult.NetworkError -> {
+                        Text(
+                            text = "Network connection failed",
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
                     }
-
-                    when (val popular = state.popularMovies) {
-                        is ResponseResult.Success -> {
-                            MovieSectionRow(
-                                title = stringResource(Res.string.action_and_scifi),
-                                movies = popular.data.reversed(),
-                                onMovieClick = onMovieClick
-                            )
-                        }
-                        else -> {}
-                    }
-
-                    Spacer(modifier = Modifier.height(32.dp))
                 }
             }
         }
