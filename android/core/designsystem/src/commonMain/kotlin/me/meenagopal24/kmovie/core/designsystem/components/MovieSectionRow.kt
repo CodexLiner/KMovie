@@ -33,16 +33,14 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.Movie
-import me.meenagopal24.kmovie.resources.Res
-import me.meenagopal24.kmovie.resources.see_all
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun MovieSectionRow(
     title: String,
     movies: List<Movie>,
     onMovieClick: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    seeAllText: String = "See All"
 ) {
     if (movies.isEmpty()) return
 
@@ -61,7 +59,7 @@ fun MovieSectionRow(
             )
             TextButton(onClick = { }) {
                 Text(
-                    text = stringResource(Res.string.see_all),
+                    text = seeAllText,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )

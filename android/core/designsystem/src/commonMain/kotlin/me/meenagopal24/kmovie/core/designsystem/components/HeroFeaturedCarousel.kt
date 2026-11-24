@@ -36,16 +36,14 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.Movie
-import me.meenagopal24.kmovie.resources.Res
-import me.meenagopal24.kmovie.resources.details
-import me.meenagopal24.kmovie.resources.watch_movie
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun HeroFeaturedCarousel(
     movies: List<Movie>,
     onMovieClick: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    watchText: String = "Watch Movie",
+    detailsText: String = "Details"
 ) {
     if (movies.isEmpty()) return
 
@@ -165,14 +163,14 @@ fun HeroFeaturedCarousel(
                                     contentColor = MaterialTheme.colorScheme.onPrimary
                                 )
                             ) {
-                                Text(stringResource(Res.string.watch_movie), fontWeight = FontWeight.Bold)
+                                Text(watchText, fontWeight = FontWeight.Bold)
                             }
 
                             OutlinedButton(
                                 onClick = { onMovieClick(movie.id) },
                                 shape = RoundedCornerShape(24.dp)
                             ) {
-                                Text(stringResource(Res.string.details))
+                                Text(detailsText)
                             }
                         }
                     }
