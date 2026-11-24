@@ -11,7 +11,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Pause
@@ -21,18 +24,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import me.meenagopal24.kmovie.core.designsystem.components.KMovieDropdownMenu
 import me.meenagopal24.kmovie.feature.player.AspectRatioMode
 import me.meenagopal24.kmovie.resources.Res
-import me.meenagopal24.kmovie.resources.aspect_ratio_title
 import me.meenagopal24.kmovie.resources.forward_15s
 import me.meenagopal24.kmovie.resources.play_or_pause
 import me.meenagopal24.kmovie.resources.rewind_15s
@@ -51,9 +48,21 @@ fun PlayerFloatingControlDock(
     onSelectAspectRatio: (AspectRatioMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showAspectRatioDropdown by remember { mutableStateOf(false) }
     val primaryColor = MaterialTheme.colorScheme.primary
-    val aspectRatioTitle = stringResource(Res.string.aspect_ratio_title)
+
+    val (aspectIcon, aspectDesc) = when (aspectRatioMode) {
+        AspectRatioMode.FIT -> Icons.Default.FitScreen to "Fit Screen"
+        AspectRatioMode.FILL -> Icons.Default.Fullscreen to "Fill Screen"
+        AspectRatioMode.CROP -> Icons.Default.Crop to "Crop / Zoom"
+        AspectRatioMode.STRETCH -> Icons.Default.AspectRatio to "Stretch"
+    }
+
+    val nextMode = when (aspectRatioMode) {
+        AspectRatioMode.FIT -> AspectRatioMode.FILL
+        AspectRatioMode.FILL -> AspectRatioMode.CROP
+        AspectRatioMode.CROP -> AspectRatioMode.STRETCH
+        AspectRatioMode.STRETCH -> AspectRatioMode.FIT
+    }
 
     Box(
         modifier = modifier
@@ -108,23 +117,12 @@ fun PlayerFloatingControlDock(
                 )
             }
 
-            Box {
-                IconButton(onClick = { showAspectRatioDropdown = true }) {
-                    Icon(
-                        imageVector = Icons.Default.AspectRatio,
-                        contentDescription = aspectRatioTitle,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                KMovieDropdownMenu(
-                    expanded = showAspectRatioDropdown,
-                    onDismissRequest = { showAspectRatioDropdown = false },
-                    items = AspectRatioMode.entries,
-                    selectedItem = aspectRatioMode,
-                    itemLabel = { it.label },
-                    onItemSelected = onSelectAspectRatio
+            IconButton(onClick = { onSelectAspectRatio(nextMode) }) {
+                Icon(
+                    imageVector = aspectIcon,
+                    contentDescription = aspectDesc,
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
