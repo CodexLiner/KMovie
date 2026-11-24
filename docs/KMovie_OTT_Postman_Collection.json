@@ -66,6 +66,11 @@
       "key": "keyId",
       "value": "test-key-id",
       "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -85,9 +90,15 @@
                   "    pm.expect(res.success).to.be.true;",
                   "    pm.expect(res.data.accessToken).to.be.a('string');",
                   "});",
-                  "if (res.success && res.data && res.data.accessToken) {",
-                  "    pm.collectionVariables.set('userToken', res.data.accessToken);",
-                  "    console.log('\u2705 Auto-saved userToken:', res.data.accessToken);",
+                  "if (res.success && res.data) {",
+                  "    if (res.data.accessToken) {",
+                  "        pm.collectionVariables.set('userToken', res.data.accessToken);",
+                  "        console.log('\u2705 Auto-saved userToken:', res.data.accessToken);",
+                  "    }",
+                  "    if (res.data.refreshToken) {",
+                  "        pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "        console.log('\u2705 Auto-saved refreshToken:', res.data.refreshToken);",
+                  "    }",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -166,6 +177,83 @@
               ]
             },
             "description": "Lists all active registered devices for the current subscriber with concurrency tracking."
+          }
+        },
+        {
+          "name": "4. Refresh User Access Token (Token Rotation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('Token Refreshed Successfully', () => {",
+                  "    pm.expect(res.success).to.be.true;",
+                  "    pm.expect(res.data.accessToken).to.be.a('string');",
+                  "    pm.expect(res.data.refreshToken).to.be.a('string');",
+                  "});",
+                  "if (res.success && res.data) {",
+                  "    if (res.data.accessToken) {",
+                  "        pm.collectionVariables.set('userToken', res.data.accessToken);",
+                  "        console.log('\u2705 Rotated userToken:', res.data.accessToken);",
+                  "    }",
+                  "    if (res.data.refreshToken) {",
+                  "        pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "        console.log('\u2705 Rotated refreshToken:', res.data.refreshToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\",\n  \"deviceId\": \"android_tv_living_room\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/token/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "token",
+                "refresh"
+              ]
+            },
+            "description": "Exchanges an active refresh token and device ID for a fresh access token and new rotated refresh token. Public endpoint (no Bearer header needed)."
+          }
+        },
+        {
+          "name": "5. User Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revokes the active refresh token and invalidates active session for the authenticated device."
           }
         }
       ]
