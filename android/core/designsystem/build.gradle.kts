@@ -41,7 +41,10 @@ kotlin {
             api(compose.materialIconsExtended)
             api(libs.compose.ui)
             api(libs.compose.components.resources)
+            api(libs.androidx.lifecycle.viewmodelCompose)
+            api(libs.androidx.lifecycle.runtimeCompose)
             api(libs.koinCompose)
+            api(libs.koinComposeViewModel)
             api(libs.coil.compose)
             api(libs.coil.network.ktor3)
         }

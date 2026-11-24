@@ -1,6 +1,7 @@
 package me.meenagopal24.kmovie.di
 
 import me.meenagopal24.kmovie.common.utils.utilsModule
+import me.meenagopal24.kmovie.core.designsystem.designSystemModule
 import me.meenagopal24.kmovie.data.auth.authDataModule
 import me.meenagopal24.kmovie.data.movie.movieDataModule
 import me.meenagopal24.kmovie.domain.auth.authDomainModule
@@ -13,6 +14,7 @@ import org.koin.dsl.KoinAppDeclaration
 
 val appModule = listOf(
     utilsModule,
+    designSystemModule,
     movieDomainModule,
     movieDataModule,
     authDomainModule,

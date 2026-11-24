@@ -42,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,9 +54,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
-import me.meenagopal24.kmovie.common.utils.GlobalUiManager
-import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.core.designsystem.GlobalAuthState
+import me.meenagopal24.kmovie.core.designsystem.GlobalAuthViewModel
 import me.meenagopal24.kmovie.core.designsystem.resources.Res
 import me.meenagopal24.kmovie.core.designsystem.resources.close
 import me.meenagopal24.kmovie.core.designsystem.resources.email_address
@@ -69,74 +67,53 @@ import me.meenagopal24.kmovie.core.designsystem.resources.sign_in_and_continue
 import me.meenagopal24.kmovie.core.designsystem.resources.sign_in_failed
 import me.meenagopal24.kmovie.core.designsystem.resources.sign_in_overlay_subtitle
 import me.meenagopal24.kmovie.core.designsystem.resources.signed_in_successfully
-import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
-import me.meenagopal24.kmovie.domain.auth.usecase.LoginUseCase
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun GlobalSignInOverlay(
     modifier: Modifier = Modifier,
-    globalUiManager: GlobalUiManager = koinInject(),
-    loginUseCase: LoginUseCase = koinInject()
+    viewModel: GlobalAuthViewModel = koinViewModel()
 ) {
-    val isVisible by globalUiManager.signInDialogState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val emailPasswordEmptyMsg = stringResource(Res.string.email_password_empty)
-    val signedInSuccessfullyMsg = stringResource(Res.string.signed_in_successfully)
-    val signInFailedMsg = stringResource(Res.string.sign_in_failed)
+    val emptyCredentialsMsg = stringResource(Res.string.email_password_empty)
+    val successMsg = stringResource(Res.string.signed_in_successfully)
+    val failedMsg = stringResource(Res.string.sign_in_failed)
     val networkErrorMsg = stringResource(Res.string.network_error)
 
+    GlobalSignInDialogContent(
+        uiState = uiState,
+        onEmailChanged = viewModel::onEmailChanged,
+        onPasswordChanged = viewModel::onPasswordChanged,
+        onDismiss = viewModel::dismissDialog,
+        onSubmit = {
+            viewModel.submitSignIn(
+                emptyCredentialsMsg = emptyCredentialsMsg,
+                successMsg = successMsg,
+                failedMsg = failedMsg,
+                networkErrorMsg = networkErrorMsg
+            )
+        },
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun GlobalSignInDialogContent(
+    uiState: GlobalAuthState,
+    onEmailChanged: (String) -> Unit,
+    onPasswordChanged: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     AnimatedVisibility(
-        visible = isVisible,
+        visible = uiState.isVisible,
         enter = fadeIn() + scaleIn(),
         exit = fadeOut() + scaleOut()
     ) {
-        var email by remember { mutableStateOf("viewer@kmovie.com") }
-        var password by remember { mutableStateOf("ViewerSecret123!") }
         var passwordVisible by remember { mutableStateOf(false) }
-        var isSigningIn by remember { mutableStateOf(false) }
-        var errorMessage by remember { mutableStateOf<String?>(null) }
-
-        val scope = rememberCoroutineScope()
-
-        fun performSignIn() {
-            val cleanEmail = email.trim()
-            val cleanPassword = password
-
-            if (cleanEmail.isBlank() || cleanPassword.isBlank()) {
-                errorMessage = emailPasswordEmptyMsg
-                return
-            }
-
-            scope.launch {
-                isSigningIn = true
-                errorMessage = null
-                loginUseCase(LoginRequest(email = cleanEmail, password = cleanPassword)).collect { result ->
-                    when (result) {
-                        is ResponseResult.Loading -> {
-                            isSigningIn = true
-                        }
-                        is ResponseResult.Success -> {
-                            isSigningIn = false
-                            email = ""
-                            password = ""
-                            errorMessage = null
-                            globalUiManager.showToast(signedInSuccessfullyMsg)
-                            globalUiManager.notifyAuthSuccess()
-                        }
-                        is ResponseResult.Error -> {
-                            isSigningIn = false
-                            errorMessage = result.message.ifEmpty { signInFailedMsg }
-                        }
-                        ResponseResult.NetworkError -> {
-                            isSigningIn = false
-                            errorMessage = networkErrorMsg
-                        }
-                    }
-                }
-            }
-        }
 
         Box(
             modifier = modifier
@@ -170,7 +147,7 @@ fun GlobalSignInOverlay(
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        IconButton(onClick = { globalUiManager.hideSignInDialog() }) {
+                        IconButton(onClick = onDismiss) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = stringResource(Res.string.close),
@@ -191,11 +168,8 @@ fun GlobalSignInOverlay(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     OutlinedTextField(
-                        value = email,
-                        onValueChange = {
-                            email = it
-                            errorMessage = null
-                        },
+                        value = uiState.email,
+                        onValueChange = onEmailChanged,
                         label = { Text(stringResource(Res.string.email_address)) },
                         leadingIcon = {
                             Icon(
@@ -219,11 +193,8 @@ fun GlobalSignInOverlay(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     OutlinedTextField(
-                        value = password,
-                        onValueChange = {
-                            password = it
-                            errorMessage = null
-                        },
+                        value = uiState.password,
+                        onValueChange = onPasswordChanged,
                         label = { Text(stringResource(Res.string.password)) },
                         leadingIcon = {
                             Icon(
@@ -248,7 +219,7 @@ fun GlobalSignInOverlay(
                             imeAction = ImeAction.Done
                         ),
                         keyboardActions = KeyboardActions(
-                            onDone = { performSignIn() }
+                            onDone = { onSubmit() }
                         ),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -257,10 +228,10 @@ fun GlobalSignInOverlay(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    if (errorMessage != null) {
+                    if (uiState.errorMessage != null) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = errorMessage.orEmpty(),
+                            text = uiState.errorMessage,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
@@ -271,8 +242,8 @@ fun GlobalSignInOverlay(
                     Spacer(modifier = Modifier.height(24.dp))
 
                     Button(
-                        onClick = { performSignIn() },
-                        enabled = !isSigningIn,
+                        onClick = onSubmit,
+                        enabled = !uiState.isSigningIn,
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -282,7 +253,7 @@ fun GlobalSignInOverlay(
                             .fillMaxWidth()
                             .height(48.dp)
                     ) {
-                        if (isSigningIn) {
+                        if (uiState.isSigningIn) {
                             CircularProgressIndicator(
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(20.dp)
