@@ -403,7 +403,7 @@ private fun MovieDetailsTechnicalSpecsCard(
     modifier: Modifier = Modifier
 ) {
     val audioLangs = media.audioLanguages.map { it.label.ifEmpty { it.code } }
-    val subLangs = media.subtitleLanguages
+    val subLangs = media.subtitleLanguages.map { it.label.ifEmpty { it.code } }
     val qualities = media.streamingQualities
 
     if (audioLangs.isEmpty() && subLangs.isEmpty() && qualities.isEmpty()) return
