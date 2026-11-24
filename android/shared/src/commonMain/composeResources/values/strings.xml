@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">KMOVIE</string>
-    <string name="watch_movie">▶ Watch Movie</string>
-    <string name="play_movie">▶ Play Movie</string>
+    <string name="watch_movie">Watch Movie</string>
+    <string name="play_movie">Play Movie</string>
     <string name="details">Details</string>
     <string name="see_all">See All</string>
     <string name="trending_now">Trending Now</string>
@@ -10,10 +10,36 @@
     <string name="more_like_this">More Like This</string>
     <string name="overview">Overview</string>
     <string name="director_prefix">Director: %1$s</string>
+    <string name="writers_prefix">Writers: %1$s</string>
+    <string name="audio_prefix">Audio: %1$s</string>
+    <string name="subtitles_prefix">Subtitles: %1$s</string>
+    <string name="qualities_prefix">Qualities: %1$s</string>
     <string name="cast_and_crew">Cast &amp; Crew</string>
     <string name="add_to_watchlist">+ Watchlist</string>
-    <string name="back">← Back</string>
+    <string name="in_watchlist">✓ In Watchlist</string>
+    <string name="added_to_watchlist">Added to Watchlist</string>
+    <string name="removed_from_watchlist">Removed from Watchlist</string>
+    <string name="back">Back</string>
     <string name="network_error">Network connection failed</string>
     <string name="default_error">Something went wrong</string>
     <string name="movie_details">Movie Details</string>
+    <string name="episodes">Episodes</string>
+    <string name="playback_speed">Playback Speed</string>
+    <string name="audio_and_subtitles">Audio &amp; Subtitles</string>
+    <string name="audio_language">AUDIO LANGUAGE</string>
+    <string name="subtitles">SUBTITLES</string>
+    <string name="player_settings">Player Settings</string>
+    <string name="streaming_quality">Streaming Quality: %1$s</string>
+    <string name="aspect_ratio_label">Aspect Ratio: %1$s</string>
+    <string name="done">Done</string>
+    <string name="retry">Retry</string>
+    <string name="oops">Oops!</string>
+    <string name="screenshot_captured">Screenshot captured to Gallery</string>
+    <string name="starting_playback">Starting playback...</string>
+    <string name="speed_normal">1.0x (Normal)</string>
+    <string name="speed_format">%1$sx</string>
+    <string name="speed_toast">Speed set to %1$sx</string>
+    <string name="aspect_ratio_toast">Aspect ratio: %1$s</string>
+    <string name="failed_to_load_content">Failed to load content</string>
+    <string name="failed_to_load_details">Failed to load movie details</string>
 </resources>
