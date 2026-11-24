@@ -10,9 +10,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,12 +70,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +117,7 @@ import me.meenagopal24.kmovie.resources.subtitles_off
 import me.meenagopal24.kmovie.resources.unlock_controls
 import me.meenagopal24.kmovie.resources.unmute
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -129,7 +140,12 @@ fun CustomOttPlayerControls(
     var isDraggingVertical by remember { mutableStateOf(false) }
     var isLeftDragArea by remember { mutableStateOf(false) }
 
+    val focusRequester = remember { FocusRequester() }
     val isAnyOverlayActive = showBrightnessOverlay || showVolumeOverlay || doubleTapFeedback != null
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
 
     LaunchedEffect(doubleTapFeedback) {
         if (doubleTapFeedback != null) {
@@ -152,50 +168,41 @@ fun CustomOttPlayerControls(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.type == KeyEventType.KeyDown) {
+                    when (keyEvent.key) {
+                        Key.VolumeUp -> {
+                            showBrightnessOverlay = false
+                            doubleTapFeedback = null
+                            volumeLevel = (volumeLevel + 0.05f).coerceIn(0.0f, 1.0f)
+                            showVolumeOverlay = true
+                            onVolumeChange(volumeLevel)
+                            true
+                        }
+                        Key.VolumeDown -> {
+                            showBrightnessOverlay = false
+                            doubleTapFeedback = null
+                            volumeLevel = (volumeLevel - 0.05f).coerceIn(0.0f, 1.0f)
+                            showVolumeOverlay = true
+                            onVolumeChange(volumeLevel)
+                            true
+                        }
+                        else -> false
+                    }
+                } else false
+            }
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(uiState.isLocked) {
-                    if (!uiState.isLocked) {
-                        detectVerticalDragGestures(
-                            onDragStart = { offset ->
-                                isDraggingVertical = true
-                                isLeftDragArea = offset.x < (size.width / 2)
-                                doubleTapFeedback = null
-                                if (isLeftDragArea) {
-                                    showVolumeOverlay = false
-                                } else {
-                                    showBrightnessOverlay = false
-                                }
-                            },
-                            onDragEnd = {
-                                isDraggingVertical = false
-                            },
-                            onDragCancel = {
-                                isDraggingVertical = false
-                            },
-                            onVerticalDrag = { change, dragAmount ->
-                                change.consume()
-                                val height = size.height.toFloat()
-                                if (height > 0) {
-                                    val delta = -dragAmount / height
-                                    if (isLeftDragArea) {
-                                        brightnessLevel = (brightnessLevel + delta).coerceIn(0.01f, 1.0f)
-                                        showBrightnessOverlay = true
-                                        onBrightnessChange(brightnessLevel)
-                                    } else {
-                                        volumeLevel = (volumeLevel + delta).coerceIn(0.0f, 1.0f)
-                                        showVolumeOverlay = true
-                                        onVolumeChange(volumeLevel)
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-                .pointerInput(uiState.isLocked) {
-                    detectTapGestures(
+                    detectPlayerTouch(
+                        isLocked = uiState.isLocked,
                         onTap = {
                             if (!isAnyOverlayActive) {
                                 onEvent(PlayerUiEvent.ToggleControls)
@@ -214,6 +221,34 @@ fun CustomOttPlayerControls(
                                     doubleTapFeedback = DoubleTapFeedback.Forward
                                 }
                             }
+                        },
+                        onVerticalDragStart = { offset ->
+                            isDraggingVertical = true
+                            isLeftDragArea = offset.x < (size.width / 2)
+                            doubleTapFeedback = null
+                            if (isLeftDragArea) {
+                                showVolumeOverlay = false
+                            } else {
+                                showBrightnessOverlay = false
+                            }
+                        },
+                        onVerticalDrag = { deltaAmount ->
+                            val height = size.height.toFloat()
+                            if (height > 0) {
+                                val delta = -deltaAmount / height
+                                if (isLeftDragArea) {
+                                    brightnessLevel = (brightnessLevel + delta).coerceIn(0.01f, 1.0f)
+                                    showBrightnessOverlay = true
+                                    onBrightnessChange(brightnessLevel)
+                                } else {
+                                    volumeLevel = (volumeLevel + delta).coerceIn(0.0f, 1.0f)
+                                    showVolumeOverlay = true
+                                    onVolumeChange(volumeLevel)
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            isDraggingVertical = false
                         }
                     )
                 }
@@ -318,7 +353,7 @@ fun CustomOttPlayerControls(
                     )
                 }
             }
-            return
+            return@Box
         }
 
         AnimatedVisibility(
@@ -399,6 +434,67 @@ fun CustomOttPlayerControls(
                 uiState = uiState,
                 onEvent = onEvent
             )
+        }
+    }
+}
+
+private suspend fun PointerInputScope.detectPlayerTouch(
+    isLocked: Boolean,
+    onTap: () -> Unit,
+    onDoubleTap: (Offset) -> Unit,
+    onVerticalDragStart: (Offset) -> Unit,
+    onVerticalDrag: (dragAmount: Float) -> Unit,
+    onDragEnd: () -> Unit
+) {
+    var lastTapTime = 0L
+    var lastTapOffset = Offset.Zero
+
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val pointerId = down.id
+        val downPosition = down.position
+        var isDrag = false
+
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+
+            if (!change.pressed) {
+                if (isDrag) {
+                    onDragEnd()
+                } else {
+                    val now = change.uptimeMillis
+                    val timeSinceLastTap = now - lastTapTime
+                    val distanceSinceLastTap = (change.position - lastTapOffset).getDistance()
+
+                    if (timeSinceLastTap < 350L && distanceSinceLastTap < 120f) {
+                        lastTapTime = 0L
+                        onDoubleTap(change.position)
+                    } else {
+                        lastTapTime = now
+                        lastTapOffset = change.position
+                        onTap()
+                    }
+                }
+                break
+            } else {
+                val dragDistanceY = change.position.y - downPosition.y
+                val dragDistanceX = change.position.x - downPosition.x
+                val touchSlop = viewConfiguration.touchSlop
+
+                if (!isDrag && !isLocked) {
+                    if (abs(dragDistanceY) > touchSlop && abs(dragDistanceY) > abs(dragDistanceX)) {
+                        isDrag = true
+                        onVerticalDragStart(downPosition)
+                    }
+                }
+
+                if (isDrag) {
+                    change.consume()
+                    val deltaY = change.position.y - change.previousPosition.y
+                    onVerticalDrag(deltaY)
+                }
+            }
         }
     }
 }
