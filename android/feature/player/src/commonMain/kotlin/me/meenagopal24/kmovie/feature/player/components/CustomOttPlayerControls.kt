@@ -45,15 +45,11 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -73,16 +69,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import me.meenagopal24.kmovie.core.designsystem.components.KMovieDropdownMenu
 import me.meenagopal24.kmovie.feature.player.AspectRatioMode
 import me.meenagopal24.kmovie.feature.player.PlayerSheet
 import me.meenagopal24.kmovie.feature.player.PlayerUiEvent
 import me.meenagopal24.kmovie.feature.player.PlayerUiState
 import me.meenagopal24.kmovie.resources.Res
-import me.meenagopal24.kmovie.resources.audio_and_subtitles
-import me.meenagopal24.kmovie.resources.audio_language
 import me.meenagopal24.kmovie.resources.audio_track
 import me.meenagopal24.kmovie.resources.back
-import me.meenagopal24.kmovie.resources.done
 import me.meenagopal24.kmovie.resources.episodes
 import me.meenagopal24.kmovie.resources.forward_15s
 import me.meenagopal24.kmovie.resources.forward_15s_label
@@ -92,9 +86,6 @@ import me.meenagopal24.kmovie.resources.playback_speed
 import me.meenagopal24.kmovie.resources.player_settings
 import me.meenagopal24.kmovie.resources.rewind_15s
 import me.meenagopal24.kmovie.resources.rewind_15s_label
-import me.meenagopal24.kmovie.resources.speed_format
-import me.meenagopal24.kmovie.resources.speed_normal
-import me.meenagopal24.kmovie.resources.streaming_quality
 import me.meenagopal24.kmovie.resources.subtitles
 import me.meenagopal24.kmovie.resources.unlock_controls
 import me.meenagopal24.kmovie.resources.unmute
@@ -236,11 +227,18 @@ fun CustomOttPlayerControls(
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
 
-                // Right Quick Action Column
+                // Right Quick Action Column (Audio, CC Subtitles, Speed, Settings via Dropdown Menus)
                 PlayerRightActionColumn(
-                    onAudioSubClick = { onEvent(PlayerUiEvent.OpenSheet(PlayerSheet.AUDIO_SUBTITLES)) },
-                    onSpeedClick = { onEvent(PlayerUiEvent.OpenSheet(PlayerSheet.SPEED)) },
-                    onSettingsClick = { onEvent(PlayerUiEvent.OpenSheet(PlayerSheet.SETTINGS)) },
+                    availableAudioTracks = uiState.availableAudioTracks,
+                    selectedAudioTrack = uiState.selectedAudioTrack,
+                    onSelectAudioTrack = { track -> onEvent(PlayerUiEvent.SelectAudioTrack(track)) },
+                    availableSubtitleTracks = uiState.availableSubtitleTracks,
+                    selectedSubtitleTrack = uiState.selectedSubtitleTrack,
+                    onSelectSubtitleTrack = { track -> onEvent(PlayerUiEvent.SelectSubtitleTrack(track)) },
+                    currentSpeed = uiState.playbackSpeed,
+                    onSelectSpeed = { speed -> onEvent(PlayerUiEvent.SetPlaybackSpeed(speed)) },
+                    availableQualities = uiState.availableQualities,
+                    onSelectQuality = { },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = 16.dp)
@@ -254,7 +252,7 @@ fun CustomOttPlayerControls(
                         .padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Smooth Timeline Slider & Timestamps
+                    // Smooth Gradient Timeline Slider & Timestamps
                     PlayerTimelineBar(
                         currentPosMs = uiState.currentPositionMs,
                         totalDurationMs = uiState.totalDurationMs,
@@ -280,7 +278,7 @@ fun CustomOttPlayerControls(
             }
         }
 
-        // Bottom Sheets for OTT Features
+        // Bottom Sheets for OTT Features (e.g. Episodes List)
         uiState.activeSheet?.let { sheet ->
             PlayerBottomSheet(
                 sheet = sheet,
@@ -366,49 +364,107 @@ private fun PlayerTopBar(
 
 @Composable
 private fun PlayerRightActionColumn(
-    onAudioSubClick: () -> Unit,
-    onSpeedClick: () -> Unit,
-    onSettingsClick: () -> Unit,
+    availableAudioTracks: List<String>,
+    selectedAudioTrack: String,
+    onSelectAudioTrack: (String) -> Unit,
+    availableSubtitleTracks: List<String>,
+    selectedSubtitleTrack: String,
+    onSelectSubtitleTrack: (String) -> Unit,
+    currentSpeed: Float,
+    onSelectSpeed: (Float) -> Unit,
+    availableQualities: List<String>,
+    onSelectQuality: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showAudioDropdown by remember { mutableStateOf(false) }
+    var showSubtitlesDropdown by remember { mutableStateOf(false) }
+    var showSpeedDropdown by remember { mutableStateOf(false) }
+    var showSettingsDropdown by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        IconButton(onClick = onAudioSubClick) {
-            Icon(
-                imageVector = Icons.Default.Audiotrack,
-                contentDescription = stringResource(Res.string.audio_track),
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(24.dp)
+        // Audio Track Dropdown
+        Box {
+            IconButton(onClick = { showAudioDropdown = true }) {
+                Icon(
+                    imageVector = Icons.Default.Audiotrack,
+                    contentDescription = stringResource(Res.string.audio_track),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            KMovieDropdownMenu(
+                expanded = showAudioDropdown,
+                onDismissRequest = { showAudioDropdown = false },
+                items = availableAudioTracks.ifEmpty { listOf("Default Audio") },
+                selectedItem = selectedAudioTrack,
+                itemLabel = { it },
+                onItemSelected = onSelectAudioTrack
             )
         }
 
-        IconButton(onClick = onAudioSubClick) {
-            Icon(
-                imageVector = Icons.Default.Subtitles,
-                contentDescription = stringResource(Res.string.subtitles),
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(24.dp)
+        // Subtitles / CC Dropdown
+        Box {
+            IconButton(onClick = { showSubtitlesDropdown = true }) {
+                Icon(
+                    imageVector = Icons.Default.Subtitles,
+                    contentDescription = stringResource(Res.string.subtitles),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            KMovieDropdownMenu(
+                expanded = showSubtitlesDropdown,
+                onDismissRequest = { showSubtitlesDropdown = false },
+                items = availableSubtitleTracks.ifEmpty { listOf("Off", "English [CC]") },
+                selectedItem = selectedSubtitleTrack,
+                itemLabel = { it },
+                onItemSelected = onSelectSubtitleTrack
             )
         }
 
-        IconButton(onClick = onSpeedClick) {
-            Icon(
-                imageVector = Icons.Default.Speed,
-                contentDescription = stringResource(Res.string.playback_speed),
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(24.dp)
+        // Playback Speed Dropdown
+        Box {
+            IconButton(onClick = { showSpeedDropdown = true }) {
+                Icon(
+                    imageVector = Icons.Default.Speed,
+                    contentDescription = stringResource(Res.string.playback_speed),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            val speedOptions = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+            KMovieDropdownMenu(
+                expanded = showSpeedDropdown,
+                onDismissRequest = { showSpeedDropdown = false },
+                items = speedOptions,
+                selectedItem = currentSpeed,
+                itemLabel = { if (it == 1.0f) "1.0x (Normal)" else "${it}x" },
+                onItemSelected = onSelectSpeed
             )
         }
 
-        IconButton(onClick = onSettingsClick) {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = stringResource(Res.string.player_settings),
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(24.dp)
+        // Settings / Quality Dropdown
+        Box {
+            IconButton(onClick = { showSettingsDropdown = true }) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = stringResource(Res.string.player_settings),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            val qualityOptions = availableQualities.ifEmpty { listOf("Auto (1080p)", "720p", "480p") }
+            KMovieDropdownMenu(
+                expanded = showSettingsDropdown,
+                onDismissRequest = { showSettingsDropdown = false },
+                items = qualityOptions,
+                selectedItem = qualityOptions.firstOrNull(),
+                itemLabel = { "Quality: $it" },
+                onItemSelected = onSelectQuality
             )
         }
     }
@@ -427,6 +483,7 @@ private fun PlayerTimelineBar(
     var scrubPosMs by remember { mutableStateOf(0f) }
 
     val activeValue = if (isScrubbing) scrubPosMs else currentPosMs.toFloat()
+    val totalRange = totalDurationMs.toFloat().coerceAtLeast(1f)
     val primaryColor = MaterialTheme.colorScheme.primary
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -440,11 +497,11 @@ private fun PlayerTimelineBar(
                 onSeek(scrubPosMs.toLong())
                 isScrubbing = false
             },
-            valueRange = 0f..totalDurationMs.toFloat().coerceAtLeast(1f),
+            valueRange = 0f..totalRange,
             colors = SliderDefaults.colors(
                 thumbColor = primaryColor,
                 activeTrackColor = primaryColor,
-                inactiveTrackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                inactiveTrackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f)
             ),
             modifier = Modifier.fillMaxWidth()
         )
@@ -549,27 +606,14 @@ private fun PlayerFloatingControlDock(
                     )
                 }
 
-                DropdownMenu(
+                KMovieDropdownMenu(
                     expanded = showAspectRatioDropdown,
                     onDismissRequest = { showAspectRatioDropdown = false },
-                    modifier = Modifier.background(MaterialTheme.colorScheme.surface)
-                ) {
-                    AspectRatioMode.entries.forEach { mode ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = mode.label,
-                                    fontWeight = if (mode == aspectRatioMode) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (mode == aspectRatioMode) primaryColor else MaterialTheme.colorScheme.onSurface
-                                )
-                            },
-                            onClick = {
-                                showAspectRatioDropdown = false
-                                onSelectAspectRatio(mode)
-                            }
-                        )
-                    }
-                }
+                    items = AspectRatioMode.entries,
+                    selectedItem = aspectRatioMode,
+                    itemLabel = { it.label },
+                    onItemSelected = onSelectAspectRatio
+                )
             }
         }
     }
@@ -639,126 +683,6 @@ private fun PlayerBottomSheet(
                         }
                     }
                 }
-
-                PlayerSheet.SPEED -> {
-                    Text(
-                        text = stringResource(Res.string.playback_speed),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    val speeds = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
-                    speeds.forEach { speed ->
-                        val label = if (speed == 1.0f) stringResource(Res.string.speed_normal) else stringResource(Res.string.speed_format, speed.toString())
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onEvent(PlayerUiEvent.SetPlaybackSpeed(speed)) }
-                                .padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = uiState.playbackSpeed == speed,
-                                onClick = { onEvent(PlayerUiEvent.SetPlaybackSpeed(speed)) },
-                                colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-
-                PlayerSheet.AUDIO_SUBTITLES -> {
-                    Text(
-                        text = stringResource(Res.string.audio_and_subtitles),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    if (uiState.availableAudioTracks.isNotEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.audio_language),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        uiState.availableAudioTracks.forEach { track ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onEvent(PlayerUiEvent.SelectAudioTrack(track)) }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = uiState.selectedAudioTrack == track,
-                                    onClick = { onEvent(PlayerUiEvent.SelectAudioTrack(track)) },
-                                    colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(text = track, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-
-                    if (uiState.availableSubtitleTracks.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(Res.string.subtitles),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        uiState.availableSubtitleTracks.forEach { sub ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onEvent(PlayerUiEvent.SelectSubtitleTrack(sub)) }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = uiState.selectedSubtitleTrack == sub,
-                                    onClick = { onEvent(PlayerUiEvent.SelectSubtitleTrack(sub)) },
-                                    colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(text = sub, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                }
-
-                PlayerSheet.SETTINGS -> {
-                    Text(
-                        text = stringResource(Res.string.player_settings),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    val quality = uiState.availableQualities.firstOrNull() ?: "Auto"
-                    Text(
-                        text = stringResource(Res.string.streaming_quality, quality),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Aspect Ratio: ${uiState.aspectRatioMode.label}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    TextButton(
-                        onClick = { onEvent(PlayerUiEvent.CloseSheet) },
-                        modifier = Modifier.align(Alignment.End)
-                    ) {
-                        Text(stringResource(Res.string.done))
-                    }
-                }
-
                 else -> {}
             }
         }
