@@ -11,6 +11,6 @@ class MovieRemoteDataSource(
     private val httpClient: HttpClient
 ) {
     fun fetchHomeData(): Flow<ResponseResult<HomeData>> = executeNetworkCall {
-        httpClient.get("/home")
+        httpClient.get("home")
     }
 }

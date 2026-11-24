@@ -23,7 +23,11 @@ object KMovieNetwork {
         get() {
             return mKtorClient ?: HttpClient {
                 defaultRequest {
-                    url(NetworkClientConfig.baseUrl)
+                    val base = NetworkClientConfig.baseUrl
+                    val formattedBaseUrl = if (base.isNotEmpty() && !base.endsWith("/")) "$base/" else base
+                    if (formattedBaseUrl.isNotEmpty()) {
+                        url(formattedBaseUrl)
+                    }
                     NetworkClientConfig.getMainHeaders().forEach { (key, value) ->
                         header(key, value)
                     }
