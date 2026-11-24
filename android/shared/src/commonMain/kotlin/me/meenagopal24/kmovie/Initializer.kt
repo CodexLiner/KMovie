@@ -8,8 +8,8 @@ import me.meenagopal24.kmovie.core.network.utils.mapHttpError
 import me.meenagopal24.kmovie.domain.model.SessionManager
 
 object Initializer {
-    private const val BASE_URL = "https://api.themoviedb.org/3"
-    var defaultAuthToken: String = "eyJhbGciOiJIUzI1NiJ9.demo_token"
+    private const val BASE_URL = "http://10.0.2.2:4000"
+    var defaultAuthToken: String = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI4OTA5YmUwMi1kOTgwLTQ5N2UtODNkMS1mNTdlNWU2YzJlYWEiLCJlbWFpbCI6InZpZXdlckBrbW92aWUuY29tIiwidHlwZSI6IlVTRVIiLCJpc1ByZW1pdW0iOnRydWUsImRldmljZUlkIjoiYW5kcm9pZF90dl9saXZpbmdfcm9vbSIsImlhdCI6MTc5NTUwNjgzNCwiZXhwIjoxNzk1NTA3NzM0fQ.nxCHx6aKOnkEzDLlPaAGpDF8U9kzxZgnS59ciDF8kh4"
 
     fun initNetwork(sessionManager: SessionManager? = null) {
         NetworkClientConfig.baseUrl = BASE_URL

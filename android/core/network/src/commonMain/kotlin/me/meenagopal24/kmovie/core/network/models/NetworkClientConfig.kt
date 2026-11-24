@@ -7,7 +7,7 @@ import io.ktor.http.append
 import kotlinx.serialization.json.Json
 
 object NetworkClientConfig {
-    var baseUrl: String = "https://api.themoviedb.org/3"
+    var baseUrl: String = "http://10.0.2.2:4000"
 
     var jsonConfig: Json = Json {
         prettyPrint = false
