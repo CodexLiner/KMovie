@@ -41,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,7 +48,7 @@ import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.CastMember
-import me.meenagopal24.kmovie.domain.movie.models.Movie
+import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.feature.home.components.MovieDetailsSkeleton
 import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
 import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
@@ -111,16 +110,15 @@ fun MovieDetailsScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                when (val result = uiState.movie) {
+                when (val result = uiState.movieDetails) {
                     is ResponseResult.Loading -> {
                         MovieDetailsSkeleton()
                     }
 
                     is ResponseResult.Success -> {
-                        val movie = result.data
+                        val details = result.data
                         MovieDetailsContent(
-                            movie = movie,
-                            recommendations = uiState.recommendations,
+                            details = details,
                             onMovieClick = onMovieClick
                         )
                     }
@@ -148,11 +146,11 @@ fun MovieDetailsScreen(
 
 @Composable
 private fun MovieDetailsContent(
-    movie: Movie,
-    recommendations: ResponseResult<List<Movie>>,
+    details: MovieDetailsData,
     onMovieClick: (String) -> Unit
 ) {
-    val backdropUrl = movie.fullBackdropUrl(NetworkClientConfig.baseUrl)
+    val movie = details.movie
+    val backdropUrl = details.fullBackdropUrl(NetworkClientConfig.baseUrl)
 
     Column(
         modifier = Modifier
@@ -206,46 +204,38 @@ private fun MovieDetailsContent(
                 color = MaterialTheme.colorScheme.onBackground
             )
 
-            if (movie.tagline.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = movie.tagline,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                BadgeChip(text = movie.qualityBadge, isHighlight = true)
-                BadgeChip(text = movie.audioBadge)
-                BadgeChip(text = movie.contentRating)
-                if (movie.formattedRuntime.isNotEmpty()) {
-                    BadgeChip(text = movie.formattedRuntime)
+                BadgeChip(text = details.qualityBadge, isHighlight = true)
+                BadgeChip(text = details.audioBadge)
+                BadgeChip(text = details.contentRating)
+                if (details.formattedRuntime.isNotEmpty()) {
+                    BadgeChip(text = details.formattedRuntime)
                 }
                 Text(
-                    text = "${movie.displayRating} (${movie.displayYear})",
+                    text = "${details.displayRating} (${details.displayYear})",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                movie.genres.forEach { genre ->
-                    AssistChip(
-                        onClick = { },
-                        label = { Text(genre, style = MaterialTheme.typography.labelMedium) },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            labelColor = MaterialTheme.colorScheme.onSurface
+            if (movie.genres.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    movie.genres.forEach { genre ->
+                        AssistChip(
+                            onClick = { },
+                            label = { Text(genre.name, style = MaterialTheme.typography.labelMedium) },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                labelColor = MaterialTheme.colorScheme.onSurface
+                            )
                         )
-                    )
+                    }
                 }
             }
 
@@ -279,19 +269,20 @@ private fun MovieDetailsContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = stringResource(Res.string.overview),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = movie.displayOverview,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (!movie.overview.isNullOrEmpty()) {
+                Spacer(modifier = Modifier.height(20.dp))
+                Text(
+                    text = stringResource(Res.string.overview),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = movie.overview.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             if (!movie.director.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -302,18 +293,18 @@ private fun MovieDetailsContent(
                 )
             }
 
-            if (movie.cast.isNotEmpty()) {
+            if (details.cast.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(20.dp))
                 Text(
                     text = stringResource(Res.string.cast_and_crew),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(movie.cast) { cast ->
+                    items(details.cast) { cast ->
                         CastItem(cast)
                     }
                 }
@@ -322,16 +313,22 @@ private fun MovieDetailsContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        when (recommendations) {
-            is ResponseResult.Success -> {
+        if (details.similar.isNotEmpty()) {
+            MovieSectionRow(
+                title = stringResource(Res.string.more_like_this),
+                movies = details.similar.filter { it.id != movie.id },
+                onMovieClick = onMovieClick
+            )
+        }
+
+        details.sections.forEach { section ->
+            if (section.items.isNotEmpty()) {
                 MovieSectionRow(
-                    title = stringResource(Res.string.more_like_this),
-                    movies = recommendations.data.filter { it.id != movie.id },
+                    title = section.title,
+                    movies = section.items,
                     onMovieClick = onMovieClick
                 )
             }
-
-            else -> {}
         }
 
         Spacer(modifier = Modifier.height(32.dp))

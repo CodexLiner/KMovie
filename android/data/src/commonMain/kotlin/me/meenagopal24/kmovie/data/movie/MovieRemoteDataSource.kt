@@ -6,11 +6,11 @@ import kotlinx.coroutines.flow.Flow
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.core.network.utils.executeNetworkCall
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
-import me.meenagopal24.kmovie.domain.movie.models.Movie
+import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 
 interface MovieRemoteDataSource {
     fun fetchHomeData(): Flow<ResponseResult<HomeData>>
-    fun fetchMovieDetails(movieId: String): Flow<ResponseResult<Movie>>
+    fun fetchMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
 }
 
 class MovieRemoteDataSourceImpl(
@@ -21,7 +21,7 @@ class MovieRemoteDataSourceImpl(
         httpClient.get("home")
     }
 
-    override fun fetchMovieDetails(movieId: String): Flow<ResponseResult<Movie>> = executeNetworkCall {
-        httpClient.get("movie/$movieId")
+    override fun fetchMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>> = executeNetworkCall {
+        httpClient.get("movies/$movieId")
     }
 }
