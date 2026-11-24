@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 data class WatchProgressData(
     val positionSeconds: Long? = null,
     val totalDurationSeconds: Long? = null,
-    val progressPercentage: Float? = null
+    val progressPercentage: Double? = null
 )
 
 @Serializable
@@ -30,12 +30,12 @@ data class CastMember(
 
 @Serializable
 data class Movie(
-    val id: String,
+    val id: String = "",
     val title: String = "",
     val originalTitle: String? = null,
     val description: String? = null,
     val overview: String? = null,
-    val tagline: String = "",
+    val tagline: String? = null,
     val posterUrl: String? = null,
     val backdropUrl: String? = null,
     val logoUrl: String? = null,
@@ -98,7 +98,7 @@ data class Movie(
             val progress = watchProgress ?: return 0f
             val pct = progress.progressPercentage
             if (pct != null && pct > 0) {
-                return (pct / 100f).coerceIn(0f, 1f)
+                return (pct.toFloat() / 100f).coerceIn(0f, 1f)
             }
             val pos = progress.positionSeconds ?: 0L
             val dur = progress.totalDurationSeconds ?: 0L

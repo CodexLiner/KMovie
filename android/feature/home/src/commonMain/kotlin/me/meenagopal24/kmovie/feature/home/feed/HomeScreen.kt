@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.meenagopal24.kmovie.core.designsystem.components.ContinueWatchingSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.HeroFeaturedCarousel
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
@@ -119,13 +120,23 @@ fun HomeScreenContent(
                             items = sections,
                             key = { section -> section.id.ifEmpty { section.title } }
                         ) { section ->
-                            MovieSectionRow(
-                                title = section.title,
-                                movies = section.items,
-                                onMovieClick = { movieId ->
-                                    onEvent(HomeUiEvent.OnMovieClick(movieId))
-                                }
-                            )
+                            if (section.type == "continue_watching" || section.id == "continue_watching") {
+                                ContinueWatchingSectionRow(
+                                    title = section.title,
+                                    movies = section.items,
+                                    onMovieClick = { movieId ->
+                                        onEvent(HomeUiEvent.OnMovieClick(movieId))
+                                    }
+                                )
+                            } else {
+                                MovieSectionRow(
+                                    title = section.title,
+                                    movies = section.items,
+                                    onMovieClick = { movieId ->
+                                        onEvent(HomeUiEvent.OnMovieClick(movieId))
+                                    }
+                                )
+                            }
                         }
                     }
                 }
