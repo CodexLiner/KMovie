@@ -3,6 +3,13 @@ package me.meenagopal24.kmovie.domain.movie.models
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class WatchProgressData(
+    val positionSeconds: Long? = null,
+    val totalDurationSeconds: Long? = null,
+    val progressPercentage: Float? = null
+)
+
+@Serializable
 data class CastMember(
     val id: String? = null,
     val name: String = "",
@@ -48,10 +55,19 @@ data class Movie(
     val secondaryAction: String? = null,
     val isInWatchlist: Boolean = false,
     val isContinueWatching: Boolean = false,
-    val watchProgress: Float? = null,
+    val watchProgress: WatchProgressData? = null,
     val playbackAvailable: Boolean = false,
     val recommendationReason: String? = null,
-    val cast: List<CastMember> = emptyList()
+    val cast: List<CastMember> = emptyList(),
+    val slug: String? = null,
+    val is_featured: Boolean? = null,
+    val display_order: Int? = null,
+    val created_at: String? = null,
+    val updated_at: String? = null,
+    val backdrop_url: String? = null,
+    val poster_url: String? = null,
+    val movie_count: String? = null,
+    val preview_movies: List<Movie> = emptyList()
 ) {
     val displayOverview: String
         get() = description ?: overview ?: ""
@@ -77,13 +93,25 @@ data class Movie(
     val audioBadge: String
         get() = "5.1"
 
+    val progressFraction: Float
+        get() {
+            val progress = watchProgress ?: return 0f
+            val pct = progress.progressPercentage
+            if (pct != null && pct > 0) {
+                return (pct / 100f).coerceIn(0f, 1f)
+            }
+            val pos = progress.positionSeconds ?: 0L
+            val dur = progress.totalDurationSeconds ?: 0L
+            return if (dur > 0) (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
+        }
+
     fun fullPosterUrl(baseUrl: String): String? {
-        val url = posterUrl ?: return null
+        val url = posterUrl ?: poster_url ?: return null
         return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
     }
 
     fun fullBackdropUrl(baseUrl: String): String? {
-        val url = backdropUrl ?: return null
+        val url = backdropUrl ?: backdrop_url ?: return null
         return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
     }
 }
