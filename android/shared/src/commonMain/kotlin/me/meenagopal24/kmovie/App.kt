@@ -8,12 +8,16 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
 import me.meenagopal24.kmovie.core.designsystem.theme.KMovieTheme
 import me.meenagopal24.kmovie.core.navigation.NavigationHost
+import me.meenagopal24.kmovie.domain.store.SessionManager
 import me.meenagopal24.kmovie.ui.GlobalSignInOverlay
+import org.koin.compose.koinInject
 
 @Composable
 fun App() {
-    LaunchedEffect(Unit) {
-        Initializer.initNetwork()
+    val sessionManager: SessionManager = koinInject()
+
+    LaunchedEffect(sessionManager) {
+        Initializer.initNetwork(sessionManager)
     }
 
     KMovieTheme {
