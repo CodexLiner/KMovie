@@ -8,6 +8,10 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
 }
 
+compose.resources {
+    packageOfResClass = "me.meenagopal24.kmovie.core.designsystem.resources"
+}
+
 kotlin {
     listOf(
         iosArm64(),
@@ -34,8 +38,10 @@ kotlin {
             api(libs.compose.runtime)
             api(libs.compose.foundation)
             api(libs.compose.material3)
+            api(compose.materialIconsExtended)
             api(libs.compose.ui)
             api(libs.compose.components.resources)
+            api(libs.koinCompose)
             api(libs.coil.compose)
             api(libs.coil.network.ktor3)
         }

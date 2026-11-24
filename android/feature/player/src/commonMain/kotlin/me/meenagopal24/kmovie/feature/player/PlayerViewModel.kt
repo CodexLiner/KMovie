@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
@@ -25,7 +26,8 @@ class PlayerViewModel(
     private val getMovieDetailsUseCase: GetMovieDetailsUseCase,
     private val createPlaybackSessionUseCase: CreatePlaybackSessionUseCase,
     private val sendPlaybackHeartbeatUseCase: SendPlaybackHeartbeatUseCase,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val globalUiManager: GlobalUiManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -251,8 +253,11 @@ class PlayerViewModel(
             }
 
             PlayerUiEvent.OnSignInClick -> {
-                viewModelScope.launch {
-                    _uiEffect.send(PlayerUiEffect.NavigateToLogin)
+                globalUiManager.showSignInDialog {
+                    val movieId = _uiState.value.movieId
+                    if (movieId.isNotBlank()) {
+                        createPlaybackSession(movieId)
+                    }
                 }
             }
 

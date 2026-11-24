@@ -11,6 +11,11 @@ class GlobalUiManager {
     private val _toastState = MutableStateFlow<String?>(null)
     val toastState: StateFlow<String?> = _toastState.asStateFlow()
 
+    private val _signInDialogState = MutableStateFlow(false)
+    val signInDialogState: StateFlow<Boolean> = _signInDialogState.asStateFlow()
+
+    private var onAuthSuccessAction: (() -> Unit)? = null
+
     fun showLoader() {
         _loaderState.value = true
     }
@@ -25,5 +30,22 @@ class GlobalUiManager {
 
     fun hideToast() {
         _toastState.value = null
+    }
+
+    fun showSignInDialog(onSuccess: (() -> Unit)? = null) {
+        onAuthSuccessAction = onSuccess
+        _signInDialogState.value = true
+    }
+
+    fun hideSignInDialog() {
+        _signInDialogState.value = false
+        onAuthSuccessAction = null
+    }
+
+    fun notifyAuthSuccess() {
+        val action = onAuthSuccessAction
+        _signInDialogState.value = false
+        onAuthSuccessAction = null
+        action?.invoke()
     }
 }

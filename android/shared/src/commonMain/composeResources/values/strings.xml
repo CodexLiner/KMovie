@@ -73,4 +73,11 @@
     <string name="login_successful">Login successful!</string>
     <string name="logged_out">Logged out</string>
     <string name="login_failed">Login failed</string>
+    <string name="sign_in_required">Sign In Required</string>
+    <string name="sign_in_to_watch">Sign In to Watch</string>
+    <string name="stream_unavailable">Video stream URL is unavailable.</string>
+    <string name="fit_screen">Fit Screen</string>
+    <string name="fill_screen">Fill Screen</string>
+    <string name="crop_zoom">Crop / Zoom</string>
+    <string name="stretch">Stretch</string>
 </resources>
