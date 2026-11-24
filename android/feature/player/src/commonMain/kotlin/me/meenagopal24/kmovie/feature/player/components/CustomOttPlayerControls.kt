@@ -107,30 +107,33 @@ fun CustomOttPlayerControls(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .pointerInput(uiState.isLocked) {
-                detectTapGestures(
-                    onTap = {
-                        onEvent(PlayerUiEvent.ToggleControls)
-                    },
-                    onDoubleTap = { offset ->
-                        if (!uiState.isLocked) {
-                            val isLeft = offset.x < (size.width / 2)
-                            if (isLeft) {
-                                onEvent(PlayerUiEvent.Rewind15s)
-                                doubleTapFeedback = DoubleTapFeedback.Rewind
-                            } else {
-                                onEvent(PlayerUiEvent.Forward15s)
-                                doubleTapFeedback = DoubleTapFeedback.Forward
+    Box(modifier = modifier.fillMaxSize()) {
+        // 1. Background Gesture Touch Surface (Separated so control buttons get instant touch responses)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(uiState.isLocked) {
+                    detectTapGestures(
+                        onTap = {
+                            onEvent(PlayerUiEvent.ToggleControls)
+                        },
+                        onDoubleTap = { offset ->
+                            if (!uiState.isLocked) {
+                                val isLeft = offset.x < (size.width / 2)
+                                if (isLeft) {
+                                    onEvent(PlayerUiEvent.Rewind15s)
+                                    doubleTapFeedback = DoubleTapFeedback.Rewind
+                                } else {
+                                    onEvent(PlayerUiEvent.Forward15s)
+                                    doubleTapFeedback = DoubleTapFeedback.Forward
+                                }
                             }
                         }
-                    }
-                )
-            }
-    ) {
-        // Double-Tap Animated Ripple Feedback Overlay
+                    )
+                }
+        )
+
+        // 2. Double-Tap Animated Feedback Overlay
         doubleTapFeedback?.let { feedback ->
             Box(
                 modifier = Modifier
@@ -166,7 +169,7 @@ fun CustomOttPlayerControls(
             }
         }
 
-        // Lock Screen Unlock Button
+        // 3. Lock Screen Unlock Button
         if (uiState.isLocked) {
             AnimatedVisibility(
                 visible = uiState.showControls,
@@ -194,7 +197,7 @@ fun CustomOttPlayerControls(
             return
         }
 
-        // Full Controls Overlay
+        // 4. Interactive Controls Overlay (TopBar, Timeline, Floating Center Dock)
         AnimatedVisibility(
             visible = uiState.showControls,
             enter = fadeIn(),
@@ -216,19 +219,11 @@ fun CustomOttPlayerControls(
                         )
                     )
             ) {
-                // Top Bar
+                // Top Bar with all Action Controls
                 PlayerTopBar(
                     title = uiState.displayTitle,
                     hasEpisodes = uiState.hasEpisodes,
                     isMuted = uiState.isMuted,
-                    onBackClick = { onEvent(PlayerUiEvent.OnBackClick) },
-                    onEpisodesClick = { onEvent(PlayerUiEvent.OpenSheet(PlayerSheet.EPISODES)) },
-                    onMuteClick = { onEvent(PlayerUiEvent.ToggleMute) },
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
-
-                // Right Quick Action Column (Audio, CC Subtitles, Speed, Settings via Dropdown Menus)
-                PlayerRightActionColumn(
                     availableAudioTracks = uiState.availableAudioTracks,
                     selectedAudioTrack = uiState.selectedAudioTrack,
                     onSelectAudioTrack = { track -> onEvent(PlayerUiEvent.SelectAudioTrack(track)) },
@@ -239,9 +234,10 @@ fun CustomOttPlayerControls(
                     onSelectSpeed = { speed -> onEvent(PlayerUiEvent.SetPlaybackSpeed(speed)) },
                     availableQualities = uiState.availableQualities,
                     onSelectQuality = { },
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 16.dp)
+                    onBackClick = { onEvent(PlayerUiEvent.OnBackClick) },
+                    onEpisodesClick = { onEvent(PlayerUiEvent.OpenSheet(PlayerSheet.EPISODES)) },
+                    onMuteClick = { onEvent(PlayerUiEvent.ToggleMute) },
+                    modifier = Modifier.align(Alignment.TopCenter)
                 )
 
                 // Bottom Overlay Area (Progress bar + Floating Center Controls)
@@ -252,7 +248,7 @@ fun CustomOttPlayerControls(
                         .padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Smooth Gradient Timeline Slider & Timestamps
+                    // Smooth Timeline Slider & Timestamps
                     PlayerTimelineBar(
                         currentPosMs = uiState.currentPositionMs,
                         totalDurationMs = uiState.totalDurationMs,
@@ -278,7 +274,7 @@ fun CustomOttPlayerControls(
             }
         }
 
-        // Bottom Sheets for OTT Features (e.g. Episodes List)
+        // Bottom Sheets for OTT Features
         uiState.activeSheet?.let { sheet ->
             PlayerBottomSheet(
                 sheet = sheet,
@@ -298,11 +294,26 @@ private fun PlayerTopBar(
     title: String,
     hasEpisodes: Boolean,
     isMuted: Boolean,
+    availableAudioTracks: List<String>,
+    selectedAudioTrack: String,
+    onSelectAudioTrack: (String) -> Unit,
+    availableSubtitleTracks: List<String>,
+    selectedSubtitleTrack: String,
+    onSelectSubtitleTrack: (String) -> Unit,
+    currentSpeed: Float,
+    onSelectSpeed: (Float) -> Unit,
+    availableQualities: List<String>,
+    onSelectQuality: (String) -> Unit,
     onBackClick: () -> Unit,
     onEpisodesClick: () -> Unit,
     onMuteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showAudioDropdown by remember { mutableStateOf(false) }
+    var showSubtitlesDropdown by remember { mutableStateOf(false) }
+    var showSpeedDropdown by remember { mutableStateOf(false) }
+    var showSettingsDropdown by remember { mutableStateOf(false) }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -339,133 +350,114 @@ private fun PlayerTopBar(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(8.dp))
 
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(8.dp))
 
-        IconButton(onClick = onMuteClick) {
-            Icon(
-                imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription = if (isMuted) stringResource(Res.string.unmute) else stringResource(Res.string.mute),
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayerRightActionColumn(
-    availableAudioTracks: List<String>,
-    selectedAudioTrack: String,
-    onSelectAudioTrack: (String) -> Unit,
-    availableSubtitleTracks: List<String>,
-    selectedSubtitleTrack: String,
-    onSelectSubtitleTrack: (String) -> Unit,
-    currentSpeed: Float,
-    onSelectSpeed: (Float) -> Unit,
-    availableQualities: List<String>,
-    onSelectQuality: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var showAudioDropdown by remember { mutableStateOf(false) }
-    var showSubtitlesDropdown by remember { mutableStateOf(false) }
-    var showSpeedDropdown by remember { mutableStateOf(false) }
-    var showSettingsDropdown by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Audio Track Dropdown
-        Box {
-            IconButton(onClick = { showAudioDropdown = true }) {
-                Icon(
-                    imageVector = Icons.Default.Audiotrack,
-                    contentDescription = stringResource(Res.string.audio_track),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(24.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            // Audio Track Dropdown
+            Box {
+                IconButton(onClick = { showAudioDropdown = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Audiotrack,
+                        contentDescription = stringResource(Res.string.audio_track),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                KMovieDropdownMenu(
+                    expanded = showAudioDropdown,
+                    onDismissRequest = { showAudioDropdown = false },
+                    items = availableAudioTracks.ifEmpty { listOf("Default Audio") },
+                    selectedItem = selectedAudioTrack,
+                    itemLabel = { it },
+                    onItemSelected = onSelectAudioTrack
                 )
             }
-            KMovieDropdownMenu(
-                expanded = showAudioDropdown,
-                onDismissRequest = { showAudioDropdown = false },
-                items = availableAudioTracks.ifEmpty { listOf("Default Audio") },
-                selectedItem = selectedAudioTrack,
-                itemLabel = { it },
-                onItemSelected = onSelectAudioTrack
-            )
-        }
 
-        // Subtitles / CC Dropdown
-        Box {
-            IconButton(onClick = { showSubtitlesDropdown = true }) {
-                Icon(
-                    imageVector = Icons.Default.Subtitles,
-                    contentDescription = stringResource(Res.string.subtitles),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(24.dp)
+            // Subtitles / CC Dropdown
+            Box {
+                IconButton(onClick = { showSubtitlesDropdown = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Subtitles,
+                        contentDescription = stringResource(Res.string.subtitles),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                KMovieDropdownMenu(
+                    expanded = showSubtitlesDropdown,
+                    onDismissRequest = { showSubtitlesDropdown = false },
+                    items = availableSubtitleTracks.ifEmpty { listOf("Off", "English [CC]") },
+                    selectedItem = selectedSubtitleTrack,
+                    itemLabel = { it },
+                    onItemSelected = onSelectSubtitleTrack
                 )
             }
-            KMovieDropdownMenu(
-                expanded = showSubtitlesDropdown,
-                onDismissRequest = { showSubtitlesDropdown = false },
-                items = availableSubtitleTracks.ifEmpty { listOf("Off", "English [CC]") },
-                selectedItem = selectedSubtitleTrack,
-                itemLabel = { it },
-                onItemSelected = onSelectSubtitleTrack
-            )
-        }
 
-        // Playback Speed Dropdown
-        Box {
-            IconButton(onClick = { showSpeedDropdown = true }) {
-                Icon(
-                    imageVector = Icons.Default.Speed,
-                    contentDescription = stringResource(Res.string.playback_speed),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(24.dp)
+            // Playback Speed Dropdown
+            Box {
+                IconButton(onClick = { showSpeedDropdown = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Speed,
+                        contentDescription = stringResource(Res.string.playback_speed),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                val speedOptions = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+                KMovieDropdownMenu(
+                    expanded = showSpeedDropdown,
+                    onDismissRequest = { showSpeedDropdown = false },
+                    items = speedOptions,
+                    selectedItem = currentSpeed,
+                    itemLabel = { if (it == 1.0f) "1.0x (Normal)" else "${it}x" },
+                    onItemSelected = onSelectSpeed
                 )
             }
-            val speedOptions = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
-            KMovieDropdownMenu(
-                expanded = showSpeedDropdown,
-                onDismissRequest = { showSpeedDropdown = false },
-                items = speedOptions,
-                selectedItem = currentSpeed,
-                itemLabel = { if (it == 1.0f) "1.0x (Normal)" else "${it}x" },
-                onItemSelected = onSelectSpeed
-            )
-        }
 
-        // Settings / Quality Dropdown
-        Box {
-            IconButton(onClick = { showSettingsDropdown = true }) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = stringResource(Res.string.player_settings),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(24.dp)
+            // Settings / Quality Dropdown
+            Box {
+                IconButton(onClick = { showSettingsDropdown = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = stringResource(Res.string.player_settings),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                val qualityOptions = availableQualities.ifEmpty { listOf("Auto (1080p)", "720p", "480p") }
+                KMovieDropdownMenu(
+                    expanded = showSettingsDropdown,
+                    onDismissRequest = { showSettingsDropdown = false },
+                    items = qualityOptions,
+                    selectedItem = qualityOptions.firstOrNull(),
+                    itemLabel = { "Quality: $it" },
+                    onItemSelected = onSelectQuality
                 )
             }
-            val qualityOptions = availableQualities.ifEmpty { listOf("Auto (1080p)", "720p", "480p") }
-            KMovieDropdownMenu(
-                expanded = showSettingsDropdown,
-                onDismissRequest = { showSettingsDropdown = false },
-                items = qualityOptions,
-                selectedItem = qualityOptions.firstOrNull(),
-                itemLabel = { "Quality: $it" },
-                onItemSelected = onSelectQuality
-            )
+
+            // Mute / Unmute
+            IconButton(onClick = onMuteClick) {
+                Icon(
+                    imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                    contentDescription = if (isMuted) stringResource(Res.string.unmute) else stringResource(Res.string.mute),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }
