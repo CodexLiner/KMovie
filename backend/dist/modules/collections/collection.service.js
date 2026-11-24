@@ -30,20 +30,36 @@ class CollectionService {
        ORDER BY c.display_order ASC, c.created_at DESC`);
         return res.rows;
     }
-    static async getCollectionWithMovies(slug) {
-        const colRes = await pool_1.Database.query(`SELECT * FROM collections WHERE slug = $1`, [slug]);
+    static async getCollectionWithMovies(slugOrId, page = 1, limit = 20, userId) {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slugOrId);
+        const where = isUuid ? 'id = $1' : 'slug = $1';
+        const colRes = await pool_1.Database.query(`SELECT * FROM collections WHERE ${where}`, [slugOrId]);
         if (colRes.rowCount === 0) {
-            throw new errors_1.NotFoundError(`Collection '${slug}' not found`);
+            throw new errors_1.NotFoundError(`Collection '${slugOrId}' not found`);
         }
         const collection = colRes.rows[0];
-        const moviesRes = await pool_1.Database.query(`SELECT m.*, cm.sort_order
+        const offset = (page - 1) * limit;
+        const countRes = await pool_1.Database.query(`SELECT COUNT(*) as total FROM collection_movies cm JOIN movies m ON cm.movie_id = m.id WHERE cm.collection_id = $1 AND m.status = 'LIVE'`, [collection.id]);
+        const total = parseInt(countRes.rows[0].total, 10);
+        const moviesRes = await pool_1.Database.query(`SELECT m.*, cm.sort_order,
+              COALESCE(
+                (SELECT json_agg(g.name) 
+                 FROM movie_genres mg 
+                 JOIN genres g ON mg.genre_id = g.id 
+                 WHERE mg.movie_id = m.id), '[]'::json
+              ) as genres,
+              (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
        FROM movies m
        JOIN collection_movies cm ON m.id = cm.movie_id
        WHERE cm.collection_id = $1 AND m.status = 'LIVE'
-       ORDER BY cm.sort_order ASC, m.release_date DESC`, [collection.id]);
+       ORDER BY cm.sort_order ASC, m.release_date DESC
+       LIMIT $2 OFFSET $3`, [collection.id, limit, offset]);
         return {
-            ...collection,
+            collection,
             movies: moviesRes.rows,
+            total,
+            page,
+            totalPages: Math.ceil(total / limit) || 1,
         };
     }
     // Dynamic curated rails

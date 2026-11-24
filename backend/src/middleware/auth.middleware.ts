@@ -44,6 +44,22 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export function optionalAuthenticate(req: Request, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, config.jwt.secret) as TokenPayload;
+    req.user = decoded;
+  } catch {
+    // Ignore invalid or expired token for public/optional authentication routes
+  }
+  next();
+}
+
 export function requireAdmin(allowedRoles?: (AdminRole | string)[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user || req.user.type !== PrincipalType.ADMIN) {

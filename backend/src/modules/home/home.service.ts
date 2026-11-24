@@ -1,0 +1,400 @@
+import { Database } from '../../database/pool';
+import { MovieFormatUtil, MovieCardDTO } from '../movies/movie-format.util';
+import { RecommendationService } from '../recommendations/recommendation.service';
+import { NotFoundError } from '../../core/errors';
+
+export interface HeroBannerItem {
+  id: string;
+  title: string;
+  description: string | null;
+  posterUrl: string | null;
+  backdropUrl: string | null;
+  logoUrl: string | null;
+  releaseYear: number | null;
+  runtime: number | null;
+  ageRating: string;
+  genres: string[];
+  isPremium: boolean;
+  isFeatured: boolean;
+  trailerAvailable: boolean;
+  primaryAction: 'PLAY' | 'VIEW_DETAILS';
+  secondaryAction: 'ADD_TO_WATCHLIST' | 'VIEW_DETAILS';
+  isInWatchlist: boolean;
+}
+
+export interface HomeSectionDTO {
+  id: string;
+  title: string;
+  type: string;
+  displayOrder: number;
+  items: any[];
+  totalAvailable?: number;
+  hasMore: boolean;
+  destination?: string;
+}
+
+export interface HomeScreenResponse {
+  hero: {
+    items: HeroBannerItem[];
+  };
+  sections: HomeSectionDTO[];
+}
+
+export class HomeService {
+  /**
+   * Generates the complete home screen payload for the mobile application.
+   */
+  static async getHomeScreen(userId?: string): Promise<HomeScreenResponse> {
+    const userContext = await RecommendationService.getUserContext(userId);
+
+    // 1. Fetch Hero Banner Items
+    const heroRes = await Database.query(
+      `SELECT m.*,
+              COALESCE(
+                (SELECT json_agg(g.name) 
+                 FROM movie_genres mg 
+                 JOIN genres g ON mg.genre_id = g.id 
+                 WHERE mg.movie_id = m.id), '[]'::json
+              ) as genres,
+              (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count,
+              (SELECT COUNT(*) FROM trailers t WHERE t.movie_id = m.id) as trailer_count
+       FROM movies m
+       WHERE m.status = 'LIVE' AND (m.is_featured = TRUE OR m.rating >= 8.0)
+       ORDER BY m.is_featured DESC, m.rating DESC, m.release_date DESC
+       LIMIT 6`
+    );
+
+    // Fallback if not enough featured movies
+    let heroRows = heroRes.rows;
+    if (heroRows.length === 0) {
+      const fallbackHero = await Database.query(
+        `SELECT m.*,
+                COALESCE(
+                  (SELECT json_agg(g.name) 
+                   FROM movie_genres mg 
+                   JOIN genres g ON mg.genre_id = g.id 
+                   WHERE mg.movie_id = m.id), '[]'::json
+                ) as genres,
+                (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
+         FROM movies m
+         WHERE m.status = 'LIVE'
+         ORDER BY m.rating DESC, m.created_at DESC
+         LIMIT 4`
+      );
+      heroRows = fallbackHero.rows;
+    }
+
+    const heroItems: HeroBannerItem[] = heroRows.map((row) => {
+      const card = MovieFormatUtil.formatMovieCard(row, userContext);
+      let logoUrl = null;
+      if (row.logo_asset_id) {
+        logoUrl = `/api/v1/storage/asset/${row.logo_asset_id}`;
+      }
+      return {
+        id: card.id,
+        title: card.title,
+        description: card.overview,
+        posterUrl: card.posterUrl,
+        backdropUrl: card.backdropUrl,
+        logoUrl,
+        releaseYear: card.releaseYear,
+        runtime: card.runtime,
+        ageRating: card.ageRating,
+        genres: card.genres,
+        isPremium: card.isPremium,
+        isFeatured: card.isFeatured,
+        trailerAvailable: parseInt(row.trailer_count || '0', 10) > 0,
+        primaryAction: 'PLAY',
+        secondaryAction: card.isInWatchlist ? 'VIEW_DETAILS' : 'ADD_TO_WATCHLIST',
+        isInWatchlist: card.isInWatchlist,
+      };
+    });
+
+    // 2. Fetch Active Home Sections Configuration
+    const sectionsConfigRes = await Database.query(
+      `SELECT * FROM home_sections WHERE is_active = TRUE ORDER BY display_order ASC`
+    );
+
+    const sections: HomeSectionDTO[] = [];
+
+    for (const sec of sectionsConfigRes.rows) {
+      const sectionData = await this.resolveSectionData(sec, userId, userContext, 1, 10);
+      if (sectionData && sectionData.items.length > 0) {
+        sections.push(sectionData);
+      }
+    }
+
+    return {
+      hero: {
+        items: heroItems,
+      },
+      sections,
+    };
+  }
+
+  /**
+   * Resolves items for a specific section configuration.
+   */
+  private static async resolveSectionData(
+    sec: any,
+    userId: string | undefined,
+    userContext: { watchlistIds: Set<string>; continueWatchingMap: Map<string, any> },
+    page: number = 1,
+    limit: number = 10
+  ): Promise<HomeSectionDTO | null> {
+    const offset = (page - 1) * limit;
+
+    switch (sec.query_type) {
+      case 'continue_watching': {
+        if (!userId) return null;
+        const cwRes = await Database.query(
+          `SELECT m.*, wh.last_position_seconds, wh.total_duration_seconds, wh.completed,
+                  COALESCE(
+                    (SELECT json_agg(g.name) 
+                     FROM movie_genres mg 
+                     JOIN genres g ON mg.genre_id = g.id 
+                     WHERE mg.movie_id = m.id), '[]'::json
+                  ) as genres,
+                  (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
+           FROM watch_history wh
+           JOIN movies m ON wh.movie_id = m.id
+           WHERE wh.user_id = $1 AND m.status = 'LIVE' AND wh.completed = FALSE AND wh.last_position_seconds > 0
+           ORDER BY wh.updated_at DESC
+           LIMIT $2 OFFSET $3`,
+          [userId, limit, offset]
+        );
+
+        const items = cwRes.rows.map((r) => MovieFormatUtil.formatMovieCard(r, userContext));
+        return {
+          id: sec.id,
+          title: sec.title,
+          type: 'continue_watching',
+          displayOrder: sec.display_order,
+          items,
+          hasMore: items.length >= limit,
+          destination: '/users/me/continue-watching',
+        };
+      }
+
+      case 'trending':
+      case 'popular':
+      case 'top_rated':
+      case 'latest':
+      case 'most_watched':
+      case 'hidden_gems': {
+        const feedKey = sec.query_type.replace('_', '-') as any;
+        const feed = await RecommendationService.getDiscoveryFeed(feedKey, 'week', page, limit, userId);
+        return {
+          id: sec.id,
+          title: sec.title,
+          type: 'movie_carousel',
+          displayOrder: sec.display_order,
+          items: feed.items,
+          totalAvailable: feed.total,
+          hasMore: feed.total > page * limit,
+          destination: `/discover/${feedKey}`,
+        };
+      }
+
+      case 'recommended': {
+        const feed = await RecommendationService.getDiscoveryFeed('top-rated', 'month', page, limit, userId);
+        return {
+          id: sec.id,
+          title: sec.title,
+          type: 'movie_carousel',
+          displayOrder: sec.display_order,
+          items: feed.items,
+          totalAvailable: feed.total,
+          hasMore: feed.total > page * limit,
+          destination: '/recommendations',
+        };
+      }
+
+      case 'genre': {
+        const genreSlug = sec.query_param || 'action';
+        const genreRes = await Database.query(
+          `SELECT m.*,
+                  COALESCE(
+                    (SELECT json_agg(g.name) 
+                     FROM movie_genres mg 
+                     JOIN genres g ON mg.genre_id = g.id 
+                     WHERE mg.movie_id = m.id), '[]'::json
+                  ) as genres,
+                  (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
+           FROM movies m
+           JOIN movie_genres mg ON m.id = mg.movie_id
+           JOIN genres g ON mg.genre_id = g.id
+           WHERE m.status = 'LIVE' AND g.slug = $1
+           ORDER BY m.rating DESC, m.view_count DESC
+           LIMIT $2 OFFSET $3`,
+          [genreSlug, limit, offset]
+        );
+
+        const items = genreRes.rows.map((r) => MovieFormatUtil.formatMovieCard(r, userContext));
+        return {
+          id: sec.id,
+          title: sec.title,
+          type: 'movie_carousel',
+          displayOrder: sec.display_order,
+          items,
+          hasMore: items.length >= limit,
+          destination: `/genres/${genreSlug}/movies`,
+        };
+      }
+
+      case 'recently_added': {
+        const recentRes = await Database.query(
+          `SELECT m.*,
+                  COALESCE(
+                    (SELECT json_agg(g.name) 
+                     FROM movie_genres mg 
+                     JOIN genres g ON mg.genre_id = g.id 
+                     WHERE mg.movie_id = m.id), '[]'::json
+                  ) as genres,
+                  (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
+           FROM movies m
+           WHERE m.status = 'LIVE'
+           ORDER BY m.published_at DESC NULLS LAST, m.created_at DESC
+           LIMIT $1 OFFSET $2`,
+          [limit, offset]
+        );
+
+        const items = recentRes.rows.map((r) => MovieFormatUtil.formatMovieCard(r, userContext));
+        return {
+          id: sec.id,
+          title: sec.title,
+          type: 'movie_carousel',
+          displayOrder: sec.display_order,
+          items,
+          hasMore: items.length >= limit,
+        };
+      }
+
+      case 'favorite_genres': {
+        const feed = await RecommendationService.getDiscoveryFeed('popular', 'month', page, limit, userId);
+        return {
+          id: sec.id,
+          title: sec.title,
+          type: 'movie_carousel',
+          displayOrder: sec.display_order,
+          items: feed.items,
+          totalAvailable: feed.total,
+          hasMore: feed.total > page * limit,
+        };
+      }
+
+      case 'premium': {
+        const premRes = await Database.query(
+          `SELECT m.*,
+                  COALESCE(
+                    (SELECT json_agg(g.name) 
+                     FROM movie_genres mg 
+                     JOIN genres g ON mg.genre_id = g.id 
+                     WHERE mg.movie_id = m.id), '[]'::json
+                  ) as genres,
+                  (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
+           FROM movies m
+           WHERE m.status = 'LIVE' AND m.is_premium = TRUE
+           ORDER BY m.rating DESC, m.view_count DESC
+           LIMIT $1 OFFSET $2`,
+          [limit, offset]
+        );
+        const items = premRes.rows.map((r) => MovieFormatUtil.formatMovieCard(r, userContext));
+        return {
+          id: sec.id,
+          title: sec.title,
+          type: 'movie_carousel',
+          displayOrder: sec.display_order,
+          items,
+          hasMore: items.length >= limit,
+        };
+      }
+
+      case 'free': {
+        const freeRes = await Database.query(
+          `SELECT m.*,
+                  COALESCE(
+                    (SELECT json_agg(g.name) 
+                     FROM movie_genres mg 
+                     JOIN genres g ON mg.genre_id = g.id 
+                     WHERE mg.movie_id = m.id), '[]'::json
+                  ) as genres,
+                  (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
+           FROM movies m
+           WHERE m.status = 'LIVE' AND m.is_premium = FALSE
+           ORDER BY m.rating DESC, m.view_count DESC
+           LIMIT $1 OFFSET $2`,
+          [limit, offset]
+        );
+        const items = freeRes.rows.map((r) => MovieFormatUtil.formatMovieCard(r, userContext));
+        return {
+          id: sec.id,
+          title: sec.title,
+          type: 'movie_carousel',
+          displayOrder: sec.display_order,
+          items,
+          hasMore: items.length >= limit,
+        };
+      }
+
+      case 'collections': {
+        const colRes = await Database.query(
+          `SELECT c.id, c.title, c.slug, c.description, c.is_featured,
+                  (SELECT COUNT(*) FROM collection_movies cm WHERE cm.collection_id = c.id) as movie_count
+           FROM collections c
+           ORDER BY c.display_order ASC
+           LIMIT $1 OFFSET $2`,
+          [limit, offset]
+        );
+
+        return {
+          id: sec.id,
+          title: sec.title,
+          type: 'collection_carousel',
+          displayOrder: sec.display_order,
+          items: colRes.rows,
+          hasMore: colRes.rows.length >= limit,
+          destination: '/collections',
+        };
+      }
+
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Independent section pagination endpoint.
+   */
+  static async getSectionItems(
+    sectionId: string,
+    page: number = 1,
+    limit: number = 20,
+    userId?: string
+  ): Promise<HomeSectionDTO> {
+    const secRes = await Database.query(
+      `SELECT * FROM home_sections WHERE id = $1 AND is_active = TRUE`,
+      [sectionId]
+    );
+
+    if (secRes.rowCount === 0) {
+      throw new NotFoundError(`Home screen section '${sectionId}' not found`);
+    }
+
+    const userContext = await RecommendationService.getUserContext(userId);
+    const section = await this.resolveSectionData(secRes.rows[0], userId, userContext, page, limit);
+
+    if (!section) {
+      return {
+        id: sectionId,
+        title: secRes.rows[0].title,
+        type: secRes.rows[0].section_type,
+        displayOrder: secRes.rows[0].display_order,
+        items: [],
+        hasMore: false,
+      };
+    }
+
+    return section;
+  }
+}

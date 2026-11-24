@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PrincipalType = exports.AdminRole = void 0;
 exports.authenticate = authenticate;
+exports.optionalAuthenticate = optionalAuthenticate;
 exports.requireAdmin = requireAdmin;
 exports.requireSubscriber = requireSubscriber;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
@@ -30,6 +31,21 @@ function authenticate(req, res, next) {
         }
         return next(new errors_1.UnauthorizedError('Invalid access token'));
     }
+}
+function optionalAuthenticate(req, res, next) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return next();
+    }
+    const token = authHeader.split(' ')[1];
+    try {
+        const decoded = jsonwebtoken_1.default.verify(token, config_1.config.jwt.secret);
+        req.user = decoded;
+    }
+    catch {
+        // Ignore invalid or expired token for public/optional authentication routes
+    }
+    next();
 }
 function requireAdmin(allowedRoles) {
     return (req, res, next) => {

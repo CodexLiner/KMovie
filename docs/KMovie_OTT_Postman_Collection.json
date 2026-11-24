@@ -1,8 +1,10 @@
 {
   "info": {
+    "_postman_id": "c1f7b82e-9d22-4467-91f8-958866184511",
     "name": "KMovie OTT Platform - Complete API Suite",
-    "description": "Production OTT Streaming Backend API Collection with automated end-to-end token and movie ID chaining for testing playback and admin functions.",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "description": "Production-ready Netflix & Disney+ Hotstar-style OTT Discovery, Recommendations, Playback & Admin API Collection with automated variable chaining.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "28374912"
   },
   "variable": [
     {
@@ -32,6 +34,31 @@
     },
     {
       "key": "streamUrl",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "personId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "directorName",
+      "value": "Christopher Nolan",
+      "type": "string"
+    },
+    {
+      "key": "genreSlug",
+      "value": "sci-fi",
+      "type": "string"
+    },
+    {
+      "key": "categorySlug",
+      "value": "blockbusters",
+      "type": "string"
+    },
+    {
+      "key": "collectionId",
       "value": "",
       "type": "string"
     }
@@ -75,8 +102,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/auth/user/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "user", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "user",
+                "login"
+              ]
             },
             "description": "Authenticates the subscriber and auto-saves the JWT access token into {{userToken}}."
           }
@@ -108,11 +141,23 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/movies/public/catalog?page=1&limit=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["movies", "public", "catalog"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                "public",
+                "catalog"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "limit", "value": "10" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
               ]
             },
             "description": "Fetches published LIVE movies and automatically captures the first movie's UUID into {{movieId}}."
@@ -160,8 +205,13 @@
             },
             "url": {
               "raw": "{{baseUrl}}/playback/session",
-              "host": ["{{baseUrl}}"],
-              "path": ["playback", "session"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "playback",
+                "session"
+              ]
             },
             "description": "Authorizes playback, checks subscription and concurrent stream limit, and returns a short-lived session token with the rewritten HLS playlist URL."
           }
@@ -189,9 +239,18 @@
             "url": {
               "raw": "http://localhost:4000/api/v1/playback/stream/{{sessionToken}}/master.m3u8",
               "protocol": "http",
-              "host": ["localhost"],
+              "host": [
+                "localhost"
+              ],
               "port": "4000",
-              "path": ["api", "v1", "playback", "stream", "{{sessionToken}}", "master.m3u8"]
+              "path": [
+                "api",
+                "v1",
+                "playback",
+                "stream",
+                "{{sessionToken}}",
+                "master.m3u8"
+              ]
             },
             "description": "Returns the dynamically rewritten adaptive HLS Master playlist with 1080p, 720p, 480p, and 360p streams."
           }
@@ -219,9 +278,19 @@
             "url": {
               "raw": "http://localhost:4000/api/v1/playback/stream/{{sessionToken}}/1080p/index.m3u8",
               "protocol": "http",
-              "host": ["localhost"],
+              "host": [
+                "localhost"
+              ],
               "port": "4000",
-              "path": ["api", "v1", "playback", "stream", "{{sessionToken}}", "1080p", "index.m3u8"]
+              "path": [
+                "api",
+                "v1",
+                "playback",
+                "stream",
+                "{{sessionToken}}",
+                "1080p",
+                "index.m3u8"
+              ]
             },
             "description": "Returns the 1080p variant playlist pointing to individual encrypted video segments and the short-lived key delivery endpoint."
           }
@@ -257,8 +326,13 @@
             },
             "url": {
               "raw": "{{baseUrl}}/playback/heartbeat",
-              "host": ["{{baseUrl}}"],
-              "path": ["playback", "heartbeat"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "playback",
+                "heartbeat"
+              ]
             },
             "description": "Keeps the playback session active (preventing idle timeouts) and records watch progress."
           }
@@ -290,8 +364,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/user/continue-watching",
-              "host": ["{{baseUrl}}"],
-              "path": ["user", "continue-watching"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "continue-watching"
+              ]
             },
             "description": "Displays the user's resumed movies with timestamps and positions saved from the heartbeats."
           }
@@ -326,8 +405,13 @@
             },
             "url": {
               "raw": "{{baseUrl}}/playback/stop",
-              "host": ["{{baseUrl}}"],
-              "path": ["playback", "stop"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "playback",
+                "stop"
+              ]
             },
             "description": "Closes the playback session, freeing concurrency slots for the subscriber."
           }
@@ -368,8 +452,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/auth/admin/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "admin", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "admin",
+                "login"
+              ]
             }
           }
         },
@@ -385,11 +475,23 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/admin/tmdb/search?query=Interstellar&page=1",
-              "host": ["{{baseUrl}}"],
-              "path": ["admin", "tmdb", "search"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tmdb",
+                "search"
+              ],
               "query": [
-                { "key": "query", "value": "Interstellar" },
-                { "key": "page", "value": "1" }
+                {
+                  "key": "query",
+                  "value": "Interstellar"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
               ]
             }
           }
@@ -429,8 +531,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/admin/tmdb/import",
-              "host": ["{{baseUrl}}"],
-              "path": ["admin", "tmdb", "import"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tmdb",
+                "import"
+              ]
             }
           }
         },
@@ -446,8 +554,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/admin/movies/{{movieId}}/publish",
-              "host": ["{{baseUrl}}"],
-              "path": ["admin", "movies", "{{movieId}}", "publish"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "movies",
+                "{{movieId}}",
+                "publish"
+              ]
             }
           }
         },
@@ -463,8 +578,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/admin/analytics/overview",
-              "host": ["{{baseUrl}}"],
-              "path": ["admin", "analytics", "overview"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "analytics",
+                "overview"
+              ]
             }
           }
         },
@@ -480,13 +601,1356 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/admin/audit-logs?page=1",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "admin", "audit-logs"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "admin",
+                "audit-logs"
+              ],
               "query": [
-                { "key": "page", "value": "1" }
+                {
+                  "key": "page",
+                  "value": "1"
+                }
               ]
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "📱 3. Mobile App Bootstrap & Config",
+      "item": [
+        {
+          "name": "Get Mobile App Bootstrapping Configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "config"
+              ]
+            },
+            "description": "Returns client version constraints, feature flags (PiP, offline mode), supported qualities, buffer configurations, and genre/category catalogs."
+          }
+        }
+      ]
+    },
+    {
+      "name": "🏠 4. Home Screen APIs (Netflix / Hotstar Style)",
+      "item": [
+        {
+          "name": "Get Unified Home Screen Feed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('Home Feed Loaded', () => {",
+                  "    pm.expect(res.success).to.be.true;",
+                  "    pm.expect(res.data).to.have.property('hero');",
+                  "    pm.expect(res.data).to.have.property('sections');",
+                  "});",
+                  "if (res.success && res.data) {",
+                  "    let foundMovieId = null;",
+                  "    if (res.data.hero && res.data.hero.items && res.data.hero.items.length > 0) {",
+                  "        foundMovieId = res.data.hero.items[0].id || res.data.hero.items[0].movieId;",
+                  "    } else if (res.data.sections && res.data.sections.length > 0 && res.data.sections[0].items.length > 0) {",
+                  "        foundMovieId = res.data.sections[0].items[0].id;",
+                  "    }",
+                  "    if (foundMovieId) {",
+                  "        pm.collectionVariables.set('movieId', foundMovieId);",
+                  "        console.log('✅ Auto-saved movieId:', foundMovieId);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/home",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "home"
+              ]
+            },
+            "description": "Fetches full hero banner and dynamic configurable content rails with personalized states."
+          }
+        },
+        {
+          "name": "Paginate Section Items (Trending Now)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/home/sections/trending/items?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "home",
+                "sections",
+                "trending",
+                "items"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Independent pagination for horizontal rail."
+          }
+        },
+        {
+          "name": "Paginate Section Items (Popular Movies)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/home/sections/popular/items?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "home",
+                "sections",
+                "popular",
+                "items"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🎬 5. Movie Details & Contextual Content",
+      "item": [
+        {
+          "name": "Get Composite Movie Details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('Movie Details Loaded', () => {",
+                  "    pm.expect(res.success).to.be.true;",
+                  "    pm.expect(res.data).to.have.property('movie');",
+                  "    pm.expect(res.data).to.have.property('media');",
+                  "});",
+                  "if (res.success && res.data && res.data.cast && res.data.cast.length > 0) {",
+                  "    pm.collectionVariables.set('personId', res.data.cast[0].id);",
+                  "    console.log('✅ Auto-saved personId:', res.data.cast[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movies/{{movieId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                "{{movieId}}"
+              ]
+            },
+            "description": "Returns composite movie details, media capabilities, cast, user watchlist/continue states, and contextual recommendation carousels."
+          }
+        },
+        {
+          "name": "Get Similar Movies (More Like This)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movies/{{movieId}}/similar?limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                "{{movieId}}",
+                "similar"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Contextual similar movies sorted by weighted multi-factor scoring."
+          }
+        },
+        {
+          "name": "Get Movie Trailers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movies/{{movieId}}/trailers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                "{{movieId}}",
+                "trailers"
+              ]
+            },
+            "description": "Returns safe public streaming URLs for movie trailers."
+          }
+        },
+        {
+          "name": "Get Cast Member Movies",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movies/{{movieId}}/cast/{{personId}}/movies?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                "{{movieId}}",
+                "cast",
+                "{{personId}}",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🔍 6. Search & Multi-Entity Discovery",
+      "item": [
+        {
+          "name": "Multi-Entity Full-Text Search",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/search?q=Inception",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Inception"
+                }
+              ]
+            },
+            "description": "Full-text search grouped into movies, people, and collections."
+          }
+        },
+        {
+          "name": "Instant Autocomplete Search Suggestions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/search/suggestions?q=Incep",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "search",
+                "suggestions"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Incep"
+                }
+              ]
+            },
+            "description": "Sub-25ms typeahead suggestions across titles, actors, directors, and genres."
+          }
+        },
+        {
+          "name": "Get Metadata Discovery Filters",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/search/filters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "search",
+                "filters"
+              ]
+            },
+            "description": "Returns available genres, categories, release year range, languages, and sort options for filter sheets."
+          }
+        },
+        {
+          "name": "Filtered Deep Search",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/search?genre=sci-fi&releaseYear=2024&sortBy=rating&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "genre",
+                  "value": "sci-fi"
+                },
+                {
+                  "key": "releaseYear",
+                  "value": "2024"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "rating"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🌟 7. Dedicated Discovery Rails",
+      "item": [
+        {
+          "name": "Get Trending Now Rail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/trending?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "trending"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Popular Movies Rail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/popular?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "popular"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Latest Releases Rail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/latest?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "latest"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Top Rated Movies Rail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/top-rated?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "top-rated"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Most Watched Movies Rail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/most-watched?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "most-watched"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Hidden Gems Rail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/hidden-gems?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "hidden-gems"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🏷️ 8. Genres & Categories",
+      "item": [
+        {
+          "name": "List All Genres",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/genres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "genres"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Movies By Genre",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/genres/{{genreSlug}}/movies?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "genres",
+                "{{genreSlug}}",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Editorial Categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Movies By Category",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories/{{categorySlug}}/movies?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "{{categorySlug}}",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🎭 9. People & Filmography",
+      "item": [
+        {
+          "name": "Get Actor Filmography",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/people/{{personId}}/movies?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "people",
+                "{{personId}}",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Director Filmography",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/people/{{directorName}}/directed-movies?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "people",
+                "{{directorName}}",
+                "directed-movies"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🤖 10. Algorithmic Recommendations",
+      "item": [
+        {
+          "name": "Get Personalized Recommendations Feed",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "description": "Optional"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/recommendations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Personalized algorithmic discovery feed combining affinity scores and watch history."
+          }
+        }
+      ]
+    },
+    {
+      "name": "⏯️ 11. Continue Watching & Progress",
+      "item": [
+        {
+          "name": "Get User Continue Watching Rail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/continue-watching?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "continue-watching"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Active in-progress titles (watched >10s and <90%)."
+          }
+        },
+        {
+          "name": "Record Watch Progress Heartbeat (In-Progress)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"movieId\": \"{{movieId}}\",\n  \"positionSeconds\": 1200,\n  \"durationSeconds\": 8880,\n  \"completed\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watch-progress",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watch-progress"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Record Watch Progress (>=90% Auto-Complete)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"movieId\": \"{{movieId}}\",\n  \"positionSeconds\": 8500,\n  \"durationSeconds\": 8880\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watch-progress",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watch-progress"
+              ]
+            },
+            "description": "Watching >=90% automatically marks movie as completed and removes it from continue watching."
+          }
+        },
+        {
+          "name": "Dismiss Movie from Continue Watching Rail",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/continue-watching/{{movieId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "continue-watching",
+                "{{movieId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📌 12. Watchlist (My List)",
+      "item": [
+        {
+          "name": "Get User Watchlist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watchlist?sort=added_at_desc&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watchlist"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "added_at_desc"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Check Movie Watchlist Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watchlist/{{movieId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watchlist",
+                "{{movieId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add Movie to Watchlist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watchlist/{{movieId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watchlist",
+                "{{movieId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Remove Movie from Watchlist",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watchlist/{{movieId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watchlist",
+                "{{movieId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📜 13. Watch History",
+      "item": [
+        {
+          "name": "Get Complete Watch History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watch-history?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watch-history"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single Movie Watch History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watch-history/{{movieId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watch-history",
+                "{{movieId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Movie from Watch History",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watch-history/{{movieId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watch-history",
+                "{{movieId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Clear Complete Watch History",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/watch-history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "watch-history"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📚 14. Curated Collections",
+      "item": [
+        {
+          "name": "List All Curated Collections",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/collections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "collections"
+              ]
+            },
+            "description": "Retrieve all editorial and automated curated collections."
+          },
+          "response": []
+        },
+        {
+          "name": "List Featured Curated Collections Only",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/collections?featured=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "collections"
+              ],
+              "query": [
+                {
+                  "key": "featured",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Retrieve only highlighted featured collections for hero or special banner placement."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Curated Collection Movies (Paginated)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/collections/{{collectionId}}/movies?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "collections",
+                "{{collectionId}}",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Fetch paginated MovieCardDTO items belonging to a specific collection."
+          },
+          "response": []
         }
       ]
     }

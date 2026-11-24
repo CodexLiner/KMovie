@@ -3,6 +3,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.movieRouter = void 0;
 const express_1 = require("express");
 const movie_service_1 = require("./movie.service");
+const movie_details_service_1 = require("./movie-details.service");
+const recommendation_service_1 = require("../recommendations/recommendation.service");
+const people_service_1 = require("../people/people.service");
 const response_1 = require("../../core/response");
 const validation_middleware_1 = require("../../middleware/validation.middleware");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
@@ -37,6 +40,67 @@ exports.movieRouter.get('/public/:id', async (req, res, next) => {
     try {
         const movie = await movie_service_1.MovieService.getMovieById(req.params.id, true);
         return response_1.ResponseUtil.success(res, movie, 200);
+    }
+    catch (err) {
+        next(err);
+    }
+});
+// --- Netflix-Style Mobile Movie Details & Related Content Endpoints ---
+// GET /api/v1/movies/:id/similar
+exports.movieRouter.get('/:id/similar', auth_middleware_1.optionalAuthenticate, async (req, res, next) => {
+    try {
+        const limit = parseInt(req.query.limit, 10) || 12;
+        const offset = parseInt(req.query.offset, 10) || 0;
+        const userId = req.user?.sub;
+        const data = await recommendation_service_1.RecommendationService.getSimilarMovies(req.params.id, userId, limit, offset);
+        return response_1.ResponseUtil.success(res, data.items, 200, {
+            total: data.total,
+            limit,
+            offset,
+        });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+// GET /api/v1/movies/:id/trailers
+exports.movieRouter.get('/:id/trailers', async (req, res, next) => {
+    try {
+        const trailers = await movie_details_service_1.MovieDetailsService.getMovieTrailers(req.params.id);
+        return response_1.ResponseUtil.success(res, trailers, 200);
+    }
+    catch (err) {
+        next(err);
+    }
+});
+// GET /api/v1/movies/:movieId/cast/:personId/movies
+exports.movieRouter.get('/:movieId/cast/:personId/movies', auth_middleware_1.optionalAuthenticate, async (req, res, next) => {
+    try {
+        const page = parseInt(req.query.page, 10) || 1;
+        const limit = parseInt(req.query.limit, 10) || 20;
+        const userId = req.user?.sub;
+        const data = await people_service_1.PeopleService.getPersonMovies(req.params.personId, page, limit, userId);
+        return response_1.ResponseUtil.success(res, data, 200, {
+            page,
+            limit,
+            total: data.movieCount,
+            totalPages: Math.ceil(data.movieCount / limit) || 1,
+        });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+// GET /api/v1/movies/:id (Netflix-style complete composite details)
+exports.movieRouter.get('/:id', auth_middleware_1.optionalAuthenticate, async (req, res, next) => {
+    try {
+        // Avoid capturing admin or other sub-routes
+        if (['admin', 'public', 'genres'].includes(req.params.id))
+            return next();
+        const userId = req.user?.sub;
+        const isAdmin = req.user?.type === 'ADMIN';
+        const details = await movie_details_service_1.MovieDetailsService.getMovieDetails(req.params.id, userId, isAdmin);
+        return response_1.ResponseUtil.success(res, details, 200);
     }
     catch (err) {
         next(err);

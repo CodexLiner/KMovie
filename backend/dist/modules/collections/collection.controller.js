@@ -20,12 +20,50 @@ const AddCollectionMovieSchema = zod_1.z.object({
     movieId: zod_1.z.string().uuid(),
     sortOrder: zod_1.z.number().int().default(0),
 });
+// --- Mobile Discovery Endpoints ---
+exports.collectionRouter.get('/', async (req, res, next) => {
+    try {
+        const featured = req.query.featured === 'true';
+        const collections = await collection_service_1.CollectionService.listCollections(featured);
+        return response_1.ResponseUtil.success(res, collections, 200);
+    }
+    catch (err) {
+        next(err);
+    }
+});
 // --- Public Rails for Consumer Android Application ---
 exports.collectionRouter.get('/public', async (req, res, next) => {
     try {
         const featured = req.query.featured === 'true';
         const collections = await collection_service_1.CollectionService.listCollections(featured);
         return response_1.ResponseUtil.success(res, collections, 200);
+    }
+    catch (err) {
+        next(err);
+    }
+});
+exports.collectionRouter.get('/:id/movies', async (req, res, next) => {
+    try {
+        const page = parseInt(req.query.page, 10) || 1;
+        const limit = parseInt(req.query.limit, 10) || 20;
+        const data = await collection_service_1.CollectionService.getCollectionWithMovies(req.params.id, page, limit);
+        return response_1.ResponseUtil.success(res, data.movies, 200, {
+            page: data.page,
+            limit,
+            total: data.total,
+            totalPages: data.totalPages,
+        });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+exports.collectionRouter.get('/:id', async (req, res, next) => {
+    try {
+        if (['admin', 'public'].includes(req.params.id))
+            return next();
+        const data = await collection_service_1.CollectionService.getCollectionWithMovies(req.params.id);
+        return response_1.ResponseUtil.success(res, data.collection || data, 200);
     }
     catch (err) {
         next(err);

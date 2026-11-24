@@ -1,0 +1,539 @@
+# KMovie OTT Platform — Complete Mobile Application API Specification
+## Netflix / Disney+ Hotstar-Style Content Discovery, Personalization & Playback
+
+This document serves as the **single, comprehensive technical specification** for Android mobile engineers, frontend developers, and backend integrators building the KMovie mobile experience.
+
+---
+
+## Table of Contents
+
+1. [Global Standards, Conventions & DTOs](#1-global-standards-conventions--dtos)
+2. [Mobile Application Bootstrapping & Feature Flags (`/app/config`)](#2-mobile-application-bootstrapping--feature-flags)
+3. [Unified Home Screen Feed (`/home`)](#3-unified-home-screen-feed)
+4. [Composite Movie Details & Contextual Content (`/movies/:id`)](#4-composite-movie-details--contextual-content)
+5. [Multi-Entity Search & Autocomplete (`/search`)](#5-multi-entity-search--autocomplete)
+6. [Personalized Recommendations & Similarity Engine (`/recommendations`)](#6-personalized-recommendations--similarity-engine)
+7. [Dedicated Discovery Rails (`/discover/*`)](#7-dedicated-discovery-rails)
+8. [Genres & Categories Catalog Browsing (`/genres`, `/categories`)](#8-genres--categories-catalog-browsing)
+9. [People & Cross-Filmography (`/people/*`)](#9-people--cross-filmography)
+10. [Continue Watching & Progress Heartbeat (`/users/me/continue-watching`, `/watch-progress`)](#10-continue-watching--progress-heartbeat)
+11. [User Watchlist ("My List") (`/users/me/watchlist`)](#11-user-watchlist-my-list)
+12. [Watch History Audit (`/users/me/watch-history`)](#12-watch-history-audit)
+13. [Secure HLS Playback & DRM Key Protocol (`/playback/*`)](#13-secure-hls-playback--drm-key-protocol)
+14. [Android ExoPlayer / Media3 Integration Recipe](#14-android-exoplayer--media3-integration-recipe)
+15. [Postman Collection Integration](#15-postman-collection-integration)
+
+---
+
+## 1. Global Standards, Conventions & DTOs
+
+### Base URLs
+- **Local Dev Server**: `http://localhost:4000/api/v1`
+- **Android Emulator**: `http://10.0.2.2:4000/api/v1`
+- **Production Gateway**: `https://api.kmovie.com/api/v1`
+
+### Authentication Model
+- **Header**: `Authorization: Bearer <access_token>`
+- **Optional Authentication**: Discovery endpoints (`/home`, `/movies/:id`, `/search`, `/discover/*`) accept optional credentials. Guests receive public catalog data; authenticated subscribers receive personalized states (`isInWatchlist`, `watchProgress`).
+- **Required Authentication**: Playback sessions, Watchlist, Continue Watching, and Watch History require valid subscriber JWT tokens.
+
+### Standard Response Envelope
+```json
+{
+  "success": true,
+  "data": { ... },
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 142,
+    "totalPages": 8,
+    "hasNext": true,
+    "hasPrev": false
+  },
+  "timestamp": "2026-11-24T00:00:00.000Z"
+}
+```
+
+### Standard Error Response
+```json
+{
+  "success": false,
+  "error": {
+    "code": "RESOURCE_NOT_FOUND",
+    "message": "Movie with ID '12ea94b3' was not found or is unpublished",
+    "details": null
+  },
+  "timestamp": "2026-11-24T00:00:00.000Z"
+}
+```
+
+### Universal `MovieCardDTO`
+Returned across carousels, rails, search, and watchlist listings:
+```typescript
+export interface MovieCardDTO {
+  id: string;
+  title: string;
+  originalTitle: string | null;
+  overview: string | null;
+  posterUrl: string | null;          // e.g. /api/v1/storage/asset/<asset_id>
+  backdropUrl: string | null;        // e.g. /api/v1/storage/asset/<asset_id>
+  releaseDate: string | null;        // YYYY-MM-DD
+  releaseYear: number | null;
+  runtime: number | null;            // Minutes
+  genres: string[];
+  language: string;
+  ageRating: string;
+  director: string | null;
+  rating: number;                    // 0.0 - 10.0
+  isPremium: boolean;
+  isFeatured: boolean;
+  isInWatchlist: boolean;
+  isContinueWatching: boolean;
+  watchProgress: {
+    positionSeconds: number;
+    totalDurationSeconds: number;
+    progressPercentage: number;
+  } | null;
+  playbackAvailable: boolean;
+  recommendationReason?: string;
+}
+```
+
+---
+
+## 2. Mobile Application Bootstrapping & Feature Flags
+
+Used during app launch (splash screen) to verify version compatibility, fetch feature flags, buffer configs, and warm up catalog caches.
+
+- **Endpoint**: `GET /api/v1/app/config`
+- **Auth**: Public
+
+### Response
+```json
+{
+  "success": true,
+  "data": {
+    "app": {
+      "minSupportedVersion": "1.0.0",
+      "latestVersion": "1.2.0",
+      "forceUpdate": false,
+      "updateMessage": "A new version of KMovie is available. Update now for the best experience.",
+      "storeUrl": "market://details?id=com.kmovie.app"
+    },
+    "playback": {
+      "supportedQualities": ["360p", "480p", "720p", "1080p"],
+      "defaultQuality": "auto",
+      "heartbeatIntervalSeconds": 15,
+      "bufferConfig": {
+        "minBufferMs": 15000,
+        "maxBufferMs": 50000,
+        "bufferForPlaybackMs": 2500,
+        "bufferForPlaybackAfterRebufferMs": 5000
+      }
+    },
+    "features": {
+      "downloadsEnabled": true,
+      "pipEnabled": true,
+      "backgroundPlaybackEnabled": false,
+      "subtitlesEnabled": true,
+      "offlineModeEnabled": true,
+      "socialSharingEnabled": true
+    },
+    "localization": {
+      "defaultLanguage": "en",
+      "supportedLanguages": [
+        { "code": "en", "name": "English" },
+        { "code": "ko", "name": "Korean (한국어)" },
+        { "code": "ja", "name": "Japanese (日本語)" },
+        { "code": "es", "name": "Spanish (Español)" }
+      ]
+    },
+    "contentCatalog": {
+      "genres": [ { "id": 1, "name": "Action", "slug": "action" } ],
+      "categories": [ { "id": 1, "name": "Blockbusters", "slug": "blockbusters" } ]
+    },
+    "maintenance": {
+      "inMaintenance": false,
+      "title": null,
+      "message": null
+    }
+  }
+}
+```
+
+---
+
+## 3. Unified Home Screen Feed
+
+Returns hero banners and dynamic, configurable content rails in a single request.
+
+- **Endpoint**: `GET /api/v1/home`
+- **Auth**: Optional
+
+### Response Schema
+```json
+{
+  "success": true,
+  "data": {
+    "hero": {
+      "items": [
+        {
+          "movieId": "12ea94b3-c3c0-42d2-b1bf-3ced552a502f",
+          "title": "Cosmic Odyssey: The Quantum Rift",
+          "originalTitle": "Cosmic Odyssey",
+          "description": "Explorers journey through a quantum rift to save humanity.",
+          "posterUrl": "/api/v1/storage/asset/poster-01",
+          "backdropUrl": "/api/v1/storage/asset/backdrop-01",
+          "logoUrl": "/api/v1/storage/asset/logo-01",
+          "releaseYear": 2025,
+          "runtime": 152,
+          "ageRating": "PG-13",
+          "genres": ["Sci-Fi", "Adventure"],
+          "rating": 8.9,
+          "isPremium": false,
+          "featuredLabel": "Exclusive Premiere",
+          "trailer": {
+            "id": "t-001",
+            "title": "Official Trailer",
+            "streamUrl": "/api/v1/storage/asset/trailer-01"
+          },
+          "primaryAction": { "type": "PLAY", "target": "12ea94b3-c3c0-42d2-b1bf-3ced552a502f" },
+          "secondaryAction": { "type": "ADD_TO_WATCHLIST", "target": "12ea94b3-c3c0-42d2-b1bf-3ced552a502f" }
+        }
+      ]
+    },
+    "sections": [
+      {
+        "id": "continue_watching",
+        "title": "Continue Watching",
+        "type": "continue_watching",
+        "displayOrder": 1,
+        "items": [ ... ],
+        "totalAvailable": 2,
+        "hasMore": false
+      },
+      {
+        "id": "trending",
+        "title": "Trending Now",
+        "type": "movie_carousel",
+        "displayOrder": 2,
+        "items": [ ... ],
+        "totalAvailable": 25,
+        "hasMore": true,
+        "navigationDestination": "kmovie://section/trending"
+      },
+      {
+        "id": "recommended",
+        "title": "Recommended For You",
+        "type": "movie_carousel",
+        "displayOrder": 3,
+        "items": [ ... ],
+        "totalAvailable": 20,
+        "hasMore": true
+      }
+    ]
+  }
+}
+```
+
+### Section Pagination Endpoint
+When the user clicks "See All" or scrolls horizontally to the end of a rail:
+- **Endpoint**: `GET /api/v1/home/sections/:sectionId/items`
+- **Query Params**: `page` (default: 1), `limit` (default: 20)
+- **Auth**: Optional
+
+---
+
+## 4. Composite Movie Details & Contextual Content
+
+Provides everything required to render the Netflix-style movie screen in a single round-trip.
+
+- **Endpoint**: `GET /api/v1/movies/:movieId`
+- **Auth**: Optional
+
+### Response Schema
+```json
+{
+  "success": true,
+  "data": {
+    "movie": {
+      "id": "12ea94b3-c3c0-42d2-b1bf-3ced552a502f",
+      "title": "Cosmic Odyssey: The Quantum Rift",
+      "overview": "A team of explorers travel through a newly discovered quantum rift.",
+      "releaseDate": "2025-07-20",
+      "releaseYear": 2025,
+      "runtime": 152,
+      "originalLanguage": "en",
+      "ageRating": "PG-13",
+      "director": "Christopher Nolan",
+      "writers": ["Christopher Nolan"],
+      "rating": 8.9,
+      "viewCount": 12500,
+      "isFeatured": true,
+      "isPremium": false,
+      "genres": [{ "id": 1, "name": "Sci-Fi", "slug": "sci-fi" }],
+      "categories": [{ "id": 1, "name": "Blockbusters", "slug": "blockbusters" }],
+      "contentLabels": ["4K Ultra HD", "5.1 Audio", "HDR10"]
+    },
+    "images": {
+      "posterUrl": "/api/v1/storage/asset/poster-01",
+      "backdropUrl": "/api/v1/storage/asset/backdrop-01",
+      "logoUrl": "/api/v1/storage/asset/logo-01"
+    },
+    "cast": [
+      {
+        "id": "c-001",
+        "name": "Matthew McConaughey",
+        "characterName": "Cooper",
+        "profileUrl": "/api/v1/storage/asset/actor-01",
+        "castOrder": 0
+      }
+    ],
+    "media": {
+      "playbackAvailable": true,
+      "streamingQualities": ["1080p", "720p", "480p", "360p"],
+      "audioLanguages": [
+        { "code": "en", "label": "English (Original)", "codec": "aac", "channels": 6, "isDefault": true }
+      ],
+      "subtitleLanguages": [
+        { "id": "sub-01", "code": "en", "label": "English [CC]", "isDefault": true }
+      ],
+      "trailers": [
+        { "id": "tr-01", "title": "Official Trailer", "durationSeconds": 145, "streamUrl": "/api/v1/storage/asset/tr-01" }
+      ],
+      "requiresSubscription": false,
+      "canPlay": true
+    },
+    "userState": {
+      "isInWatchlist": true,
+      "isCurrentlyWatching": true,
+      "watchProgress": { "positionSeconds": 1500, "totalDurationSeconds": 9120, "progressPercentage": 16 },
+      "isCompleted": false
+    },
+    "sections": [
+      {
+        "id": "similar",
+        "title": "More Like This",
+        "recommendationType": "similar",
+        "items": [ ... ],
+        "hasMore": true
+      },
+      {
+        "id": "more_from_director",
+        "title": "More From Christopher Nolan",
+        "recommendationType": "director",
+        "items": [ ... ]
+      }
+    ]
+  }
+}
+```
+
+### Sub-Endpoints
+- `GET /api/v1/movies/:movieId/similar?limit=12`: Returns similar movies with recommendation reason strings.
+- `GET /api/v1/movies/:movieId/trailers`: Returns safe public streaming URLs for MP4 trailers.
+- `GET /api/v1/movies/:movieId/cast/:personId/movies`: Cross-filmography for a cast member.
+
+---
+
+## 5. Multi-Entity Search & Autocomplete
+
+### Full-Text Multi-Entity Search
+- **Endpoint**: `GET /api/v1/search`
+- **Query Params**:
+  - `q` / `query`: Search term (matches titles, overview, cast, directors, genres)
+  - `genre`, `language`, `releaseYear`, `minimumRating`, `isPremium`
+  - `sortBy`: `relevance` (default), `rating`, `release_date`, `popularity`
+  - `page`, `limit`
+
+```json
+{
+  "success": true,
+  "data": {
+    "query": "Inception",
+    "movies": { "items": [ ... ], "total": 1, "page": 1, "totalPages": 1 },
+    "people": [ { "name": "Christopher Nolan", "movieCount": 3 } ],
+    "collections": [ { "title": "Nolan Sci-Fi Anthology", "movieCount": 3 } ]
+  }
+}
+```
+
+### Instant Autocomplete Suggestions
+- **Endpoint**: `GET /api/v1/search/suggestions?q={query}`
+- Returns instant typeahead terms across titles, actors, directors, and genres within $< 25$ ms.
+
+### Metadata Filters
+- **Endpoint**: `GET /api/v1/search/filters`
+- Returns genre chips, available categories, year bounds (`min_year` to `max_year`), and sort options for search filter sheets.
+
+---
+
+## 6. Personalized Recommendations & Similarity Engine
+
+### Scoring Formula
+Candidate titles are evaluated using weighted multi-factor matching:
+
+$$\text{Relevance} = 0.35 \cdot S_{\text{genre}} + 0.25 \cdot S_{\text{director}} + 0.20 \cdot S_{\text{cast}} + 0.10 \cdot S_{\text{year}} + 0.10 \cdot S_{\text{rating}}$$
+
+- **Endpoint**: `GET /api/v1/recommendations`
+- **Auth**: Optional
+- Generates dynamic personalized carousels (`Top Picks For You`, `Because You Like Sci-Fi`, `Director Spotlight`).
+
+---
+
+## 7. Dedicated Discovery Rails
+
+Dedicated endpoints for specific discovery categories:
+- `GET /api/v1/discover/trending?page=1&limit=20` (view velocity & recent streams)
+- `GET /api/v1/discover/popular?page=1&limit=20` (lifetime streams)
+- `GET /api/v1/discover/latest?page=1&limit=20` (theatrical/platform release date)
+- `GET /api/v1/discover/top-rated?page=1&limit=20` (platform rating descending)
+- `GET /api/v1/discover/most-watched?page=1&limit=20` (hours streamed)
+- `GET /api/v1/discover/hidden-gems?page=1&limit=20` (rating $\ge 8.0$, views $< 10,000$)
+
+---
+
+## 8. Genres & Categories Catalog Browsing
+
+- `GET /api/v1/genres`: Returns all genres with movie counts.
+- `GET /api/v1/genres/:slug/movies?page=1&limit=20`: Returns `{ genre: { ... }, items: [ MovieCardDTO ] }`.
+- `GET /api/v1/categories`: Returns all editorial categories (e.g. Originals, Blockbusters).
+- `GET /api/v1/categories/:slug/movies?page=1&limit=20`: Returns `{ category: { ... }, items: [ MovieCardDTO ] }`.
+
+---
+
+## 9. People & Cross-Filmography
+
+- `GET /api/v1/people/:personId/movies?page=1&limit=20`: Actor filmography with character names.
+- `GET /api/v1/people/:directorName/directed-movies?page=1&limit=20`: Director filmography.
+
+---
+
+## 10. Continue Watching & Progress Heartbeat
+
+### Continue Watching Rail
+- **Endpoint**: `GET /api/v1/users/me/continue-watching`
+- **Auth**: Required
+- Displays movies watched $>10$s where progress $< 92\%$.
+
+### Progress Heartbeat
+- **Endpoint**: `POST /api/v1/users/me/watch-progress`
+- **Auth**: Required
+- **Payload**:
+  ```json
+  {
+    "movieId": "12ea94b3-c3c0-42d2-b1bf-3ced552a502f",
+    "positionSeconds": 1500,
+    "durationSeconds": 9120,
+    "completed": false
+  }
+  ```
+- **Auto-Complete Rule**: When $\frac{\text{positionSeconds}}{\text{durationSeconds}} \ge 0.90$, `completed` is marked `true`, automatically removing the title from Continue Watching.
+
+### Manual Dismissal
+- **Endpoint**: `DELETE /api/v1/users/me/continue-watching/:movieId`
+- **Auth**: Required
+
+---
+
+## 11. User Watchlist ("My List")
+
+- `GET /api/v1/users/me/watchlist?sort=added_at_desc`: Paginated watchlist (`added_at_desc`, `release_date_desc`, `title_asc`, `rating_desc`).
+- `GET /api/v1/users/me/watchlist/:movieId`: Returns `{ inWatchlist: boolean, addedAt: string | null }`.
+- `POST /api/v1/users/me/watchlist/:movieId`: Idempotently adds movie to watchlist.
+- `DELETE /api/v1/users/me/watchlist/:movieId`: Removes movie from watchlist.
+
+---
+
+## 12. Watch History Audit
+
+- `GET /api/v1/users/me/watch-history?page=1&limit=20`: Complete viewing history audit with completion flags and timestamps.
+- `GET /api/v1/users/me/watch-history/:movieId`: Returns watch state for a single movie.
+- `DELETE /api/v1/users/me/watch-history/:movieId`: Removes single movie from viewing history.
+- `DELETE /api/v1/users/me/watch-history`: Clears entire viewing history.
+
+---
+
+## 13. Secure HLS Playback & DRM Key Protocol
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor App as Android ExoPlayer
+    participant API as Playback Gateway
+    participant KMS as KMS / Vault
+    participant CDN as Encrypted HLS CDN
+
+    App->>API: POST /api/v1/playback/session (movieId, deviceId)
+    API->>API: Verify Subscription & Concurrent Stream Cap
+    API-->>App: { sessionToken, streamUrl: "/playback/stream/:token/master.m3u8" }
+
+    App->>CDN: GET /api/v1/playback/stream/:token/master.m3u8
+    CDN-->>App: Multi-Variant Adaptive Playlist (360p - 1080p)
+
+    App->>CDN: GET /api/v1/playback/stream/:token/720p/index.m3u8
+    CDN-->>App: Media Segments + #EXT-X-KEY:METHOD=AES-128,URI=".../key"
+
+    App->>API: GET /api/v1/playback/stream/:token/key
+    API->>KMS: Decrypt Content Key
+    API-->>App: 16-byte AES-128 binary key
+
+    loop Every 15-30s
+        App->>API: POST /api/v1/playback/heartbeat (sessionToken, position)
+        API-->>App: { status: "HEARTBEAT_ACK" }
+    end
+
+    App->>API: POST /api/v1/playback/stop (sessionToken)
+    API-->>App: Session Terminated
+```
+
+### Endpoints
+1. `POST /api/v1/playback/session`: Authorizes streaming, enforces stream concurrency, and returns `sessionToken` + `streamUrl`.
+2. `POST /api/v1/playback/heartbeat`: Renews session lease (`{ sessionToken, currentPositionSeconds, durationDeltaSeconds }`).
+3. `GET /api/v1/playback/stream/:token/master.m3u8`: Bandwidth-tagged adaptive HLS manifest.
+4. `GET /api/v1/playback/stream/:token/key`: Time-delimited AES-128 key retrieval.
+5. `POST /api/v1/playback/stop`: Releases concurrent stream slot upon player dismissal.
+
+---
+
+## 14. Android ExoPlayer / Media3 Integration Recipe
+
+```kotlin
+// 1. Authorize Playback
+val sessionRequest = PlaybackSessionRequest(movieId = movie.id, deviceId = deviceId)
+val session = apiService.createPlaybackSession(sessionRequest).data
+
+// 2. Configure ExoPlayer with Authenticated Data Source
+val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+    .setDefaultRequestProperties(mapOf("Authorization" to "Bearer $userToken"))
+
+val hlsMediaSource = HlsMediaSource.Factory(httpDataSourceFactory)
+    .setAllowChunklessPreparation(true)
+    .createMediaSource(MediaItem.fromUri("http://10.0.2.2:4000${session.streamUrl}"))
+
+exoPlayer.setMediaSource(hlsMediaSource)
+exoPlayer.prepare()
+exoPlayer.playWhenReady = true
+
+// 3. Periodic Heartbeat (Every 15s)
+val heartbeatRunnable = object : Runnable {
+    override fun run() {
+        apiService.sendHeartbeat(
+            sessionToken = session.sessionToken,
+            currentPositionSeconds = (exoPlayer.currentPosition / 1000).toInt()
+        )
+        handler.postDelayed(this, 15000)
+    }
+}
+handler.postDelayed(heartbeatRunnable, 15000)
+```
+
+---
+
+## 15. Postman Collection Integration
+
+The complete suite is packaged in a single importable Postman collection file:
+- **Location**: [`docs/KMovie_OTT_Postman_Collection.json`](file:///Users/gopalmeena/AndroidStudioProjects/kmovie/docs/KMovie_OTT_Postman_Collection.json)
+- **Schema**: Postman Collection v2.1.0 (`_postman_id: c1f7b82e-9d22-4467-91f8-958866184511`)
+- **Total Endpoints**: 51 pre-configured requests across 13 folders with automatic token chaining.
+
