@@ -10,10 +10,13 @@ import me.meenagopal24.kmovie.core.network.utils.executeNetworkCall
 import me.meenagopal24.kmovie.domain.auth.models.LoginData
 import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
 import me.meenagopal24.kmovie.domain.auth.models.ProfileData
+import me.meenagopal24.kmovie.domain.auth.models.RefreshTokenData
+import me.meenagopal24.kmovie.domain.auth.models.RefreshTokenRequest
 
 interface AuthRemoteDataSource {
     fun login(request: LoginRequest): Flow<ResponseResult<LoginData>>
     fun getUserProfile(): Flow<ResponseResult<ProfileData>>
+    fun refreshToken(request: RefreshTokenRequest): Flow<ResponseResult<RefreshTokenData>>
 }
 
 class AuthRemoteDataSourceImpl(
@@ -28,5 +31,11 @@ class AuthRemoteDataSourceImpl(
 
     override fun getUserProfile(): Flow<ResponseResult<ProfileData>> = executeNetworkCall {
         httpClient.get("users/me/profile")
+    }
+
+    override fun refreshToken(request: RefreshTokenRequest): Flow<ResponseResult<RefreshTokenData>> = executeNetworkCall {
+        httpClient.post("auth/token/refresh") {
+            setBody(request)
+        }
     }
 }

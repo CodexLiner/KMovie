@@ -28,3 +28,15 @@ data class ProfileData(
     @SerialName("max_concurrent_streams") val maxConcurrentStreams: Int = 2,
     @SerialName("created_at") val createdAt: String? = null
 )
+
+@Serializable
+data class RefreshTokenRequest(
+    val refreshToken: String,
+    val deviceId: String = "android_phone_01"
+)
+
+@Serializable
+data class RefreshTokenData(
+    val accessToken: String = "",
+    val refreshToken: String = ""
+)
