@@ -8,7 +8,35 @@ export const discoverRouter = Router();
 
 discoverRouter.use(optionalAuthenticate);
 
-// GET /api/v1/discover/trending
+/**
+ * GET /api/v1/discover
+ * Unified Discovery Endpoint. Replaces multiple fragmented rail endpoints.
+ * Query Params:
+ *  - type: 'trending' | 'popular' | 'top-rated' | 'latest' | 'most-watched' | 'hidden-gems' (default: 'trending')
+ *  - window: 'day' | 'week' | 'month' (default: 'week' for trending)
+ *  - page, limit
+ */
+discoverRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const type = (req.query.type as any) || (req.query.category as any) || 'trending';
+    const window = (req.query.window as 'day' | 'week' | 'month') || 'week';
+    const page = parseInt(req.query.page as string, 10) || 1;
+    const limit = parseInt(req.query.limit as string, 10) || 20;
+    const userId = req.user?.sub;
+
+    const data = await RecommendationService.getDiscoveryFeed(type, window, page, limit, userId);
+    return ResponseUtil.success(res, data.items, 200, {
+      page: data.page,
+      limit,
+      total: data.total,
+      totalPages: data.totalPages,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/v1/discover/trending (Alias)
 discoverRouter.get('/trending', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const window = (req.query.window as 'day' | 'week' | 'month') || 'week';

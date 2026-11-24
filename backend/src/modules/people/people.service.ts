@@ -161,4 +161,29 @@ export class PeopleService {
       movies,
     };
   }
+
+  /**
+   * Unified composite person profile returning metadata, acting credits, and directing credits.
+   */
+  static async getPersonProfile(
+    personIdOrName: string,
+    page: number = 1,
+    limit: number = 20,
+    userId?: string
+  ) {
+    const actingData = await this.getPersonMovies(personIdOrName, page, limit, userId);
+    const directingData = await this.getDirectedMovies(personIdOrName, undefined, page, limit, userId);
+
+    return {
+      person: {
+        id: actingData.id,
+        name: actingData.name,
+        profileUrl: actingData.profileUrl,
+        totalActingCredits: actingData.movieCount,
+        totalDirectingCredits: directingData.movieCount,
+      },
+      acting: actingData.movies,
+      directing: directingData.movies,
+    };
+  }
 }

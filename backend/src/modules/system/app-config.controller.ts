@@ -1,18 +1,20 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { ResponseUtil } from '../../core/response';
 import { Database } from '../../database/pool';
+import { SearchService } from '../search/search.service';
 
 export const appConfigRouter = Router();
 
 /**
  * GET /api/v1/app/config
- * App bootstrapping configuration, feature flags, qualities, genres, and version info
+ * App bootstrapping configuration, feature flags, qualities, genres, search filters, and version info.
+ * Bundling search filters here eliminates extra client HTTP calls on search tab open.
  */
 appConfigRouter.get('/config', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    // Fetch genres for client-side category browsing
     const genresRes = await Database.query(`SELECT id, name, slug FROM genres ORDER BY name ASC`);
     const categoriesRes = await Database.query(`SELECT id, name, slug, description FROM categories ORDER BY name ASC`);
+    const searchFilters = await SearchService.getAvailableFilters();
 
     const config = {
       app: {
@@ -57,6 +59,7 @@ appConfigRouter.get('/config', async (req: Request, res: Response, next: NextFun
         genres: genresRes.rows,
         categories: categoriesRes.rows,
       },
+      searchFilters,
       maintenance: {
         inMaintenance: false,
         title: null,

@@ -110,6 +110,10 @@ describe('Mobile Application Content Discovery & Streaming APIs', () => {
       expect(res.body.data.features.downloadsEnabled).toBe(true);
       expect(res.body.data.contentCatalog).toHaveProperty('genres');
       expect(res.body.data.contentCatalog).toHaveProperty('categories');
+      // Consolidated: Search filter facets are pre-loaded in app config
+      expect(res.body.data).toHaveProperty('searchFilters');
+      expect(res.body.data.searchFilters).toHaveProperty('genres');
+      expect(res.body.data.searchFilters).toHaveProperty('sortOptions');
     });
   });
 
@@ -240,6 +244,13 @@ describe('Mobile Application Content Discovery & Streaming APIs', () => {
   });
 
   describe('5. Discovery Rails APIs', () => {
+    it('GET /api/v1/discover - unified discovery endpoint with query param', async () => {
+      const res = await request(app).get('/api/v1/discover?type=trending&page=1&limit=5');
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(Array.isArray(res.body.data)).toBe(true);
+    });
+
     it('GET /api/v1/discover/trending - returns trending movies rail', async () => {
       const res = await request(app).get('/api/v1/discover/trending?page=1&limit=5');
       expect(res.status).toBe(200);
@@ -306,6 +317,16 @@ describe('Mobile Application Content Discovery & Streaming APIs', () => {
   });
 
   describe('7. People APIs (Cast & Director filmography)', () => {
+    it('GET /api/v1/people/:personId - unified person details, acting and directing credits', async () => {
+      const res = await request(app).get(`/api/v1/people/${testPersonId}`);
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data).toHaveProperty('person');
+      expect(res.body.data.person.name).toBe('Christopher Nolan Test');
+      expect(Array.isArray(res.body.data.acting)).toBe(true);
+      expect(Array.isArray(res.body.data.directing)).toBe(true);
+    });
+
     it('GET /api/v1/people/:personId/movies - returns actor filmography', async () => {
       const res = await request(app).get(`/api/v1/people/${testPersonId}/movies`);
       expect(res.status).toBe(200);

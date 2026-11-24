@@ -940,51 +940,13 @@
       ]
     },
     {
-      "name": "🔍 6. Search & Multi-Entity Discovery",
+      "name": "🔍 6. Multi-Entity Search & Autocomplete",
       "item": [
         {
-          "name": "Multi-Entity Full-Text Search",
+          "name": "Step 1 - Instant Autocomplete Suggestions (Fires on keystroke)",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/search?q=Inception",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "search"
-              ],
-              "query": [
-                {
-                  "key": "q",
-                  "value": "Inception"
-                }
-              ]
-            },
-            "description": "Full-text search grouped into movies, people, and collections."
-          }
-        },
-        {
-          "name": "Instant Autocomplete Search Suggestions",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/search/suggestions?q=Incep",
               "host": [
@@ -1001,49 +963,23 @@
                 }
               ]
             },
-            "description": "Sub-25ms typeahead suggestions across titles, actors, directors, and genres."
-          }
+            "description": "Lightweight sub-50ms keystroke typeahead. Returns matching movie titles, actors, directors, and genres."
+          },
+          "response": []
         },
         {
-          "name": "Get Metadata Discovery Filters",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/search/filters",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "search",
-                "filters"
-              ]
-            },
-            "description": "Returns available genres, categories, release year range, languages, and sort options for filter sheets."
-          }
-        },
-        {
-          "name": "Filtered Deep Search",
+          "name": "Step 2 - Unified Multi-Entity Search & Filters",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
+                "type": "text"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/search?genre=sci-fi&releaseYear=2024&sortBy=rating&page=1&limit=20",
+              "raw": "{{baseUrl}}/search?q=Inception&genre=sci-fi&sortBy=rating&page=1&limit=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1052,12 +988,12 @@
               ],
               "query": [
                 {
-                  "key": "genre",
-                  "value": "sci-fi"
+                  "key": "q",
+                  "value": "Inception"
                 },
                 {
-                  "key": "releaseYear",
-                  "value": "2024"
+                  "key": "genre",
+                  "value": "sci-fi"
                 },
                 {
                   "key": "sortBy",
@@ -1072,211 +1008,59 @@
                   "value": "20"
                 }
               ]
-            }
-          }
+            },
+            "description": "Full search results page combining movie cards, matching actors, and curated collections. Filter facets (genres, years, ratings) are pre-loaded via GET /app/config."
+          },
+          "response": []
         }
       ]
     },
     {
-      "name": "🌟 7. Dedicated Discovery Rails",
+      "name": "🌟 7. Unified Content Discovery",
       "item": [
         {
-          "name": "Get Trending Now Rail",
+          "name": "Unified Discovery Feed (Trending / Popular / Latest / Top-Rated...)",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{userToken}}",
-                "description": "Optional"
+                "type": "text"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/discover/trending?page=1&limit=10",
+              "raw": "{{baseUrl}}/discover?type=trending&window=week&page=1&limit=20",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "discover",
-                "trending"
+                "discover"
               ],
               "query": [
+                {
+                  "key": "type",
+                  "value": "trending",
+                  "description": "Options: trending | popular | top-rated | latest | most-watched | hidden-gems"
+                },
+                {
+                  "key": "window",
+                  "value": "week",
+                  "description": "For trending: day | week | month"
+                },
                 {
                   "key": "page",
                   "value": "1"
                 },
                 {
                   "key": "limit",
-                  "value": "10"
+                  "value": "20"
                 }
               ]
-            }
-          }
-        },
-        {
-          "name": "Get Popular Movies Rail",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/discover/popular?page=1&limit=10",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "discover",
-                "popular"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Get Latest Releases Rail",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/discover/latest?page=1&limit=10",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "discover",
-                "latest"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Get Top Rated Movies Rail",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/discover/top-rated?page=1&limit=10",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "discover",
-                "top-rated"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Get Most Watched Movies Rail",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/discover/most-watched?page=1&limit=10",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "discover",
-                "most-watched"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Get Hidden Gems Rail",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/discover/hidden-gems?page=1&limit=10",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "discover",
-                "hidden-gems"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            }
-          }
+            },
+            "description": "Single unified discovery endpoint for all content rails. Replaces 6 fragmented endpoints with composable query filtering."
+          },
+          "response": []
         }
       ]
     },
@@ -1407,29 +1191,24 @@
       "name": "🎭 9. People & Filmography",
       "item": [
         {
-          "name": "Get Actor Filmography",
+          "name": "Get Unified Person Profile & Complete Filmography",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
+                "type": "text"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/people/{{personId}}/movies?page=1&limit=10",
+              "raw": "{{baseUrl}}/people/{{personId}}?page=1&limit=20",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "people",
-                "{{personId}}",
-                "movies"
+                "{{personId}}"
               ],
               "query": [
                 {
@@ -1438,49 +1217,13 @@
                 },
                 {
                   "key": "limit",
-                  "value": "10"
+                  "value": "20"
                 }
               ]
-            }
-          }
-        },
-        {
-          "name": "Get Director Filmography",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/people/{{directorName}}/directed-movies?page=1&limit=10",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "people",
-                "{{directorName}}",
-                "directed-movies"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            }
-          }
+            },
+            "description": "Composite person endpoint. Returns person metadata (bio, profile picture) alongside both Acting credits and Directing credits in one call."
+          },
+          "response": []
         }
       ]
     },

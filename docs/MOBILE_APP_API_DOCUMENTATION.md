@@ -345,6 +345,7 @@ Provides everything required to render the Netflix-style movie screen in a singl
   - `genre`, `language`, `releaseYear`, `minimumRating`, `isPremium`
   - `sortBy`: `relevance` (default), `rating`, `release_date`, `popularity`
   - `page`, `limit`
+- **Note on Filters**: Filter facets (genres, year bounds, sorting options) are delivered directly inside `GET /api/v1/app/config` during app boot, eliminating extra network roundtrips when opening search. `GET /api/v1/search/filters` is also supported as an alias.
 
 ```json
 {
@@ -360,11 +361,7 @@ Provides everything required to render the Netflix-style movie screen in a singl
 
 ### Instant Autocomplete Suggestions
 - **Endpoint**: `GET /api/v1/search/suggestions?q={query}`
-- Returns instant typeahead terms across titles, actors, directors, and genres within $< 25$ ms.
-
-### Metadata Filters
-- **Endpoint**: `GET /api/v1/search/filters`
-- Returns genre chips, available categories, year bounds (`min_year` to `max_year`), and sort options for search filter sheets.
+- Keystroke typeahead (100–300ms debounce) returning instant matches across titles, actors, directors, and genres within $< 25$ ms. Keeps keystroke bandwidth footprint under 1 KB.
 
 ---
 
@@ -381,15 +378,17 @@ $$\text{Relevance} = 0.35 \cdot S_{\text{genre}} + 0.25 \cdot S_{\text{director}
 
 ---
 
-## 7. Dedicated Discovery Rails
+## 7. Unified Content Discovery
 
-Dedicated endpoints for specific discovery categories:
-- `GET /api/v1/discover/trending?page=1&limit=20` (view velocity & recent streams)
-- `GET /api/v1/discover/popular?page=1&limit=20` (lifetime streams)
-- `GET /api/v1/discover/latest?page=1&limit=20` (theatrical/platform release date)
-- `GET /api/v1/discover/top-rated?page=1&limit=20` (platform rating descending)
-- `GET /api/v1/discover/most-watched?page=1&limit=20` (hours streamed)
-- `GET /api/v1/discover/hidden-gems?page=1&limit=20` (rating $\ge 8.0$, views $< 10,000$)
+### Single Composable Discovery Feed
+Instead of maintaining 6 fragmented rail endpoints, all discovery queries are unified into one composable endpoint:
+- **Endpoint**: `GET /api/v1/discover`
+- **Query Params**:
+  - `type`: `trending` (default) | `popular` | `latest` | `top-rated` | `most-watched` | `hidden-gems`
+  - `window`: `day` | `week` | `month` (for trending calculations)
+  - `page`, `limit`
+
+*(Legacy sub-routes `/discover/trending`, `/discover/popular`, `/discover/latest`, etc., are maintained as internal aliases for backward compatibility).*
 
 ---
 
@@ -402,10 +401,28 @@ Dedicated endpoints for specific discovery categories:
 
 ---
 
-## 9. People & Cross-Filmography
+## 9. People & Filmography
 
-- `GET /api/v1/people/:personId/movies?page=1&limit=20`: Actor filmography with character names.
-- `GET /api/v1/people/:directorName/directed-movies?page=1&limit=20`: Director filmography.
+### Unified Person Profile & Filmography
+- **Endpoint**: `GET /api/v1/people/:personId`
+- Returns person biography, photo, and **both Acting and Directing credits in a single call**:
+```json
+{
+  "success": true,
+  "data": {
+    "person": {
+      "id": "person-uuid-or-name",
+      "name": "Christopher Nolan",
+      "profileUrl": "/api/v1/storage/asset/nolan.jpg",
+      "totalActingCredits": 1,
+      "totalDirectingCredits": 8
+    },
+    "acting": [ ...MovieCardDTO ],
+    "directing": [ ...MovieCardDTO ]
+  }
+}
+```
+*(Legacy endpoints `GET /people/:personId/movies` and `GET /people/:personId/directed-movies` are retained as aliases).*
 
 ---
 
