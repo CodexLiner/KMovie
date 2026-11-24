@@ -24,6 +24,7 @@ fun PlayerScreen(
     viewModel: PlayerViewModel = koinViewModel()
 ) {
     val globalUiManager: GlobalUiManager = koinInject()
+    val gestureController = rememberPlayerGestureController()
 
     LaunchedEffect(movieId, videoUrl) {
         viewModel.initPlayer(movieId = movieId, title = title, videoUrl = videoUrl)
@@ -73,6 +74,10 @@ fun PlayerScreen(
         CustomOttPlayerControls(
             uiState = uiState,
             onEvent = viewModel::onEvent,
+            initialBrightness = gestureController.initialBrightness,
+            initialVolume = gestureController.initialVolume,
+            onBrightnessChange = gestureController.onBrightnessChange,
+            onVolumeChange = gestureController.onVolumeChange,
             modifier = Modifier.fillMaxSize()
         )
     }

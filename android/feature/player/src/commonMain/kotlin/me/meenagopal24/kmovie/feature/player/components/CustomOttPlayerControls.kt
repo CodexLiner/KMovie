@@ -5,12 +5,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,6 +56,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +73,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,9 +113,23 @@ import kotlin.time.Duration.Companion.milliseconds
 fun CustomOttPlayerControls(
     uiState: PlayerUiState,
     onEvent: (PlayerUiEvent) -> Unit,
+    initialBrightness: Float = 0.5f,
+    initialVolume: Float = 0.5f,
+    onBrightnessChange: (Float) -> Unit = {},
+    onVolumeChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var doubleTapFeedback by remember { mutableStateOf<DoubleTapFeedback?>(null) }
+
+    var brightnessLevel by remember(initialBrightness) { mutableStateOf(initialBrightness) }
+    var volumeLevel by remember(initialVolume) { mutableStateOf(initialVolume) }
+
+    var showBrightnessOverlay by remember { mutableStateOf(false) }
+    var showVolumeOverlay by remember { mutableStateOf(false) }
+    var isDraggingVertical by remember { mutableStateOf(false) }
+    var isLeftDragArea by remember { mutableStateOf(false) }
+
+    val isAnyOverlayActive = showBrightnessOverlay || showVolumeOverlay || doubleTapFeedback != null
 
     LaunchedEffect(doubleTapFeedback) {
         if (doubleTapFeedback != null) {
@@ -119,17 +138,73 @@ fun CustomOttPlayerControls(
         }
     }
 
+    LaunchedEffect(brightnessLevel, isDraggingVertical) {
+        if (showBrightnessOverlay && !isDraggingVertical) {
+            delay(1000.milliseconds)
+            showBrightnessOverlay = false
+        }
+    }
+
+    LaunchedEffect(volumeLevel, isDraggingVertical) {
+        if (showVolumeOverlay && !isDraggingVertical) {
+            delay(1000.milliseconds)
+            showVolumeOverlay = false
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(uiState.isLocked) {
+                    if (!uiState.isLocked) {
+                        detectVerticalDragGestures(
+                            onDragStart = { offset ->
+                                isDraggingVertical = true
+                                isLeftDragArea = offset.x < (size.width / 2)
+                                doubleTapFeedback = null
+                                if (isLeftDragArea) {
+                                    showVolumeOverlay = false
+                                } else {
+                                    showBrightnessOverlay = false
+                                }
+                            },
+                            onDragEnd = {
+                                isDraggingVertical = false
+                            },
+                            onDragCancel = {
+                                isDraggingVertical = false
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                val height = size.height.toFloat()
+                                if (height > 0) {
+                                    val delta = -dragAmount / height
+                                    if (isLeftDragArea) {
+                                        brightnessLevel = (brightnessLevel + delta).coerceIn(0.01f, 1.0f)
+                                        showBrightnessOverlay = true
+                                        onBrightnessChange(brightnessLevel)
+                                    } else {
+                                        volumeLevel = (volumeLevel + delta).coerceIn(0.0f, 1.0f)
+                                        showVolumeOverlay = true
+                                        onVolumeChange(volumeLevel)
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+                .pointerInput(uiState.isLocked) {
                     detectTapGestures(
                         onTap = {
-                            onEvent(PlayerUiEvent.ToggleControls)
+                            if (!isAnyOverlayActive) {
+                                onEvent(PlayerUiEvent.ToggleControls)
+                            }
                         },
                         onDoubleTap = { offset ->
                             if (!uiState.isLocked) {
+                                showBrightnessOverlay = false
+                                showVolumeOverlay = false
                                 val isLeft = offset.x < (size.width / 2)
                                 if (isLeft) {
                                     onEvent(PlayerUiEvent.Rewind15s)
@@ -143,6 +218,34 @@ fun CustomOttPlayerControls(
                     )
                 }
         )
+
+        AnimatedVisibility(
+            visible = showBrightnessOverlay,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 32.dp)
+        ) {
+            GestureLevelOverlay(
+                value = brightnessLevel,
+                icon = Icons.Default.WbSunny
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showVolumeOverlay,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 32.dp)
+        ) {
+            GestureLevelOverlay(
+                value = volumeLevel,
+                icon = if (volumeLevel <= 0f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp
+            )
+        }
 
         doubleTapFeedback?.let { feedback ->
             Box(
@@ -193,7 +296,7 @@ fun CustomOttPlayerControls(
 
         if (uiState.isLocked) {
             AnimatedVisibility(
-                visible = uiState.showControls,
+                visible = uiState.showControls && !isAnyOverlayActive,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
@@ -219,7 +322,7 @@ fun CustomOttPlayerControls(
         }
 
         AnimatedVisibility(
-            visible = uiState.showControls,
+            visible = uiState.showControls && !isAnyOverlayActive,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize()
@@ -295,6 +398,61 @@ fun CustomOttPlayerControls(
                 sheet = sheet,
                 uiState = uiState,
                 onEvent = onEvent
+            )
+        }
+    }
+}
+
+@Composable
+private fun GestureLevelOverlay(
+    value: Float,
+    icon: ImageVector,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .width(56.dp)
+            .height(160.dp),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.75f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 14.dp, horizontal = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(22.dp)
+            )
+
+            Box(
+                modifier = Modifier
+                    .width(6.dp)
+                    .weight(1f)
+                    .padding(vertical = 8.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color.White.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(value.coerceIn(0f, 1f))
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
+
+            Text(
+                text = "${(value * 100).toInt()}%",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
     }
