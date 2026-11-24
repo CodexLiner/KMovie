@@ -2,7 +2,7 @@ package me.meenagopal24.kmovie.feature.auth.presentation
 
 data class LoginUiState(
     val email: String = "viewer@kmovie.com",
-    val password: String = "123456",
+    val password: String = "ViewerSecret123!",
     val isPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null
