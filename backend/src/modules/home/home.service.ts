@@ -1,6 +1,7 @@
 import { Database } from '../../database/pool';
 import { MovieFormatUtil, MovieCardDTO } from '../movies/movie-format.util';
 import { RecommendationService } from '../recommendations/recommendation.service';
+import { CollectionService } from '../collections/collection.service';
 import { NotFoundError } from '../../core/errors';
 
 export interface HeroBannerItem {
@@ -119,7 +120,7 @@ export class HomeService {
 
     for (const sec of sectionsConfigRes.rows) {
       const sectionData = await this.resolveSectionData(sec, userId, userContext, 1, 10);
-      if (sectionData && sectionData.items.length > 0) {
+      if (sectionData && sectionData.items.length >= (sec.query_type === 'continue_watching' ? 1 : 2)) {
         sections.push(sectionData);
       }
     }
@@ -243,6 +244,11 @@ export class HomeService {
       }
 
       case 'recently_added': {
+        const countRes = await Database.query(
+          `SELECT COUNT(*) as total FROM movies WHERE status = 'LIVE'`
+        );
+        const total = parseInt(countRes.rows[0].total, 10);
+
         const recentRes = await Database.query(
           `SELECT m.*,
                   COALESCE(
@@ -266,7 +272,9 @@ export class HomeService {
           type: 'movie_carousel',
           displayOrder: sec.display_order,
           items,
-          hasMore: items.length >= limit,
+          totalAvailable: total,
+          hasMore: total > page * limit,
+          destination: '/discover?type=latest',
         };
       }
 
@@ -338,22 +346,17 @@ export class HomeService {
       }
 
       case 'collections': {
-        const colRes = await Database.query(
-          `SELECT c.id, c.title, c.slug, c.description, c.is_featured,
-                  (SELECT COUNT(*) FROM collection_movies cm WHERE cm.collection_id = c.id) as movie_count
-           FROM collections c
-           ORDER BY c.display_order ASC
-           LIMIT $1 OFFSET $2`,
-          [limit, offset]
-        );
+        const collections = await CollectionService.listCollections(false);
+        const sliced = collections.slice(offset, offset + limit);
 
         return {
           id: sec.id,
           title: sec.title,
           type: 'collection_carousel',
           displayOrder: sec.display_order,
-          items: colRes.rows,
-          hasMore: colRes.rows.length >= limit,
+          items: sliced,
+          totalAvailable: collections.length,
+          hasMore: collections.length > offset + limit,
           destination: '/collections',
         };
       }

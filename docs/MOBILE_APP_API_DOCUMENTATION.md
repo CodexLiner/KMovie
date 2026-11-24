@@ -210,7 +210,8 @@ Returns hero banners and dynamic, configurable content rails in a single request
         "displayOrder": 1,
         "items": [ ... ],
         "totalAvailable": 2,
-        "hasMore": false
+        "hasMore": false,
+        "destination": "/users/me/continue-watching"
       },
       {
         "id": "trending",
@@ -220,16 +221,47 @@ Returns hero banners and dynamic, configurable content rails in a single request
         "items": [ ... ],
         "totalAvailable": 25,
         "hasMore": true,
-        "navigationDestination": "kmovie://section/trending"
+        "destination": "/discover/trending"
+      },
+      {
+        "id": "recently_added",
+        "title": "Recently Added",
+        "type": "movie_carousel",
+        "displayOrder": 3,
+        "items": [ ... ],
+        "totalAvailable": 16,
+        "hasMore": true,
+        "destination": "/discover?type=latest"
+      },
+      {
+        "id": "collections",
+        "title": "Featured Collections & Franchises",
+        "type": "collection_carousel",
+        "displayOrder": 4,
+        "items": [ ... ],
+        "totalAvailable": 5,
+        "hasMore": false,
+        "destination": "/collections"
+      },
+      {
+        "id": "popular",
+        "title": "Popular Blockbusters",
+        "type": "movie_carousel",
+        "displayOrder": 5,
+        "items": [ ... ],
+        "totalAvailable": 20,
+        "hasMore": true,
+        "destination": "/discover/popular"
       },
       {
         "id": "recommended",
         "title": "Recommended For You",
         "type": "movie_carousel",
-        "displayOrder": 3,
+        "displayOrder": 6,
         "items": [ ... ],
         "totalAvailable": 20,
-        "hasMore": true
+        "hasMore": true,
+        "destination": "/recommendations"
       }
     ]
   }
