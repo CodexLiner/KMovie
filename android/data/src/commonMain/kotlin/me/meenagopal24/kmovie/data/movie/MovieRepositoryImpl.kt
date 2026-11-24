@@ -1,7 +1,6 @@
 package me.meenagopal24.kmovie.data.movie
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.Movie
@@ -16,6 +15,6 @@ class MovieRepositoryImpl(
     }
 
     override fun getMovieDetails(movieId: String): Flow<ResponseResult<Movie>> {
-        return flowOf(ResponseResult.Error(message = "Movie details API endpoint not configured"))
+        return remoteDataSource.fetchMovieDetails(movieId)
     }
 }

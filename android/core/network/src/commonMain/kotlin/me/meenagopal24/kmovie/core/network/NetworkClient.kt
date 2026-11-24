@@ -15,7 +15,7 @@ import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 
 object KMovieNetwork {
 
-    internal var httpCodeMapper: (Int) -> String? = { null }
+    var httpCodeMapper: (Int) -> String? = { null }
     private var mKtorClient: HttpClient? = null
     var tokenRefreshHandler: TokenRefreshHandler? = null
 
