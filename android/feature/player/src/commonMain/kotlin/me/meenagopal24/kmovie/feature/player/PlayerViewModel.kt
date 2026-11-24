@@ -114,7 +114,7 @@ class PlayerViewModel(
         heartbeatJob?.cancel()
         heartbeatJob = viewModelScope.launch {
             while (true) {
-                delay(30_000L.milliseconds)
+                delay(15_000L.milliseconds)
                 val currentState = _uiState.value
                 if (currentState.isPlaying && sessionToken.isNotBlank()) {
                     val currentPosSeconds = currentState.currentPositionMs / 1000
