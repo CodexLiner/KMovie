@@ -13,15 +13,14 @@ This document serves as the **single, comprehensive technical specification** fo
 4. [Composite Movie Details & Contextual Content (`/movies/:id`)](#4-composite-movie-details--contextual-content)
 5. [Multi-Entity Search & Autocomplete (`/search`)](#5-multi-entity-search--autocomplete)
 6. [Personalized Recommendations & Similarity Engine (`/recommendations`)](#6-personalized-recommendations--similarity-engine)
-7. [Dedicated Discovery Rails (`/discover/*`)](#7-dedicated-discovery-rails)
-8. [Genres & Categories Catalog Browsing (`/genres`, `/categories`)](#8-genres--categories-catalog-browsing)
-9. [People & Cross-Filmography (`/people/*`)](#9-people--cross-filmography)
-10. [Continue Watching & Progress Heartbeat (`/users/me/continue-watching`, `/watch-progress`)](#10-continue-watching--progress-heartbeat)
-11. [User Watchlist ("My List") (`/users/me/watchlist`)](#11-user-watchlist-my-list)
-12. [Watch History Audit (`/users/me/watch-history`)](#12-watch-history-audit)
-13. [Secure HLS Playback & DRM Key Protocol (`/playback/*`)](#13-secure-hls-playback--drm-key-protocol)
-14. [Android ExoPlayer / Media3 Integration Recipe](#14-android-exoplayer--media3-integration-recipe)
-15. [Postman Collection Integration](#15-postman-collection-integration)
+7. [Unified Content Discovery & Catalog Browsing (`/discover`)](#7-unified-content-discovery--catalog-browsing)
+8. [People & Cross-Filmography (`/people/*`)](#8-people--cross-filmography)
+9. [Continue Watching & Progress Heartbeat (`/users/me/continue-watching`, `/watch-progress`)](#9-continue-watching--progress-heartbeat)
+10. [User Watchlist ("My List") (`/users/me/watchlist`)](#10-user-watchlist-my-list)
+11. [Watch History Audit (`/users/me/watch-history`)](#11-watch-history-audit)
+12. [Secure HLS Playback & DRM Key Protocol (`/playback/*`)](#12-secure-hls-playback--drm-key-protocol)
+13. [Android ExoPlayer / Media3 Integration Recipe](#13-android-exoplayer--media3-integration-recipe)
+14. [Postman Collection Integration](#14-postman-collection-integration)
 
 ---
 
@@ -378,30 +377,43 @@ $$\text{Relevance} = 0.35 \cdot S_{\text{genre}} + 0.25 \cdot S_{\text{director}
 
 ---
 
-## 7. Unified Content Discovery
+## 7. Unified Content Discovery & Catalog Browsing
 
-### Single Composable Discovery Feed
-Instead of maintaining 6 fragmented rail endpoints, all discovery queries are unified into one composable endpoint:
+Instead of fragmenting discovery into 10+ disjointed endpoints, this unified industry-standard API merges discovery rails, genre catalog browsing, and editorial categories into a single composable interface modeled after TMDB, Netflix, and Disney+ Hotstar.
+
+### Browsing Taxonomies Metadata
+- **Endpoint**: `GET /api/v1/discover/taxonomies`
+- Returns both genres and categories with active title counts for building mobile explore tabs and filter chips. (Also pre-bundled in `/app/config`).
+
+### The Unified Composable Discovery Endpoint
 - **Endpoint**: `GET /api/v1/discover`
-- **Query Params**:
-  - `type`: `trending` (default) | `popular` | `latest` | `top-rated` | `most-watched` | `hidden-gems`
-  - `window`: `day` | `week` | `month` (for trending calculations)
-  - `page`, `limit`
+- **Supported Query Parameters**:
+  - `type` / `sort`: `trending` (default) | `popular` | `latest` | `top-rated` | `most-watched` | `hidden-gems`
+  - `genre`: Genre slug or ID (e.g. `sci-fi`, `action`, `28`)
+  - `category`: Category slug or ID (e.g. `blockbusters`, `originals`, `short-films`)
+  - `language`: e.g. `en`, `ko`, `ja`
+  - `year`: e.g. `2024`
+  - `page`, `limit`: Standard pagination
 
-*(Legacy sub-routes `/discover/trending`, `/discover/popular`, `/discover/latest`, etc., are maintained as internal aliases for backward compatibility).*
+```http
+# 1. Platform Trending Rail
+GET /api/v1/discover?type=trending&page=1&limit=20
+
+# 2. Browse Sci-Fi Movies
+GET /api/v1/discover?genre=sci-fi&page=1&limit=20
+
+# 3. Browse Blockbusters Category
+GET /api/v1/discover?category=blockbusters&page=1&limit=20
+
+# 4. Composable Filter & Sort: Top Rated Sci-Fi Movies
+GET /api/v1/discover?genre=sci-fi&type=top-rated&page=1&limit=20
+```
+
+*(Legacy aliases `GET /genres`, `GET /genres/:slug/movies`, `GET /categories`, `GET /categories/:slug/movies`, and `/discover/*` sub-routes are maintained for 100% backward compatibility).*
 
 ---
 
-## 8. Genres & Categories Catalog Browsing
-
-- `GET /api/v1/genres`: Returns all genres with movie counts.
-- `GET /api/v1/genres/:slug/movies?page=1&limit=20`: Returns `{ genre: { ... }, items: [ MovieCardDTO ] }`.
-- `GET /api/v1/categories`: Returns all editorial categories (e.g. Originals, Blockbusters).
-- `GET /api/v1/categories/:slug/movies?page=1&limit=20`: Returns `{ category: { ... }, items: [ MovieCardDTO ] }`.
-
----
-
-## 9. People & Filmography
+## 8. People & Filmography
 
 ### Unified Person Profile & Filmography
 - **Endpoint**: `GET /api/v1/people/:personId`
@@ -426,7 +438,7 @@ Instead of maintaining 6 fragmented rail endpoints, all discovery queries are un
 
 ---
 
-## 10. Continue Watching & Progress Heartbeat
+## 9. Continue Watching & Progress Heartbeat
 
 ### Continue Watching Rail
 - **Endpoint**: `GET /api/v1/users/me/continue-watching`
@@ -453,7 +465,7 @@ Instead of maintaining 6 fragmented rail endpoints, all discovery queries are un
 
 ---
 
-## 11. User Watchlist ("My List")
+## 10. User Watchlist ("My List")
 
 - `GET /api/v1/users/me/watchlist?sort=added_at_desc`: Paginated watchlist (`added_at_desc`, `release_date_desc`, `title_asc`, `rating_desc`).
 - `GET /api/v1/users/me/watchlist/:movieId`: Returns `{ inWatchlist: boolean, addedAt: string | null }`.
@@ -462,7 +474,7 @@ Instead of maintaining 6 fragmented rail endpoints, all discovery queries are un
 
 ---
 
-## 12. Watch History Audit
+## 11. Watch History Audit
 
 - `GET /api/v1/users/me/watch-history?page=1&limit=20`: Complete viewing history audit with completion flags and timestamps.
 - `GET /api/v1/users/me/watch-history/:movieId`: Returns watch state for a single movie.
@@ -471,7 +483,7 @@ Instead of maintaining 6 fragmented rail endpoints, all discovery queries are un
 
 ---
 
-## 13. Secure HLS Playback & DRM Key Protocol
+## 12. Secure HLS Playback & DRM Key Protocol
 
 ```mermaid
 sequenceDiagram
@@ -513,7 +525,7 @@ sequenceDiagram
 
 ---
 
-## 14. Android ExoPlayer / Media3 Integration Recipe
+## 13. Android ExoPlayer / Media3 Integration Recipe
 
 ```kotlin
 // 1. Authorize Playback
@@ -547,10 +559,35 @@ handler.postDelayed(heartbeatRunnable, 15000)
 
 ---
 
-## 15. Postman Collection Integration
+## 14. Postman Collection Integration
 
 The complete suite is packaged in a single importable Postman collection file:
 - **Location**: [`docs/KMovie_OTT_Postman_Collection.json`](file:///Users/gopalmeena/AndroidStudioProjects/kmovie/docs/KMovie_OTT_Postman_Collection.json)
 - **Schema**: Postman Collection v2.1.0 (`_postman_id: c1f7b82e-9d22-4467-91f8-958866184511`)
-- **Total Endpoints**: 51 pre-configured requests across 13 folders with automatic token chaining.
+- **Total Endpoints**: 47 pre-configured requests across 13 folders with automatic variable chaining (`{{baseUrl}}`, `{{userToken}}`, `{{movieId}}`, `{{sessionToken}}`, `{{keyId}}`).
+
+### Collection Folder Directory
+
+| # | Folder Name | Requests Included |
+| :--- | :--- | :--- |
+| **1** | `🎬 1. Complete User Playback Flow (Run In Order)` | Viewer Login ➔ Browse Catalog ➔ Start Session ➔ Master Playlist ➔ 1080p Manifest ➔ **Fetch AES-128 DRM Key** ➔ Heartbeat ➔ Continue Watching ➔ Stop Session |
+| **2** | `👑 2. Administrator Operations` | Admin Login ➔ TMDB Search ➔ Import TMDB Movie ➔ Publish Movie ➔ Platform Analytics ➔ Audit Trail Logs |
+| **3** | `📱 3. Mobile App Bootstrap & Config` | App Versioning, CDN Hosts, Supported Qualities, Feature Flags, and **Pre-bundled Filter Facets** |
+| **4** | `🏠 4. Home Screen APIs` | Unified Home Screen Feed + Dynamic Section Pagination (Trending, Popular...) |
+| **5** | `🎬 5. Movie Details & Contextual Content` | Composite Movie Details, Similar Movies, Preview Trailers, and Cast Movies |
+| **6** | `🔍 6. Multi-Entity Search & Autocomplete` | Sub-50ms Keystroke Autocomplete (`/search/suggestions`) + Multi-Entity Search (`/search?q=...`) |
+| **7** | `🌟 7. Unified Content Discovery & Catalog Browsing` | **Browsing Taxonomies** (`/discover/taxonomies`) + Composable Catalog Queries (by Genre, by Category, by Sort Metric) |
+| **8** | `🎭 8. People & Filmography` | Unified Composite Profile (`/people/:id`) returning Person Metadata + Acting Credits + Directing Credits |
+| **9** | `🤖 9. Algorithmic Recommendations` | Personalized Recommendations Feed with Hybrid Weighted Affinity Scoring |
+| **10** | `⏯️ 10. Continue Watching & Progress` | Get Rail, Record Heartbeat, $\ge 90\%$ Auto-Completion, and Manual Rail Dismissal |
+| **11** | `📌 11. Watchlist (My List)` | Paginated Watchlist, Status Check, Idempotent Add, and Remove |
+| **12** | `📜 12. Watch History` | Complete Audit History, Single Title History, Remove Entry, and Clear All History |
+| **13** | `📚 13. Curated Collections` | List Curated Collections, List Featured Collections, and Get Collection Movies |
+
+---
+
+### How to Import
+1. In Postman, click **Import**.
+2. Select or drag-and-drop [`docs/KMovie_OTT_Postman_Collection.json`](file:///Users/gopalmeena/AndroidStudioProjects/kmovie/docs/KMovie_OTT_Postman_Collection.json).
+3. The collection will import with all 13 folders and environment variables pre-configured. Select the collection to immediately start executing calls against `http://localhost:4000/api/v1`.
 

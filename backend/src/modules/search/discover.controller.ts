@@ -1,6 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { RecommendationService } from '../recommendations/recommendation.service';
-import { SearchService } from './search.service';
+import { DiscoverService } from './discover.service';
 import { ResponseUtil } from '../../core/response';
 import { optionalAuthenticate } from '../../middleware/auth.middleware';
 
@@ -9,154 +8,115 @@ export const discoverRouter = Router();
 discoverRouter.use(optionalAuthenticate);
 
 /**
+ * GET /api/v1/discover/taxonomies
+ * Returns all available genres and categories with movie counts for browsing tabs/chips.
+ */
+discoverRouter.get('/taxonomies', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const taxonomies = await DiscoverService.getTaxonomies();
+    return ResponseUtil.success(res, taxonomies, 200);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /api/v1/discover
- * Unified Discovery Endpoint. Replaces multiple fragmented rail endpoints.
+ * Unified Content Discovery & Catalog Browsing Endpoint.
+ * Merges Discovery Rails, Genres, and Categories into a single composable query endpoint.
  * Query Params:
- *  - type: 'trending' | 'popular' | 'top-rated' | 'latest' | 'most-watched' | 'hidden-gems' (default: 'trending')
- *  - window: 'day' | 'week' | 'month' (default: 'week' for trending)
+ *  - type / sort: 'trending' | 'popular' | 'top-rated' | 'latest' | 'most-watched' | 'hidden-gems'
+ *  - genre: genre slug or ID (e.g. 'action', 'sci-fi')
+ *  - category: category slug or ID (e.g. 'blockbusters', 'originals')
+ *  - language: e.g. 'en', 'ko'
+ *  - year: e.g. 2024
  *  - page, limit
  */
 discoverRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const type = (req.query.type as any) || (req.query.category as any) || 'trending';
-    const window = (req.query.window as 'day' | 'week' | 'month') || 'week';
+    const type = (req.query.type as any) || (req.query.sort as any) || (req.query.category_type as any) || 'trending';
+    const genre = req.query.genre as string;
+    const category = req.query.category as string;
+    const language = req.query.language as string;
+    const year = req.query.year ? parseInt(req.query.year as string, 10) : undefined;
     const page = parseInt(req.query.page as string, 10) || 1;
     const limit = parseInt(req.query.limit as string, 10) || 20;
     const userId = req.user?.sub;
 
-    const data = await RecommendationService.getDiscoveryFeed(type, window, page, limit, userId);
+    const data = await DiscoverService.getUnifiedDiscoveryFeed({
+      type,
+      genre,
+      category,
+      language,
+      year,
+      page,
+      limit,
+      userId,
+    });
+
     return ResponseUtil.success(res, data.items, 200, {
       page: data.page,
       limit,
       total: data.total,
       totalPages: data.totalPages,
+      activeFilter: data.activeFilter,
     });
   } catch (err) {
     next(err);
   }
 });
 
-// GET /api/v1/discover/trending (Alias)
+// Backward compatibility sub-routes
 discoverRouter.get('/trending', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const window = (req.query.window as 'day' | 'week' | 'month') || 'week';
-    const page = parseInt(req.query.page as string, 10) || 1;
-    const limit = parseInt(req.query.limit as string, 10) || 20;
-    const userId = req.user?.sub;
-
-    const data = await RecommendationService.getDiscoveryFeed('trending', window, page, limit, userId);
-    return ResponseUtil.success(res, data.items, 200, {
-      page: data.page,
-      limit,
-      total: data.total,
-      totalPages: data.totalPages,
-    });
-  } catch (err) {
-    next(err);
-  }
+  req.query.type = 'trending';
+  const page = parseInt(req.query.page as string, 10) || 1;
+  const limit = parseInt(req.query.limit as string, 10) || 20;
+  const userId = req.user?.sub;
+  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'trending', page, limit, userId });
+  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
 });
 
-// GET /api/v1/discover/popular
 discoverRouter.get('/popular', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const page = parseInt(req.query.page as string, 10) || 1;
-    const limit = parseInt(req.query.limit as string, 10) || 20;
-    const userId = req.user?.sub;
-
-    const data = await RecommendationService.getDiscoveryFeed('popular', 'month', page, limit, userId);
-    return ResponseUtil.success(res, data.items, 200, {
-      page: data.page,
-      limit,
-      total: data.total,
-      totalPages: data.totalPages,
-    });
-  } catch (err) {
-    next(err);
-  }
+  req.query.type = 'popular';
+  const page = parseInt(req.query.page as string, 10) || 1;
+  const limit = parseInt(req.query.limit as string, 10) || 20;
+  const userId = req.user?.sub;
+  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'popular', page, limit, userId });
+  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
 });
 
-// GET /api/v1/discover/top-rated
 discoverRouter.get('/top-rated', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const page = parseInt(req.query.page as string, 10) || 1;
-    const limit = parseInt(req.query.limit as string, 10) || 20;
-    const userId = req.user?.sub;
-
-    const data = await RecommendationService.getDiscoveryFeed('top-rated', 'month', page, limit, userId);
-    return ResponseUtil.success(res, data.items, 200, {
-      page: data.page,
-      limit,
-      total: data.total,
-      totalPages: data.totalPages,
-    });
-  } catch (err) {
-    next(err);
-  }
+  req.query.type = 'top-rated';
+  const page = parseInt(req.query.page as string, 10) || 1;
+  const limit = parseInt(req.query.limit as string, 10) || 20;
+  const userId = req.user?.sub;
+  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'top-rated', page, limit, userId });
+  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
 });
 
-// GET /api/v1/discover/latest
 discoverRouter.get('/latest', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const page = parseInt(req.query.page as string, 10) || 1;
-    const limit = parseInt(req.query.limit as string, 10) || 20;
-    const userId = req.user?.sub;
-
-    const data = await RecommendationService.getDiscoveryFeed('latest', 'month', page, limit, userId);
-    return ResponseUtil.success(res, data.items, 200, {
-      page: data.page,
-      limit,
-      total: data.total,
-      totalPages: data.totalPages,
-    });
-  } catch (err) {
-    next(err);
-  }
+  req.query.type = 'latest';
+  const page = parseInt(req.query.page as string, 10) || 1;
+  const limit = parseInt(req.query.limit as string, 10) || 20;
+  const userId = req.user?.sub;
+  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'latest', page, limit, userId });
+  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
 });
 
-// GET /api/v1/discover/most-watched
 discoverRouter.get('/most-watched', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const page = parseInt(req.query.page as string, 10) || 1;
-    const limit = parseInt(req.query.limit as string, 10) || 20;
-    const userId = req.user?.sub;
-
-    const data = await RecommendationService.getDiscoveryFeed('most-watched', 'month', page, limit, userId);
-    return ResponseUtil.success(res, data.items, 200, {
-      page: data.page,
-      limit,
-      total: data.total,
-      totalPages: data.totalPages,
-    });
-  } catch (err) {
-    next(err);
-  }
+  req.query.type = 'most-watched';
+  const page = parseInt(req.query.page as string, 10) || 1;
+  const limit = parseInt(req.query.limit as string, 10) || 20;
+  const userId = req.user?.sub;
+  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'most-watched', page, limit, userId });
+  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
 });
 
-// GET /api/v1/discover/hidden-gems
 discoverRouter.get('/hidden-gems', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const page = parseInt(req.query.page as string, 10) || 1;
-    const limit = parseInt(req.query.limit as string, 10) || 20;
-    const userId = req.user?.sub;
-
-    const data = await RecommendationService.getDiscoveryFeed('hidden-gems', 'month', page, limit, userId);
-    return ResponseUtil.success(res, data.items, 200, {
-      page: data.page,
-      limit,
-      total: data.total,
-      totalPages: data.totalPages,
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// GET /api/v1/discover/filters
-discoverRouter.get('/filters', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const filters = await SearchService.getAvailableFilters();
-    return ResponseUtil.success(res, filters, 200);
-  } catch (err) {
-    next(err);
-  }
+  req.query.type = 'hidden-gems';
+  const page = parseInt(req.query.page as string, 10) || 1;
+  const limit = parseInt(req.query.limit as string, 10) || 20;
+  const userId = req.user?.sub;
+  const data = await DiscoverService.getUnifiedDiscoveryFeed({ type: 'hidden-gems', page, limit, userId });
+  return ResponseUtil.success(res, data.items, 200, { page: data.page, limit, total: data.total, totalPages: data.totalPages });
 });

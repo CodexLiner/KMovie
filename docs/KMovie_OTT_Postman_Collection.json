@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c1f7b82e-9d22-4467-91f8-958866184511",
     "name": "KMovie OTT Platform - Complete API Suite",
-    "description": "Production-ready Netflix & Disney+ Hotstar-style OTT Discovery, Recommendations, Playback & Admin API Collection with automated variable chaining.",
+    "description": "# KMovie OTT Platform — Complete API Suite (Netflix & Disney+ Hotstar Architecture)\n\nProduction-ready mobile content discovery, personal recommendations, multi-entity search, continue watching, watchlist, and encrypted HLS streaming APIs for Android ExoPlayer / Media3.\n\n### 📚 Structure (13 Folders, 47 Requests)\n1. **🎬 1. Complete User Playback Flow**: End-to-end player lifecycle (Login ➔ Catalog ➔ Session Token ➔ Master HLS ➔ 1080p Manifest ➔ DRM Key Delivery ➔ Heartbeat ➔ Stop).\n2. **👑 2. Administrator Operations**: TMDB movie search, metadata import, publishing, and telemetry analytics.\n3. **📱 3. Mobile App Bootstrap & Config**: Launch configuration, CDN endpoints, DRM buffer settings, and pre-bundled search filters.\n4. **🏠 4. Home Screen APIs**: Dynamic home feed with featured hero banner and infinite horizontal section pagination.\n5. **🎬 5. Movie Details & Contextual Content**: Comprehensive movie details, similar titles, trailers, and cast filmography.\n6. **🔍 6. Multi-Entity Search & Autocomplete**: Sub-50ms keystroke typeahead + full-text multi-entity search (movies, actors, collections).\n7. **🌟 7. Unified Content Discovery & Catalog Browsing**: Unified composable browsing by genre, category, and sorting algorithms (trending, popular, top-rated, latest, most-watched).\n8. **🎭 8. People & Filmography**: Unified composite person profile returning biography, acting credits, and directing credits all-in-one.\n9. **🤖 9. Algorithmic Recommendations**: Personalized recommendation rails with weighted hybrid scoring.\n10. **⏯️ 10. Continue Watching & Progress**: Heartbeat progress sync, resume timestamps, and >=90% auto-completion.\n11. **📌 11. Watchlist (My List)**: Idempotent add/remove and sorted retrieval.\n12. **📜 12. Watch History**: Granular audit log and history management.\n13. **📚 13. Curated Collections**: Thematic anthologies and featured collections.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "28374912"
   },
@@ -60,6 +60,11 @@
     {
       "key": "collectionId",
       "value": "",
+      "type": "string"
+    },
+    {
+      "key": "keyId",
+      "value": "test-key-id",
       "type": "string"
     }
   ],
@@ -237,15 +242,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:4000/api/v1/playback/stream/{{sessionToken}}/master.m3u8",
+              "raw": "{{baseUrl}}/playback/stream/{{sessionToken}}/master.m3u8",
               "protocol": "http",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
               "port": "4000",
               "path": [
-                "api",
-                "v1",
                 "playback",
                 "stream",
                 "{{sessionToken}}",
@@ -276,15 +279,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:4000/api/v1/playback/stream/{{sessionToken}}/1080p/index.m3u8",
+              "raw": "{{baseUrl}}/playback/stream/{{sessionToken}}/1080p/index.m3u8",
               "protocol": "http",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
               "port": "4000",
               "path": [
-                "api",
-                "v1",
                 "playback",
                 "stream",
                 "{{sessionToken}}",
@@ -294,6 +295,32 @@
             },
             "description": "Returns the 1080p variant playlist pointing to individual encrypted video segments and the short-lived key delivery endpoint."
           }
+        },
+        {
+          "name": "Step 5b - Fetch AES-128 DRM Decryption Key",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/playback/keys/{{keyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "playback",
+                "keys",
+                "{{keyId}}"
+              ]
+            },
+            "description": "Secure DRM Key Delivery endpoint. Returns raw 16-byte binary decryption key after entitlement check."
+          },
+          "response": []
         },
         {
           "name": "Step 6 - Send Playback Heartbeat (Sync Progress)",
@@ -1016,10 +1043,29 @@
       ]
     },
     {
-      "name": "🌟 7. Unified Content Discovery",
+      "name": "🌟 7. Unified Content Discovery & Catalog Browsing",
       "item": [
         {
-          "name": "Unified Discovery Feed (Trending / Popular / Latest / Top-Rated...)",
+          "name": "1. Get Browsing Taxonomies (Genres & Categories)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/taxonomies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "taxonomies"
+              ]
+            },
+            "description": "Returns all platform genres and editorial categories with live movie counts for browsing tabs and filter pills. (Also pre-bundled in GET /app/config)."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Composable Discovery Feed (Trending / Popular / Latest...)",
           "request": {
             "method": "GET",
             "header": [
@@ -1030,7 +1076,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/discover?type=trending&window=week&page=1&limit=20",
+              "raw": "{{baseUrl}}/discover?type=trending&page=1&limit=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1044,9 +1090,43 @@
                   "description": "Options: trending | popular | top-rated | latest | most-watched | hidden-gems"
                 },
                 {
-                  "key": "window",
-                  "value": "week",
-                  "description": "For trending: day | week | month"
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Fetches discovery rails sorted by platform metrics."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Browse Movies by Genre",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover?genre=sci-fi&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover"
+              ],
+              "query": [
+                {
+                  "key": "genre",
+                  "value": "sci-fi",
+                  "description": "Genre slug or ID"
                 },
                 {
                   "key": "page",
@@ -1058,137 +1138,95 @@
                 }
               ]
             },
-            "description": "Single unified discovery endpoint for all content rails. Replaces 6 fragmented endpoints with composable query filtering."
+            "description": "Browse catalog filtered by a specific genre."
+          },
+          "response": []
+        },
+        {
+          "name": "4. Browse Movies by Category",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover?category=blockbusters&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "blockbusters",
+                  "description": "Category slug or ID"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Browse catalog filtered by editorial category (e.g. Blockbusters, Originals)."
+          },
+          "response": []
+        },
+        {
+          "name": "5. Combined Filtering & Sorting (e.g. Top Rated Sci-Fi)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover?genre=sci-fi&type=top-rated&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover"
+              ],
+              "query": [
+                {
+                  "key": "genre",
+                  "value": "sci-fi"
+                },
+                {
+                  "key": "type",
+                  "value": "top-rated"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Industry-standard composable discovery: combines genre/category filtering with sorting algorithms."
           },
           "response": []
         }
       ]
     },
     {
-      "name": "🏷️ 8. Genres & Categories",
-      "item": [
-        {
-          "name": "List All Genres",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/genres",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "genres"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Get Movies By Genre",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/genres/{{genreSlug}}/movies?page=1&limit=10",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "genres",
-                "{{genreSlug}}",
-                "movies"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "List Editorial Categories",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Get Movies By Category",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}",
-                "description": "Optional"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/categories/{{categorySlug}}/movies?page=1&limit=10",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{categorySlug}}",
-                "movies"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "🎭 9. People & Filmography",
+      "name": "🎭 8. People & Filmography",
       "item": [
         {
           "name": "Get Unified Person Profile & Complete Filmography",
@@ -1228,7 +1266,7 @@
       ]
     },
     {
-      "name": "🤖 10. Algorithmic Recommendations",
+      "name": "🤖 9. Algorithmic Recommendations",
       "item": [
         {
           "name": "Get Personalized Recommendations Feed",
@@ -1260,7 +1298,7 @@
       ]
     },
     {
-      "name": "⏯️ 11. Continue Watching & Progress",
+      "name": "⏯️ 10. Continue Watching & Progress",
       "item": [
         {
           "name": "Get User Continue Watching Rail",
@@ -1390,7 +1428,7 @@
       ]
     },
     {
-      "name": "📌 12. Watchlist (My List)",
+      "name": "📌 11. Watchlist (My List)",
       "item": [
         {
           "name": "Get User Watchlist",
@@ -1508,7 +1546,7 @@
       ]
     },
     {
-      "name": "📜 13. Watch History",
+      "name": "📜 12. Watch History",
       "item": [
         {
           "name": "Get Complete Watch History",
@@ -1621,7 +1659,7 @@
       ]
     },
     {
-      "name": "📚 14. Curated Collections",
+      "name": "📚 13. Curated Collections",
       "item": [
         {
           "name": "List All Curated Collections",
