@@ -17,6 +17,15 @@ data class CategoryInfo(
 )
 
 @Serializable
+data class AudioLanguageInfo(
+    val code: String = "",
+    val label: String = "",
+    val codec: String? = null,
+    val channels: Int? = null,
+    val isDefault: Boolean = false
+)
+
+@Serializable
 data class MovieDetailsRaw(
     val id: String,
     val title: String = "",
@@ -34,7 +43,7 @@ data class MovieDetailsRaw(
     val isFeatured: Boolean = false,
     val isPremium: Boolean = false,
     val imdbId: String? = null,
-    val tmdbId: String? = null,
+    val tmdbId: Long? = null,
     val genres: List<GenreInfo> = emptyList(),
     val categories: List<CategoryInfo> = emptyList(),
     val contentLabels: List<String> = emptyList()
@@ -51,7 +60,7 @@ data class MovieImages(
 data class MovieMedia(
     val playbackAvailable: Boolean = false,
     val streamingQualities: List<String> = emptyList(),
-    val audioLanguages: List<String> = emptyList(),
+    val audioLanguages: List<AudioLanguageInfo> = emptyList(),
     val subtitleLanguages: List<String> = emptyList(),
     val trailers: List<String> = emptyList(),
     val requiresSubscription: Boolean = false,

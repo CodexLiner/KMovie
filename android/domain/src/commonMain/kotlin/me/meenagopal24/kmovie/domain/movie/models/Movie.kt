@@ -4,10 +4,22 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CastMember(
+    val id: String? = null,
     val name: String = "",
-    val character: String = "",
-    val avatarUrl: String? = null
-)
+    val character: String? = null,
+    val characterName: String? = null,
+    val avatarUrl: String? = null,
+    val profileUrl: String? = null,
+    val castOrder: Int? = null
+) {
+    val displayCharacter: String
+        get() = characterName ?: character ?: ""
+
+    fun fullProfileUrl(baseUrl: String): String? {
+        val url = profileUrl ?: avatarUrl ?: return null
+        return if (url.startsWith("http://") || url.startsWith("https://")) url else "${baseUrl.removeSuffix("/")}/${url.removePrefix("/")}"
+    }
+}
 
 @Serializable
 data class Movie(
@@ -38,6 +50,7 @@ data class Movie(
     val isContinueWatching: Boolean = false,
     val watchProgress: Float? = null,
     val playbackAvailable: Boolean = false,
+    val recommendationReason: String? = null,
     val cast: List<CastMember> = emptyList()
 ) {
     val displayOverview: String

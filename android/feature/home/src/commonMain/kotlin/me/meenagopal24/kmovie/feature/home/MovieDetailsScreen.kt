@@ -1,9 +1,12 @@
 package me.meenagopal24.kmovie.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -24,14 +28,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.common.utils.ResponseResult
@@ -54,7 +55,6 @@ import me.meenagopal24.kmovie.feature.home.components.MovieSectionRow
 import me.meenagopal24.kmovie.feature.home.theme.KMovieTheme
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.add_to_watchlist
-import me.meenagopal24.kmovie.resources.back
 import me.meenagopal24.kmovie.resources.cast_and_crew
 import me.meenagopal24.kmovie.resources.director_prefix
 import me.meenagopal24.kmovie.resources.more_like_this
@@ -64,7 +64,6 @@ import me.meenagopal24.kmovie.resources.play_movie
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MovieDetailsScreen(
     movieId: String,
@@ -79,71 +78,63 @@ fun MovieDetailsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     KMovieTheme {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { },
-                    navigationIcon = {
-                        Button(
-                            onClick = onBackClick,
-                            modifier = Modifier.padding(start = 8.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
-                            Text(
-                                stringResource(Res.string.back),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            when (val result = uiState.movieDetails) {
+                is ResponseResult.Loading -> {
+                    MovieDetailsSkeleton()
+                }
+
+                is ResponseResult.Success -> {
+                    val details = result.data
+                    MovieDetailsContent(
+                        details = details,
+                        onMovieClick = onMovieClick
                     )
-                )
-            },
-            containerColor = MaterialTheme.colorScheme.background
-        ) { paddingValues ->
+                }
+
+                is ResponseResult.Error -> {
+                    Text(
+                        text = result.message,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+
+                ResponseResult.NetworkError -> {
+                    Text(
+                        text = stringResource(Res.string.network_error),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            }
+
+            // Floating Circular Back Button
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, top = 8.dp)
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable { onBackClick() },
+                contentAlignment = Alignment.Center
             ) {
-                when (val result = uiState.movieDetails) {
-                    is ResponseResult.Loading -> {
-                        MovieDetailsSkeleton()
-                    }
-
-                    is ResponseResult.Success -> {
-                        val details = result.data
-                        MovieDetailsContent(
-                            details = details,
-                            onMovieClick = onMovieClick
-                        )
-                    }
-
-                    is ResponseResult.Error -> {
-                        Text(
-                            text = result.message,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
-
-                    ResponseResult.NetworkError -> {
-                        Text(
-                            text = stringResource(Res.string.network_error),
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
-                }
+                Text(
+                    text = "←",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MovieDetailsContent(
     details: MovieDetailsData,
@@ -158,18 +149,12 @@ private fun MovieDetailsContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
+        // Hero Backdrop Container
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(280.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.surfaceVariant,
-                            MaterialTheme.colorScheme.background
-                        )
-                    )
-                )
+                .height(340.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
             if (!backdropUrl.isNullOrBlank()) {
                 AsyncImage(
@@ -186,7 +171,8 @@ private fun MovieDetailsContent(
                         Brush.verticalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.7f),
+                                Color.Black.copy(alpha = 0.4f),
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
                                 MaterialTheme.colorScheme.background
                             )
                         )
@@ -194,43 +180,65 @@ private fun MovieDetailsContent(
             )
         }
 
+        // Details Details Body
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 20.dp)
         ) {
             Text(
                 text = movie.title,
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp
+                ),
                 color = MaterialTheme.colorScheme.onBackground
             )
 
+            if (!movie.originalTitle.isNullOrBlank() && movie.originalTitle != movie.title) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = movie.originalTitle,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
+            // Badges Bar
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                BadgeChip(text = details.qualityBadge, isHighlight = true)
-                BadgeChip(text = details.audioBadge)
+                if (details.displayRating.isNotEmpty()) {
+                    BadgeChip(text = details.displayRating, isHighlight = true)
+                }
+                BadgeChip(text = details.qualityBadge)
                 BadgeChip(text = details.contentRating)
                 if (details.formattedRuntime.isNotEmpty()) {
                     BadgeChip(text = details.formattedRuntime)
                 }
-                Text(
-                    text = "${details.displayRating} (${details.displayYear})",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (details.displayYear.isNotEmpty()) {
+                    Text(
+                        text = details.displayYear,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
+            // Genre & Category Tags
             if (movie.genres.isNotEmpty() || movie.categories.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     movie.genres.forEach { genre ->
                         AssistChip(
                             onClick = { },
-                            label = { Text(genre.name, style = MaterialTheme.typography.labelMedium) },
+                            label = { Text(genre.name, style = MaterialTheme.typography.labelSmall) },
                             colors = AssistChipDefaults.assistChipColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 labelColor = MaterialTheme.colorScheme.onSurface
@@ -240,7 +248,7 @@ private fun MovieDetailsContent(
                     movie.categories.forEach { category ->
                         AssistChip(
                             onClick = { },
-                            label = { Text(category.name, style = MaterialTheme.typography.labelMedium) },
+                            label = { Text(category.name, style = MaterialTheme.typography.labelSmall) },
                             colors = AssistChipDefaults.assistChipColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 labelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -250,56 +258,59 @@ private fun MovieDetailsContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
+            // Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
                     onClick = { },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(25.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     Text(
-                        stringResource(Res.string.play_movie),
+                        "▶ " + stringResource(Res.string.play_movie),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }
 
                 OutlinedButton(
                     onClick = { },
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(24.dp)
+                    modifier = Modifier.height(50.dp),
+                    shape = RoundedCornerShape(25.dp)
                 ) {
                     Text(if (isInWatchlist) "✓ In Watchlist" else stringResource(Res.string.add_to_watchlist))
                 }
             }
 
+            // Overview Section
             if (!movie.overview.isNullOrEmpty()) {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = stringResource(Res.string.overview),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = movie.overview.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = movie.overview,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
+            // Crew Section
             if (!movie.director.isNullOrEmpty() || movie.writers.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 if (!movie.director.isNullOrEmpty()) {
                     Text(
-                        text = stringResource(Res.string.director_prefix, movie.director.orEmpty()),
+                        text = stringResource(Res.string.director_prefix, movie.director),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -314,48 +325,68 @@ private fun MovieDetailsContent(
                 }
             }
 
-            val audioLangs = details.media?.audioLanguages.orEmpty()
+            // Media Technical Specifications Card
+            val audioLangs = details.media?.audioLanguages.orEmpty().map { it.label.ifEmpty { it.code } }
             val subLangs = details.media?.subtitleLanguages.orEmpty()
-            if (audioLangs.isNotEmpty() || subLangs.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (audioLangs.isNotEmpty()) {
-                        Text(
-                            text = "Audio: ${audioLangs.joinToString(", ")}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (subLangs.isNotEmpty()) {
-                        Text(
-                            text = "Subtitles: ${subLangs.joinToString(", ")}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            val qualities = details.media?.streamingQualities.orEmpty()
+
+            if (audioLangs.isNotEmpty() || subLangs.isNotEmpty() || qualities.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(20.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (audioLangs.isNotEmpty()) {
+                            Text(
+                                text = "Audio: ${audioLangs.joinToString(", ")}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        if (subLangs.isNotEmpty()) {
+                            Text(
+                                text = "Subtitles: ${subLangs.joinToString(", ")}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (qualities.isNotEmpty()) {
+                            Text(
+                                text = "Qualities: ${qualities.joinToString(", ")}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
 
+            // Cast & Crew Section
             if (details.cast.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = stringResource(Res.string.cast_and_crew),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(details.cast) { cast ->
+                    items(details.cast, key = { it.id ?: it.name }) { cast ->
                         CastItem(cast)
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
+        // Related Movie Sections
         if (details.sections.isNotEmpty()) {
             details.sections.forEach { section ->
                 if (section.items.isNotEmpty()) {
@@ -374,7 +405,7 @@ private fun MovieDetailsContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(36.dp))
     }
 }
 
@@ -386,7 +417,7 @@ private fun BadgeChip(text: String, isHighlight: Boolean = false) {
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
             color = if (isHighlight) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
         )
@@ -395,50 +426,54 @@ private fun BadgeChip(text: String, isHighlight: Boolean = false) {
 
 @Composable
 private fun CastItem(cast: CastMember) {
+    val profileUrl = cast.fullProfileUrl(NetworkClientConfig.baseUrl)
+
     Card(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!cast.avatarUrl.isNullOrBlank()) {
+            if (!profileUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = cast.avatarUrl,
+                    model = profileUrl,
                     contentDescription = cast.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = cast.name.take(1),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column {
                 Text(
                     text = cast.name,
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = cast.character,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (cast.displayCharacter.isNotEmpty()) {
+                    Text(
+                        text = cast.displayCharacter,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

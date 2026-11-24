@@ -12,6 +12,8 @@ data class HomeSection(
     val id: String,
     val title: String,
     val type: String? = "movie_carousel",
+    val recommendationType: String? = null,
+    val reason: String? = null,
     val displayOrder: Int? = null,
     val items: List<Movie> = emptyList(),
     val totalAvailable: Int? = null,
