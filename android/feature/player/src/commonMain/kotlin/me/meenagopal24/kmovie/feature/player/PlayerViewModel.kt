@@ -26,10 +26,6 @@ class PlayerViewModel(
     private val sendPlaybackHeartbeatUseCase: SendPlaybackHeartbeatUseCase
 ) : ViewModel() {
 
-    companion object {
-        private const val DEFAULT_STREAM_URL = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
-    }
-
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
@@ -48,51 +44,84 @@ class PlayerViewModel(
     }
 
     fun initPlayer(movieId: String, title: String, videoUrl: String) {
-        val initialUrl = videoUrl.ifBlank { DEFAULT_STREAM_URL }
-        _uiState.update {
-            it.copy(
-                movieId = movieId,
-                title = title,
-                videoUrl = initialUrl,
-                isLoading = false
-            )
-        }
-        if (movieId.isNotBlank()) {
+        if (videoUrl.isNotBlank()) {
+            _uiState.update {
+                it.copy(
+                    movieId = movieId,
+                    title = title,
+                    videoUrl = videoUrl,
+                    isLoading = false,
+                    errorMessage = null
+                )
+            }
+            if (movieId.isNotBlank()) {
+                loadMovieDetails(movieId)
+            }
+        } else if (movieId.isNotBlank()) {
+            _uiState.update {
+                it.copy(
+                    movieId = movieId,
+                    title = title,
+                    videoUrl = "",
+                    isLoading = true,
+                    errorMessage = null
+                )
+            }
             loadMovieDetails(movieId)
             createPlaybackSession(movieId)
+        } else {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorMessage = "No video stream specified."
+                )
+            }
         }
     }
 
     private fun createPlaybackSession(movieId: String) {
         sessionJob?.cancel()
         sessionJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+
             createPlaybackSessionUseCase(movieId).collect { result ->
                 when (result) {
-                    is ResponseResult.Loading -> {}
+                    is ResponseResult.Loading -> {
+                        _uiState.update { it.copy(isLoading = true) }
+                    }
 
                     is ResponseResult.Success -> {
                         val session = result.data
                         val resolvedUrl = session.fullStreamUrl(NetworkClientConfig.baseUrl)
                         val startPosMs = session.resumePositionSeconds * 1000L
 
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                sessionToken = session.sessionToken,
-                                videoUrl = resolvedUrl.ifBlank { it.videoUrl },
-                                title = session.title.ifEmpty { it.title },
-                                currentPositionMs = if (startPosMs > 0) startPosMs else it.currentPositionMs
-                            )
+                        if (resolvedUrl.isNotBlank()) {
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    sessionToken = session.sessionToken,
+                                    videoUrl = resolvedUrl,
+                                    title = session.title.ifEmpty { it.title },
+                                    currentPositionMs = if (startPosMs > 0) startPosMs else it.currentPositionMs,
+                                    errorMessage = null
+                                )
+                            }
+                            startHeartbeatLoop(session.sessionToken)
+                        } else {
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    errorMessage = "Video stream URL is unavailable."
+                                )
+                            }
                         }
-
-                        startHeartbeatLoop(session.sessionToken)
                     }
 
                     is ResponseResult.Error -> {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                errorMessage = result.message
+                                errorMessage = result.message.ifEmpty { "Failed to load video stream" }
                             )
                         }
                     }
@@ -101,7 +130,7 @@ class PlayerViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                errorMessage = "Network connection failed"
+                                errorMessage = "Network connection failed. Please check your internet."
                             )
                         }
                     }
@@ -114,7 +143,7 @@ class PlayerViewModel(
         heartbeatJob?.cancel()
         heartbeatJob = viewModelScope.launch {
             while (true) {
-                delay(15_000L.milliseconds)
+                delay(30_000L.milliseconds)
                 val currentState = _uiState.value
                 if (currentState.isPlaying && sessionToken.isNotBlank()) {
                     val currentPosSeconds = currentState.currentPositionMs / 1000
@@ -188,6 +217,11 @@ class PlayerViewModel(
 
     fun onEvent(event: PlayerUiEvent) {
         when (event) {
+            PlayerUiEvent.Retry -> {
+                val state = _uiState.value
+                initPlayer(movieId = state.movieId, title = state.title, videoUrl = "")
+            }
+
             PlayerUiEvent.TogglePlayPause -> {
                 _uiState.update { it.copy(isPlaying = !it.isPlaying) }
                 resetAutoHideTimer()
@@ -342,7 +376,7 @@ class PlayerViewModel(
     private fun startAutoHideTimer() {
         autoHideJob?.cancel()
         autoHideJob = viewModelScope.launch {
-            delay(4000)
+            delay(4000.milliseconds)
             if (_uiState.value.isPlaying && _uiState.value.activeSheet == null) {
                 _uiState.update { it.copy(showControls = false) }
             }
@@ -359,7 +393,7 @@ class PlayerViewModel(
         progressJob?.cancel()
         progressJob = viewModelScope.launch {
             while (true) {
-                delay(1000)
+                delay(1000.milliseconds)
                 if (_uiState.value.isPlaying && _uiState.value.totalDurationMs > 0) {
                     _uiState.update {
                         val nextPos = (it.currentPositionMs + 1000L).coerceAtMost(it.totalDurationMs)

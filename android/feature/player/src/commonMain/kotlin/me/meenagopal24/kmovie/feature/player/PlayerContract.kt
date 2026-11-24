@@ -85,6 +85,7 @@ sealed interface PlayerUiEvent {
     data class UpdateProgress(val currentMs: Long, val totalMs: Long) : PlayerUiEvent
     data object OnSeekHandled : PlayerUiEvent
     data class OnBufferingChanged(val isBuffering: Boolean) : PlayerUiEvent
+    data object Retry : PlayerUiEvent
 }
 
 sealed interface PlayerUiEffect {
