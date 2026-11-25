@@ -346,13 +346,6 @@ fun MovieDetailsContent(
                 onClick = { ShareHelper.shareText(shareText, shareChooserTitle) },
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
-
-            ActionDockButton(
-                icon = Icons.Default.MoreVert,
-                label = stringResource(Res.string.more),
-                onClick = { },
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
         }
 
         Column(
@@ -576,7 +569,7 @@ private fun MovieDetailsOverviewSection(
         Text(
             text = overview,
             style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = Color.White.copy(alpha = 0.86f)
         )
     }
 }
@@ -603,7 +596,7 @@ private fun MovieDetailsCrewSection(
             Text(
                 text = stringResource(Res.string.writers_prefix, writersList.joinToString(", ")),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Color.White.copy(alpha = 0.72f)
             )
         }
     }
@@ -1094,7 +1087,7 @@ private fun EpisodeItemCard(
                         fontSize = 12.sp,
                         lineHeight = 16.sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    color = Color.White.copy(alpha = 0.75f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
