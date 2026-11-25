@@ -15,7 +15,7 @@
     <string name="subtitles_prefix">Subtitles: %1$s</string>
     <string name="qualities_prefix">Qualities: %1$s</string>
     <string name="cast_and_crew">Cast &amp; Crew</string>
-    <string name="add_to_watchlist">+ Watchlist</string>
+    <string name="add_to_watchlist">Add To Watchlist</string>
     <string name="in_watchlist">✓ In Watchlist</string>
     <string name="added_to_watchlist">Added to Watchlist</string>
     <string name="removed_from_watchlist">Removed from Watchlist</string>
@@ -92,7 +92,7 @@
     <string name="qualities_label">Qualities: </string>
     <string name="subtitles_label">Subtitles: </string>
     <string name="resume_playback">Resume Playback</string>
-    <string name="resume_percent_left">Resume • %1$d%% left</string>
+    <string name="resume_percent_left">Resume • %1$d% left</string>
     <string name="percent_completed">%1$d%% completed</string>
     <string name="play">Play</string>
 </resources>
