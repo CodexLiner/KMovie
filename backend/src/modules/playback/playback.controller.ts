@@ -12,6 +12,7 @@ export const playbackRouter = Router();
 
 const CreateSessionSchema = z.object({
   movieId: z.string().uuid(),
+  episodeId: z.string().uuid().optional(),
   deviceId: z.string().min(3),
 });
 
@@ -34,7 +35,8 @@ playbackRouter.post(
         req.body.movieId,
         req.body.deviceId,
         ip,
-        req.headers['user-agent']
+        req.headers['user-agent'],
+        req.body.episodeId
       );
       return ResponseUtil.success(res, result, 200);
     } catch (err) {
@@ -56,7 +58,8 @@ playbackRouter.post(
         req.body.movieId,
         req.body.deviceId || 'admin_preview_device',
         ip,
-        req.headers['user-agent']
+        req.headers['user-agent'],
+        req.body.episodeId
       );
       return ResponseUtil.success(res, result, 200);
     } catch (err) {

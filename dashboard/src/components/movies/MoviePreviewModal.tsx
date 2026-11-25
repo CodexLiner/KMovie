@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Hls from 'hls.js';
 import { ApiClient } from '../../api/client';
-import { Movie } from '../../types';
+import { Movie, Episode } from '../../types';
 import {
   ArrowLeft,
   ListVideo,
@@ -31,13 +31,14 @@ import {
 
 interface Props {
   movie: Movie;
+  episode?: Episode | null;
   onClose: () => void;
 }
 
 type ActiveMenu = 'none' | 'audio' | 'subtitles' | 'speed' | 'quality' | 'playlist';
 type VideoFit = 'contain' | 'cover' | 'fill';
 
-export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
+export const MoviePreviewModal: React.FC<Props> = ({ movie, episode, onClose }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -645,7 +646,9 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, onClose }) => {
               {/* Top Center: Movie Title */}
               <div className="text-center">
                 <h3 className="text-xs sm:text-sm font-medium tracking-wide text-white/95">
-                  {movie.title}
+                  {episode
+                    ? `${movie.title} — E${String(episode.episode_number).padStart(2, '0')}: ${episode.title}`
+                    : movie.title}
                 </h3>
                 {movie.release_date && (
                   <p className="text-[10px] text-white/60 font-mono">

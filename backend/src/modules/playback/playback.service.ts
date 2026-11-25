@@ -19,7 +19,8 @@ export class PlaybackService {
     movieId: string,
     deviceId: string,
     ipAddress: string,
-    userAgent?: string
+    userAgent?: string,
+    episodeId?: string
   ) {
     // 1. Verify Movie exists and is LIVE
     const movieRes = await Database.query(`SELECT * FROM movies WHERE id = $1`, [movieId]);
@@ -79,19 +80,46 @@ export class PlaybackService {
     );
     const resumePositionSeconds = historyRes.rowCount && historyRes.rowCount > 0 ? historyRes.rows[0].last_position_seconds : 0;
 
-    // 5. Generate Session Token & Record Session
+    // 5. Resolve Episode if Series
+    let resolvedEpisodeId: string | null = null;
+    let resolvedEpisodeTitle: string | null = null;
+    if (movie.content_type === 'SERIES') {
+      const epRes = episodeId
+        ? await Database.query(
+            `SELECT id, title, episode_number FROM episodes WHERE id = $1 AND series_id = $2`,
+            [episodeId, movieId]
+          )
+        : await Database.query(
+            `SELECT e.id, e.title, e.episode_number
+             FROM episodes e
+             JOIN seasons s ON e.season_id = s.id
+             WHERE e.series_id = $1 AND e.status = 'LIVE'
+             ORDER BY s.season_number ASC, e.episode_number ASC
+             LIMIT 1`,
+            [movieId]
+          );
+      if (epRes.rowCount && epRes.rowCount > 0) {
+        resolvedEpisodeId = epRes.rows[0].id;
+        resolvedEpisodeTitle = `E${String(epRes.rows[0].episode_number).padStart(2, '0')}: ${epRes.rows[0].title}`;
+      } else if (episodeId) {
+        throw new NotFoundError('Episode not found for this series');
+      }
+    }
+
+    // 6. Generate Session Token & Record Session
     const sessionToken = `pst_${CryptoUtil.generateRandomToken(24)}`;
     const sessionExpiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000); // 4-hour max session TTL
 
     await Database.query(
       `INSERT INTO playback_sessions 
-        (session_token, user_id, movie_id, device_id, ip_address, user_agent, 
+        (session_token, user_id, movie_id, episode_id, device_id, ip_address, user_agent, 
          status, current_position_seconds, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         sessionToken,
         userId,
         movieId,
+        resolvedEpisodeId,
         deviceId,
         ipAddress,
         userAgent || null,
@@ -106,6 +134,9 @@ export class PlaybackService {
     return {
       sessionToken,
       movieId,
+      episodeId: resolvedEpisodeId,
+      episodeTitle: resolvedEpisodeTitle,
+      contentType: movie.content_type || 'MOVIE',
       title: movie.title,
       streamUrl: `/api/v1/playback/stream/${sessionToken}/master.m3u8`,
       adTagUrl: adConfig.adTagUrl,
@@ -120,7 +151,8 @@ export class PlaybackService {
     movieId: string,
     deviceId: string = 'admin_console',
     ipAddress: string = '127.0.0.1',
-    userAgent?: string
+    userAgent?: string,
+    episodeId?: string
   ) {
     const movieRes = await Database.query(`SELECT * FROM movies WHERE id = $1`, [movieId]);
     if (movieRes.rowCount === 0) {
@@ -165,13 +197,14 @@ export class PlaybackService {
 
     await Database.query(
       `INSERT INTO playback_sessions 
-        (session_token, user_id, movie_id, device_id, ip_address, user_agent, 
+        (session_token, user_id, movie_id, episode_id, device_id, ip_address, user_agent, 
          status, current_position_seconds, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         sessionToken,
         previewUserId,
         movieId,
+        episodeId || null,
         deviceId,
         ipAddress,
         userAgent || null,
@@ -184,6 +217,7 @@ export class PlaybackService {
     return {
       sessionToken,
       movieId: movie.id,
+      episodeId: episodeId || null,
       title: movie.title,
       streamUrl: `/api/v1/playback/stream/${sessionToken}/master.m3u8`,
       expiresAt: sessionExpiresAt,

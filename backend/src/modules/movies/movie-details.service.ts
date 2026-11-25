@@ -21,6 +21,9 @@ export interface MovieFullDetailsResponse {
     viewCount: number;
     isFeatured: boolean;
     isPremium: boolean;
+    contentType: 'MOVIE' | 'SERIES';
+    totalSeasons: number;
+    totalEpisodes: number;
     imdbId: string | null;
     tmdbId: number | null;
     genres: { id: number; name: string; slug: string }[];
@@ -59,6 +62,24 @@ export interface MovieFullDetailsResponse {
     isCompleted: boolean;
   };
   similar: MovieCardDTO[];
+  seasons: {
+    id: string;
+    seasonNumber: number;
+    title: string;
+    overview: string | null;
+    posterUrl: string | null;
+    episodeCount: number;
+    episodes: {
+      id: string;
+      episodeNumber: number;
+      title: string;
+      overview: string | null;
+      runtimeMinutes: number | null;
+      stillUrl: string | null;
+      airDate: string | null;
+      playbackAvailable: boolean;
+    }[];
+  }[];
   sections: {
     id: string;
     title: string;
@@ -213,6 +234,42 @@ export class MovieDetailsService {
     const requiresSubscription = movie.is_premium === true && !userIsPremium;
     const canPlay = (!movie.is_premium || userIsPremium) && streamingQualities.length > 0;
 
+    // 6b. Fetch Seasons & Episodes if this is a Web Series
+    let seasons: MovieFullDetailsResponse['seasons'] = [];
+    if (movie.content_type === 'SERIES') {
+      const epWhere = isAdmin ? 'e.season_id = s.id' : "e.season_id = s.id AND e.status = 'LIVE'";
+      const seasonsRes = await Database.query(
+        `SELECT s.*,
+                COALESCE((
+                  SELECT json_agg(json_build_object(
+                    'id', e.id,
+                    'episodeNumber', e.episode_number,
+                    'title', e.title,
+                    'overview', e.overview,
+                    'runtimeMinutes', e.runtime_minutes,
+                    'stillUrl', e.still_storage_key,
+                    'airDate', e.air_date,
+                    'playbackAvailable', (e.video_file_id IS NOT NULL)
+                  ) ORDER BY e.episode_number ASC)
+                  FROM episodes e
+                  WHERE ${epWhere}
+                ), '[]'::json) as episodes
+         FROM seasons s
+         WHERE s.series_id = $1
+         ORDER BY s.season_number ASC`,
+        [movieId]
+      );
+      seasons = seasonsRes.rows.map((s) => ({
+        id: s.id,
+        seasonNumber: Number(s.season_number),
+        title: s.title,
+        overview: s.overview || null,
+        posterUrl: s.poster_storage_key || null,
+        episodeCount: Number(s.episode_count || (Array.isArray(s.episodes) ? s.episodes.length : 0)),
+        episodes: Array.isArray(s.episodes) ? s.episodes : [],
+      }));
+    }
+
     // 7. Contextual Related Content Sections
     const userContext = await RecommendationService.getUserContext(userId);
     const sections: MovieFullDetailsResponse['sections'] = [];
@@ -327,6 +384,9 @@ export class MovieDetailsService {
         viewCount: movie.view_count || 0,
         isFeatured: movie.is_featured === true,
         isPremium: movie.is_premium === true,
+        contentType: movie.content_type === 'SERIES' ? 'SERIES' : 'MOVIE',
+        totalSeasons: Number(movie.total_seasons || seasons.length || 1),
+        totalEpisodes: Number(movie.total_episodes || 1),
         imdbId: movie.imdb_id,
         tmdbId: movie.external_id,
         genres: genresRes.rows,
@@ -366,6 +426,7 @@ export class MovieDetailsService {
         isCompleted,
       },
       similar: similarItems,
+      seasons,
       sections,
     };
   }
