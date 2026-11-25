@@ -4,11 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,9 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -31,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -39,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.navigation.Screens
 import me.meenagopal24.kmovie.resources.Res
@@ -80,10 +85,10 @@ fun RegisterScreen(
     val shortPasswordError = stringResource(Res.string.password_min_length)
     val fallbackError = stringResource(Res.string.registration_failed)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    DynamicGradientContainer(
+        seedKey = "",
+        enabled = true,
+        modifier = Modifier.fillMaxSize()
     ) {
         Column(
             modifier = Modifier
@@ -94,14 +99,14 @@ fun RegisterScreen(
             KMovieTopBar(
                 onBackClick = { navController.popBackStack() },
                 backgroundBrush = null,
-                backgroundColor = MaterialTheme.colorScheme.background,
+                backgroundColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onBackground
             )
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 20.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -111,33 +116,36 @@ fun RegisterScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 20.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(top = 24.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = stringResource(Res.string.create_account),
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 22.sp
+                                fontSize = 26.sp,
+                                letterSpacing = (-0.4).sp
                             ),
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
                             text = stringResource(Res.string.sign_up_subtitle),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         val fieldColors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             focusedTextColor = MaterialTheme.colorScheme.onSurface,
                             unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                             focusedLabelColor = MaterialTheme.colorScheme.primary,
@@ -147,43 +155,45 @@ fun RegisterScreen(
                         OutlinedTextField(
                             value = uiState.fullName,
                             onValueChange = viewModel::onFullNameChanged,
-                            label = { Text(stringResource(Res.string.full_name), fontSize = 12.sp) },
+                            label = { Text(stringResource(Res.string.full_name)) },
                             singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = fieldColors
                         )
 
                         OutlinedTextField(
                             value = uiState.email,
                             onValueChange = viewModel::onEmailChanged,
-                            label = { Text(stringResource(Res.string.email_address), fontSize = 12.sp) },
+                            label = { Text(stringResource(Res.string.email_address)) },
                             singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = fieldColors
                         )
 
                         OutlinedTextField(
                             value = uiState.password,
                             onValueChange = viewModel::onPasswordChanged,
-                            label = { Text(stringResource(Res.string.password), fontSize = 12.sp) },
+                            label = { Text(stringResource(Res.string.password)) },
                             singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge,
                             visualTransformation = if (uiState.isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             trailingIcon = {
-                                Text(
-                                    text = if (uiState.isPasswordVisible) "HIDE" else "SHOW",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clickable { viewModel.togglePasswordVisibility() }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                                IconButton(onClick = viewModel::togglePasswordVisibility) {
+                                    Icon(
+                                        imageVector = if (uiState.isPasswordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = fieldColors
                         )
 
@@ -195,7 +205,7 @@ fun RegisterScreen(
                             Text(
                                 text = uiState.errorMessage ?: "",
                                 color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(start = 4.dp)
                             )
                         }
@@ -207,7 +217,7 @@ fun RegisterScreen(
                         .fillMaxWidth()
                         .padding(bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
                         onClick = {
@@ -221,10 +231,10 @@ fun RegisterScreen(
                             }
                         },
                         enabled = !uiState.isLoading,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp),
+                            .height(52.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -233,16 +243,13 @@ fun RegisterScreen(
                         if (uiState.isLoading) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(20.dp),
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                         } else {
                             Text(
                                 text = stringResource(Res.string.sign_up),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp
-                                )
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
                         }
                     }
@@ -250,7 +257,7 @@ fun RegisterScreen(
                     TextButton(onClick = { navController.popBackStack() }) {
                         Text(
                             text = stringResource(Res.string.already_have_account),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -259,4 +266,3 @@ fun RegisterScreen(
         }
     }
 }
-
