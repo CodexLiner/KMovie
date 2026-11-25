@@ -52,6 +52,40 @@ data class TrailerInfo(
 }
 
 @Serializable
+data class EpisodeInfo(
+    val id: String = "",
+    val episodeNumber: Int = 0,
+    val title: String = "",
+    val overview: String? = null,
+    val runtimeMinutes: Int? = null,
+    val stillUrl: String? = null,
+    val airDate: String? = null,
+    val playbackAvailable: Boolean = false
+) {
+    fun fullStillUrl(baseUrl: String): String? {
+        return formatAssetUrl(stillUrl, baseUrl)
+    }
+
+    val formattedRuntime: String
+        get() = runtimeMinutes?.let { "$it mins" } ?: ""
+}
+
+@Serializable
+data class SeasonInfo(
+    val id: String = "",
+    val seasonNumber: Int = 0,
+    val title: String = "",
+    val overview: String? = null,
+    val posterUrl: String? = null,
+    val episodeCount: Int = 0,
+    val episodes: List<EpisodeInfo> = emptyList()
+) {
+    fun fullPosterUrl(baseUrl: String): String? {
+        return formatAssetUrl(posterUrl, baseUrl)
+    }
+}
+
+@Serializable
 data class MovieDetailsRaw(
     val id: String = "",
     val title: String = "",
@@ -68,12 +102,18 @@ data class MovieDetailsRaw(
     val viewCount: Long? = null,
     val isFeatured: Boolean = false,
     val isPremium: Boolean = false,
+    val contentType: String? = null,
+    val totalSeasons: Int? = null,
+    val totalEpisodes: Int? = null,
     val imdbId: String? = null,
     val tmdbId: Long? = null,
     val genres: List<GenreInfo> = emptyList(),
     val categories: List<CategoryInfo> = emptyList(),
     val contentLabels: List<String> = emptyList()
-)
+) {
+    val isSeries: Boolean
+        get() = contentType?.equals("SERIES", ignoreCase = true) == true || (totalSeasons ?: 0) > 0
+}
 
 @Serializable
 data class MovieImages(
@@ -108,6 +148,7 @@ data class MovieDetailsData(
     val cast: List<CastMember> = emptyList(),
     val media: MovieMedia? = null,
     val userState: MovieUserState? = null,
+    val seasons: List<SeasonInfo> = emptyList(),
     val similar: List<Movie> = emptyList(),
     val sections: List<HomeSection> = emptyList()
 ) {
@@ -119,11 +160,19 @@ data class MovieDetailsData(
         return formatAssetUrl(images?.posterUrl, baseUrl)
     }
 
+    val hasSeasons: Boolean
+        get() = seasons.isNotEmpty()
+
     val displayRating: String
         get() = movie.rating?.takeIf { it > 0 }?.let { "★ $it" } ?: ""
 
     val formattedRuntime: String
-        get() = movie.runtime?.let { "${it / 60}h ${it % 60}m" } ?: ""
+        get() = if (movie.isSeries) {
+            val totalEps = movie.totalEpisodes ?: seasons.sumOf { it.episodeCount }
+            if (totalEps > 0) "$totalEps Episodes" else ""
+        } else {
+            movie.runtime?.let { "${it / 60}h ${it % 60}m" } ?: ""
+        }
 
     val displayYear: String
         get() = movie.releaseYear?.toString() ?: movie.releaseDate?.take(4) ?: ""
