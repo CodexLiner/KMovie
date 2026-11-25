@@ -10,3 +10,10 @@ data class WatchlistStatusData(
     val status: Boolean
         get() = inWatchlist
 }
+
+@Serializable
+data class MovieLikeStatusData(
+    val isLiked: Boolean = false,
+    val movieId: String = "",
+    val likeCount: Int = 0
+)

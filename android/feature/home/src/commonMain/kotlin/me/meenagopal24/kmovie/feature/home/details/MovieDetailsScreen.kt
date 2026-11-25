@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
@@ -177,6 +179,8 @@ fun MovieDetailsScreen(
             uiState.details != null -> MovieDetailsContent(
                 details = uiState.details!!,
                 isInWatchlist = uiState.isInWatchlist,
+                isLiked = uiState.isLiked,
+                likeCount = uiState.likeCount,
                 onEvent = viewModel::onEvent,
                 onPlayClick = onPlayClick
             )
@@ -193,6 +197,8 @@ fun MovieDetailsScreen(
 fun MovieDetailsContent(
     details: MovieDetailsData,
     isInWatchlist: Boolean,
+    isLiked: Boolean,
+    likeCount: Int,
     onEvent: (MovieDetailsUiEvent) -> Unit,
     onPlayClick: (movieId: String, title: String, episodeId: String?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
@@ -288,6 +294,18 @@ fun MovieDetailsContent(
                 label = if (isInWatchlist) stringResource(Res.string.in_watchlist) else stringResource(Res.string.add_to_watchlist),
                 isHighlighted = isInWatchlist,
                 onClick = { onEvent(MovieDetailsUiEvent.ToggleWatchlist) },
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
+            ActionDockButton(
+                icon = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                label = when {
+                    likeCount > 0 -> "Like ($likeCount)"
+                    isLiked -> "Liked"
+                    else -> "Like"
+                },
+                isHighlighted = isLiked,
+                onClick = { onEvent(MovieDetailsUiEvent.ToggleLike) },
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
 

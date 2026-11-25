@@ -15,6 +15,7 @@ import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
+import me.meenagopal24.kmovie.domain.movie.models.MovieLikeStatusData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackStopRequest
@@ -31,6 +32,8 @@ interface MovieRemoteDataSource {
     fun checkWatchlistStatus(movieId: String): Flow<ResponseResult<WatchlistStatusData>>
     fun addToWatchlist(movieId: String): Flow<ResponseResult<Unit>>
     fun removeFromWatchlist(movieId: String): Flow<ResponseResult<Unit>>
+    fun likeMovie(movieId: String): Flow<ResponseResult<MovieLikeStatusData>>
+    fun unlikeMovie(movieId: String): Flow<ResponseResult<MovieLikeStatusData>>
 }
 
 class MovieRemoteDataSourceImpl(
@@ -86,6 +89,14 @@ class MovieRemoteDataSourceImpl(
 
     override fun removeFromWatchlist(movieId: String): Flow<ResponseResult<Unit>> = executeNetworkCall {
         httpClient.delete("users/me/watchlist/$movieId")
+    }
+
+    override fun likeMovie(movieId: String): Flow<ResponseResult<MovieLikeStatusData>> = executeNetworkCall {
+        httpClient.post("users/me/likes/$movieId")
+    }
+
+    override fun unlikeMovie(movieId: String): Flow<ResponseResult<MovieLikeStatusData>> = executeNetworkCall {
+        httpClient.delete("users/me/likes/$movieId")
     }
 
     override fun fetchCollectionMovies(collectionId: String, page: Int, limit: Int): Flow<ResponseResult<List<Movie>>> = executeNetworkCall {

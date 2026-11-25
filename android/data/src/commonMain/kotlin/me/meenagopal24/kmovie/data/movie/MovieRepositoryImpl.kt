@@ -6,6 +6,7 @@ import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
+import me.meenagopal24.kmovie.domain.movie.models.MovieLikeStatusData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackStopRequest
@@ -54,5 +55,13 @@ class MovieRepositoryImpl(
 
     override fun removeFromWatchlist(movieId: String): Flow<ResponseResult<Unit>> {
         return remoteDataSource.removeFromWatchlist(movieId)
+    }
+
+    override fun likeMovie(movieId: String): Flow<ResponseResult<MovieLikeStatusData>> {
+        return remoteDataSource.likeMovie(movieId)
+    }
+
+    override fun unlikeMovie(movieId: String): Flow<ResponseResult<MovieLikeStatusData>> {
+        return remoteDataSource.unlikeMovie(movieId)
     }
 }

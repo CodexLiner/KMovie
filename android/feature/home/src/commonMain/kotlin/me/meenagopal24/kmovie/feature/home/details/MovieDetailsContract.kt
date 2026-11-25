@@ -12,7 +12,9 @@ data class MovieDetailsUiState(
     val details: MovieDetailsData? = null,
     val errorMessage: String? = null,
     val isNetworkError: Boolean = false,
-    val isInWatchlist: Boolean = false
+    val isInWatchlist: Boolean = false,
+    val isLiked: Boolean = false,
+    val likeCount: Int = 0
 ) {
     val isError: Boolean
         get() = errorMessage != null || isNetworkError
@@ -26,6 +28,7 @@ sealed interface MovieDetailsUiEvent {
     data object PlayMovie : MovieDetailsUiEvent
     data object PlayMovieFromStart : MovieDetailsUiEvent
     data object ToggleWatchlist : MovieDetailsUiEvent
+    data object ToggleLike : MovieDetailsUiEvent
     data class OnMovieClick(val movieId: String) : MovieDetailsUiEvent
 }
 

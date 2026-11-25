@@ -6,6 +6,7 @@ import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
+import me.meenagopal24.kmovie.domain.movie.models.MovieLikeStatusData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackStopRequest
@@ -22,4 +23,6 @@ interface MovieRepository {
     fun checkWatchlistStatus(movieId: String): Flow<ResponseResult<WatchlistStatusData>>
     fun addToWatchlist(movieId: String): Flow<ResponseResult<Unit>>
     fun removeFromWatchlist(movieId: String): Flow<ResponseResult<Unit>>
+    fun likeMovie(movieId: String): Flow<ResponseResult<MovieLikeStatusData>>
+    fun unlikeMovie(movieId: String): Flow<ResponseResult<MovieLikeStatusData>>
 }

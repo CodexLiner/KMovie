@@ -14,12 +14,16 @@ import kotlinx.coroutines.launch
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.domain.movie.usecase.AddToWatchlistUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.GetMovieDetailsUseCase
+import me.meenagopal24.kmovie.domain.movie.usecase.LikeMovieUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.RemoveFromWatchlistUseCase
+import me.meenagopal24.kmovie.domain.movie.usecase.UnlikeMovieUseCase
 
 class MovieDetailsViewModel(
     private val getMovieDetailsUseCase: GetMovieDetailsUseCase,
     private val addToWatchlistUseCase: AddToWatchlistUseCase,
-    private val removeFromWatchlistUseCase: RemoveFromWatchlistUseCase
+    private val removeFromWatchlistUseCase: RemoveFromWatchlistUseCase,
+    private val likeMovieUseCase: LikeMovieUseCase,
+    private val unlikeMovieUseCase: UnlikeMovieUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MovieDetailsUiState())
@@ -49,6 +53,7 @@ class MovieDetailsViewModel(
                 }
             }
             MovieDetailsUiEvent.ToggleWatchlist -> toggleWatchlist()
+            MovieDetailsUiEvent.ToggleLike -> toggleLike()
             is MovieDetailsUiEvent.OnMovieClick -> {
                 viewModelScope.launch {
                     _uiEffect.send(MovieDetailsUiEffect.NavigateToMovie(event.movieId))
@@ -92,6 +97,41 @@ class MovieDetailsViewModel(
         }
     }
 
+    private fun toggleLike() {
+        val movieId = currentMovieId ?: return
+        val currentlyLiked = _uiState.value.isLiked
+
+        viewModelScope.launch {
+            val flow = if (currentlyLiked) unlikeMovieUseCase(movieId) else likeMovieUseCase(movieId)
+            flow.collect { result ->
+                when (result) {
+                    is ResponseResult.Success -> {
+                        val data = result.data
+                        _uiState.update {
+                            it.copy(
+                                isLiked = data.isLiked,
+                                likeCount = data.likeCount
+                            )
+                        }
+                        _uiEffect.send(
+                            MovieDetailsUiEffect.ShowToast(
+                                if (data.isLiked) "Liked" else "Like removed"
+                            )
+                        )
+                    }
+                    is ResponseResult.Error -> {
+                        _uiEffect.send(
+                            MovieDetailsUiEffect.ShowToast(
+                                result.message.ifEmpty { "Failed to update like" }
+                            )
+                        )
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
     fun loadMovieDetails(movieId: String) {
         if (currentMovieId == movieId && _uiState.value.details != null && !_uiState.value.isError) return
         currentMovieId = movieId
@@ -115,6 +155,8 @@ class MovieDetailsViewModel(
                                 isLoading = false,
                                 details = details,
                                 isInWatchlist = details.userState?.isInWatchlist ?: false,
+                                isLiked = details.userState?.isLiked ?: false,
+                                likeCount = details.userState?.likeCount ?: 0,
                                 errorMessage = null,
                                 isNetworkError = false
                             )

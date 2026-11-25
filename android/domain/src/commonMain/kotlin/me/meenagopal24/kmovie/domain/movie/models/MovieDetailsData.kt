@@ -136,6 +136,8 @@ data class MovieMedia(
 @Serializable
 data class MovieUserState(
     val isInWatchlist: Boolean = false,
+    val isLiked: Boolean = false,
+    val likeCount: Int = 0,
     val isCurrentlyWatching: Boolean = false,
     val watchProgress: WatchProgressData? = null,
     val isCompleted: Boolean = false
