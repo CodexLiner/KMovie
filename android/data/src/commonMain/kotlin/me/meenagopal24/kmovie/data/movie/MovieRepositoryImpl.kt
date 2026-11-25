@@ -6,6 +6,7 @@ import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
+import me.meenagopal24.kmovie.domain.movie.models.PlaybackStopRequest
 import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 import me.meenagopal24.kmovie.domain.movie.repository.MovieRepository
 
@@ -27,6 +28,10 @@ class MovieRepositoryImpl(
 
     override fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>> {
         return remoteDataSource.sendPlaybackHeartbeat(request)
+    }
+
+    override fun stopPlayback(request: PlaybackStopRequest): Flow<ResponseResult<Unit>> {
+        return remoteDataSource.stopPlayback(request)
     }
 
     override fun checkWatchlistStatus(movieId: String): Flow<ResponseResult<WatchlistStatusData>> {

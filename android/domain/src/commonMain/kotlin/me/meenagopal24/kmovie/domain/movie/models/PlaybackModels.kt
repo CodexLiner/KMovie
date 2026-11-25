@@ -54,3 +54,8 @@ data class PlaybackHeartbeatRequest(
     val currentPositionSeconds: Long,
     val durationDeltaSeconds: Long
 )
+
+@Serializable
+data class PlaybackStopRequest(
+    val sessionToken: String
+)

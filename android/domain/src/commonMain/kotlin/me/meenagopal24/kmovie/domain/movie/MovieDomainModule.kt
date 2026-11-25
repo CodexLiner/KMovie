@@ -7,6 +7,7 @@ import me.meenagopal24.kmovie.domain.movie.usecase.GetHomeFeedUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.GetMovieDetailsUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.RemoveFromWatchlistUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.SendPlaybackHeartbeatUseCase
+import me.meenagopal24.kmovie.domain.movie.usecase.StopPlaybackSessionUseCase
 import me.meenagopal24.kmovie.domain.store.SessionManager
 import org.koin.dsl.module
 
@@ -16,6 +17,7 @@ val movieDomainModule = module {
     factory { GetMovieDetailsUseCase(get()) }
     factory { CreatePlaybackSessionUseCase(get()) }
     factory { SendPlaybackHeartbeatUseCase(get()) }
+    factory { StopPlaybackSessionUseCase(get()) }
     factory { CheckWatchlistStatusUseCase(get()) }
     factory { AddToWatchlistUseCase(get()) }
     factory { RemoveFromWatchlistUseCase(get()) }

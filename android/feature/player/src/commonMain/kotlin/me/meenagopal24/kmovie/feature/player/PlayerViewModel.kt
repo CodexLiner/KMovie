@@ -2,13 +2,17 @@ package me.meenagopal24.kmovie.feature.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -20,6 +24,7 @@ import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.usecase.CreatePlaybackSessionUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.GetMovieDetailsUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.SendPlaybackHeartbeatUseCase
+import me.meenagopal24.kmovie.domain.movie.usecase.StopPlaybackSessionUseCase
 import me.meenagopal24.kmovie.domain.store.SessionManager
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -27,6 +32,7 @@ class PlayerViewModel(
     private val getMovieDetailsUseCase: GetMovieDetailsUseCase,
     private val createPlaybackSessionUseCase: CreatePlaybackSessionUseCase,
     private val sendPlaybackHeartbeatUseCase: SendPlaybackHeartbeatUseCase,
+    private val stopPlaybackSessionUseCase: StopPlaybackSessionUseCase,
     private val sessionManager: SessionManager,
     private val globalUiManager: GlobalUiManager
 ) : ViewModel() {
@@ -414,6 +420,7 @@ class PlayerViewModel(
             }
 
             PlayerUiEvent.OnBackClick -> {
+                stopActiveSession()
                 viewModelScope.launch {
                     _uiEffect.send(PlayerUiEffect.NavigateBack)
                 }
@@ -459,5 +466,23 @@ class PlayerViewModel(
         if (_uiState.value.showControls && _uiState.value.isPlaying && _uiState.value.activeSheet == null) {
             startAutoHideTimer()
         }
+    }
+
+    private fun stopActiveSession() {
+        val token = _uiState.value.sessionToken
+        if (token.isNotBlank()) {
+            _uiState.update { it.copy(sessionToken = "") }
+            heartbeatJob?.cancel()
+            CoroutineScope(Dispatchers.Default + SupervisorJob()).launch {
+                try {
+                    stopPlaybackSessionUseCase(token).collect()
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
+    override fun onCleared() {
+        stopActiveSession()
+        super.onCleared()
     }
 }
