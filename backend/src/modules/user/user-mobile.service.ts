@@ -251,6 +251,54 @@ export class UserMobileService {
   }
 
   /**
+   * Like a movie or series
+   */
+  static async likeMovie(userId: string, movieId: string) {
+    const movieRes = await Database.query(`SELECT id FROM movies WHERE id = $1 AND status = 'LIVE'`, [movieId]);
+    if (movieRes.rowCount === 0) {
+      throw new NotFoundError('Movie not found or not published');
+    }
+
+    await Database.query(
+      `INSERT INTO movie_likes (user_id, movie_id, created_at)
+       VALUES ($1, $2, CURRENT_TIMESTAMP)
+       ON CONFLICT (user_id, movie_id) DO NOTHING`,
+      [userId, movieId]
+    );
+
+    const countRes = await Database.query(`SELECT COUNT(*)::int AS count FROM movie_likes WHERE movie_id = $1`, [movieId]);
+    const likeCount = countRes.rows[0]?.count ?? 0;
+
+    return { isLiked: true, movieId, likeCount, message: 'Movie liked' };
+  }
+
+  /**
+   * Remove like from a movie or series
+   */
+  static async unlikeMovie(userId: string, movieId: string) {
+    await Database.query(`DELETE FROM movie_likes WHERE user_id = $1 AND movie_id = $2`, [userId, movieId]);
+    const countRes = await Database.query(`SELECT COUNT(*)::int AS count FROM movie_likes WHERE movie_id = $1`, [movieId]);
+    const likeCount = countRes.rows[0]?.count ?? 0;
+
+    return { isLiked: false, movieId, likeCount, message: 'Like removed' };
+  }
+
+  /**
+   * Check single movie like status
+   */
+  static async checkLikeStatus(userId: string, movieId: string) {
+    const [statusRes, countRes] = await Promise.all([
+      Database.query(`SELECT 1 FROM movie_likes WHERE user_id = $1 AND movie_id = $2`, [userId, movieId]),
+      Database.query(`SELECT COUNT(*)::int AS count FROM movie_likes WHERE movie_id = $1`, [movieId]),
+    ]);
+    return {
+      movieId,
+      isLiked: (statusRes.rowCount ?? 0) > 0,
+      likeCount: countRes.rows[0]?.count ?? 0,
+    };
+  }
+
+  /**
    * Get user's Watch History
    */
   static async getWatchHistory(userId: string, page: number = 1, limit: number = 20) {

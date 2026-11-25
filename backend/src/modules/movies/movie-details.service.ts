@@ -53,6 +53,8 @@ export interface MovieFullDetailsResponse {
   };
   userState: {
     isInWatchlist: boolean;
+    isLiked: boolean;
+    likeCount: number;
     isCurrentlyWatching: boolean;
     watchProgress: {
       positionSeconds: number;
@@ -203,17 +205,26 @@ export class MovieDetailsService {
 
     // 6. User State (Watchlist, Watch Progress, Entitlement)
     let isInWatchlist = false;
+    let isLiked = false;
+    let likeCount = 0;
     let isCurrentlyWatching = false;
     let isCompleted = false;
     let watchProgress = null;
     let userIsPremium = false;
 
+    const likeCountRes = await Database.query(`SELECT COUNT(*)::int AS count FROM movie_likes WHERE movie_id = $1`, [movieId]);
+    likeCount = likeCountRes.rows[0]?.count ?? 0;
+
     if (userId) {
       const uRes = await Database.query(`SELECT is_premium FROM users WHERE id = $1`, [userId]);
       if (uRes.rowCount) userIsPremium = uRes.rows[0].is_premium === true;
 
-      const wlRes = await Database.query(`SELECT 1 FROM watchlist WHERE user_id = $1 AND movie_id = $2`, [userId, movieId]);
+      const [wlRes, likeRes] = await Promise.all([
+        Database.query(`SELECT 1 FROM watchlist WHERE user_id = $1 AND movie_id = $2`, [userId, movieId]),
+        Database.query(`SELECT 1 FROM movie_likes WHERE user_id = $1 AND movie_id = $2`, [userId, movieId]),
+      ]);
       isInWatchlist = wlRes.rowCount ? wlRes.rowCount > 0 : false;
+      isLiked = likeRes.rowCount ? likeRes.rowCount > 0 : false;
 
       const whRes = await Database.query(
         `SELECT wh.last_position_seconds, wh.total_duration_seconds, wh.completed, wh.episode_id,
@@ -437,6 +448,8 @@ export class MovieDetailsService {
       },
       userState: {
         isInWatchlist,
+        isLiked,
+        likeCount,
         isCurrentlyWatching,
         watchProgress,
         isCompleted,

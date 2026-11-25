@@ -140,6 +140,34 @@ userMobileRouter.delete('/watchlist/:movieId', async (req: Request, res: Respons
   }
 });
 
+// Movie Likes
+userMobileRouter.get('/likes/:movieId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await UserMobileService.checkLikeStatus(req.user!.sub, req.params.movieId);
+    return ResponseUtil.success(res, result, 200);
+  } catch (err) {
+    next(err);
+  }
+});
+
+userMobileRouter.post('/likes/:movieId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await UserMobileService.likeMovie(req.user!.sub, req.params.movieId);
+    return ResponseUtil.success(res, result, 200);
+  } catch (err) {
+    next(err);
+  }
+});
+
+userMobileRouter.delete('/likes/:movieId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await UserMobileService.unlikeMovie(req.user!.sub, req.params.movieId);
+    return ResponseUtil.success(res, result, 200);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Watch History
 userMobileRouter.get('/watch-history', async (req: Request, res: Response, next: NextFunction) => {
   try {
