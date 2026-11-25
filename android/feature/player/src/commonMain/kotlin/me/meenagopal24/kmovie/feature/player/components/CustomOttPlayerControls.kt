@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,12 +28,14 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -356,16 +360,48 @@ fun CustomOttPlayerControls(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    PlayerFloatingControlDock(
-                        isPlaying = uiState.isPlaying,
-                        isLocked = uiState.isLocked,
-                        aspectRatioMode = uiState.aspectRatioMode,
-                        onLockClick = { onEvent(PlayerUiEvent.ToggleLock) },
-                        onRewind15Click = { onEvent(PlayerUiEvent.Rewind15s) },
-                        onPlayPauseClick = { onEvent(PlayerUiEvent.TogglePlayPause) },
-                        onForward15Click = { onEvent(PlayerUiEvent.Forward15s) },
-                        onSelectAspectRatio = { mode -> onEvent(PlayerUiEvent.SelectAspectRatio(mode)) }
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        PlayerFloatingControlDock(
+                            isPlaying = uiState.isPlaying,
+                            isLocked = uiState.isLocked,
+                            aspectRatioMode = uiState.aspectRatioMode,
+                            onLockClick = { onEvent(PlayerUiEvent.ToggleLock) },
+                            onRewind15Click = { onEvent(PlayerUiEvent.Rewind15s) },
+                            onPlayPauseClick = { onEvent(PlayerUiEvent.TogglePlayPause) },
+                            onForward15Click = { onEvent(PlayerUiEvent.Forward15s) },
+                            onSelectAspectRatio = { mode -> onEvent(PlayerUiEvent.SelectAspectRatio(mode)) },
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+
+                        if (uiState.hasEpisodes || uiState.hasSuggestions) {
+                            val drawerLabel = if (uiState.hasEpisodes) {
+                                stringResource(Res.string.episodes)
+                            } else {
+                                stringResource(Res.string.suggestions_label)
+                            }
+                            OutlinedButton(
+                                onClick = { onEvent(PlayerUiEvent.OpenSheet(PlayerSheet.EPISODES)) },
+                                shape = RoundedCornerShape(24.dp),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.align(Alignment.CenterEnd)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.VideoLibrary,
+                                    contentDescription = drawerLabel,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = drawerLabel,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
