@@ -1,6 +1,5 @@
 package me.meenagopal24.kmovie
 
-import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.runBlocking
 import me.meenagopal24.kmovie.core.network.KMovieNetwork
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
@@ -13,13 +12,7 @@ object Initializer {
     fun initNetwork(sessionManager: SessionManager) {
         NetworkClientConfig.baseUrl = BASE_URL
         NetworkClientConfig.addHeaders {
-            val user = runBlocking { sessionManager.getUser() }
-            val token = user?.accessToken?.ifEmpty { null }.orEmpty()
             val language = runBlocking { sessionManager.getLanguage() }
-
-            if (token.isNotEmpty()) {
-                append(HttpHeaders.Authorization, "Bearer $token")
-            }
             append("Accept-Language", language)
         }
 
