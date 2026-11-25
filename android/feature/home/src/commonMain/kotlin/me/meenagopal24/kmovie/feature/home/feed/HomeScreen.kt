@@ -27,6 +27,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,12 +91,15 @@ fun HomeScreenContent(
     onProfileClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val heroMovieSeed = uiState.homeData?.hero?.items?.firstOrNull()?.let {
-        it.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: it.id
-    } ?: ""
+    val firstHero = uiState.homeData?.hero?.items?.firstOrNull()
+    var activeHeroSeed by remember(firstHero?.id) {
+        mutableStateOf(
+            firstHero?.let { it.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: it.fullPosterUrl(NetworkClientConfig.baseUrl) ?: it.id } ?: ""
+        )
+    }
 
     DynamicGradientContainer(
-        seedKey = heroMovieSeed,
+        seedKey = activeHeroSeed,
         modifier = modifier.fillMaxSize()
     ) {
         PullToRefreshBox(
@@ -131,6 +137,14 @@ fun HomeScreenContent(
                                     },
                                     onPlayClick = { movieId, title ->
                                         onEvent(HomeUiEvent.OnPlayClick(movieId, title))
+                                    },
+                                    onActiveMovieChanged = { activeMovie ->
+                                        val nextSeed = activeMovie.fullBackdropUrl(NetworkClientConfig.baseUrl)
+                                            ?: activeMovie.fullPosterUrl(NetworkClientConfig.baseUrl)
+                                            ?: activeMovie.id
+                                        if (nextSeed.isNotBlank()) {
+                                            activeHeroSeed = nextSeed
+                                        }
                                     }
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))

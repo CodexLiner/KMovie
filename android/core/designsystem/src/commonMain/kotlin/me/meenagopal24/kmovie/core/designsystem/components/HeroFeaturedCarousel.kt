@@ -54,6 +54,7 @@ fun HeroFeaturedCarousel(
     movies: List<Movie>,
     onMovieClick: (String) -> Unit,
     onPlayClick: (movieId: String, title: String) -> Unit = { _, _ -> },
+    onActiveMovieChanged: (Movie) -> Unit = {},
     modifier: Modifier = Modifier,
     watchText: String = "Watch Movie",
     detailsText: String = "Details"
@@ -61,6 +62,10 @@ fun HeroFeaturedCarousel(
     if (movies.isEmpty()) return
 
     val pagerState = rememberPagerState(pageCount = { movies.size })
+
+    LaunchedEffect(pagerState.currentPage, movies) {
+        movies.getOrNull(pagerState.currentPage)?.let(onActiveMovieChanged)
+    }
 
     LaunchedEffect(pagerState.pageCount) {
         if (pagerState.pageCount > 1) {
