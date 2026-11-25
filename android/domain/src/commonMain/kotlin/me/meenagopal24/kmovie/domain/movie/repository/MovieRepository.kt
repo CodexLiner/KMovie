@@ -6,10 +6,14 @@ import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
+import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 
 interface MovieRepository {
     fun getHomeFeed(): Flow<ResponseResult<HomeData>>
     fun getMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
     fun createPlaybackSession(movieId: String): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>
+    fun checkWatchlistStatus(movieId: String): Flow<ResponseResult<WatchlistStatusData>>
+    fun addToWatchlist(movieId: String): Flow<ResponseResult<Unit>>
+    fun removeFromWatchlist(movieId: String): Flow<ResponseResult<Unit>>
 }

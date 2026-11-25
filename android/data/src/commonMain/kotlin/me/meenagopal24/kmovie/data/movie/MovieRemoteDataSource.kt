@@ -1,6 +1,7 @@
 package me.meenagopal24.kmovie.data.movie
 
 import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -13,12 +14,16 @@ import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
+import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 
 interface MovieRemoteDataSource {
     fun fetchHomeData(): Flow<ResponseResult<HomeData>>
     fun fetchMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
     fun createPlaybackSession(movieId: String): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>
+    fun checkWatchlistStatus(movieId: String): Flow<ResponseResult<WatchlistStatusData>>
+    fun addToWatchlist(movieId: String): Flow<ResponseResult<Unit>>
+    fun removeFromWatchlist(movieId: String): Flow<ResponseResult<Unit>>
 }
 
 class MovieRemoteDataSourceImpl(
@@ -43,5 +48,17 @@ class MovieRemoteDataSourceImpl(
         httpClient.post("playback/heartbeat") {
             setBody(request)
         }
+    }
+
+    override fun checkWatchlistStatus(movieId: String): Flow<ResponseResult<WatchlistStatusData>> = executeNetworkCall {
+        httpClient.get("users/me/watchlist/$movieId")
+    }
+
+    override fun addToWatchlist(movieId: String): Flow<ResponseResult<Unit>> = executeNetworkCall {
+        httpClient.post("users/me/watchlist/$movieId")
+    }
+
+    override fun removeFromWatchlist(movieId: String): Flow<ResponseResult<Unit>> = executeNetworkCall {
+        httpClient.delete("users/me/watchlist/$movieId")
     }
 }
