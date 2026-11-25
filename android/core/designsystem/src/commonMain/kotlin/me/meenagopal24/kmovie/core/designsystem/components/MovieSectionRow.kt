@@ -304,28 +304,25 @@ private fun ContinueWatchingCardItem(
     val seasonNum = watchProgress?.seasonNumber
     val episodeNum = watchProgress?.episodeNumber
     val episodeTitle = watchProgress?.episodeTitle?.takeIf { it.isNotBlank() }
-    val isSeries = movie.contentType.equals("SERIES", ignoreCase = true) ||
-        (seasonNum != null && episodeNum != null)
+    val hasEpisodeInfo = seasonNum != null && episodeNum != null
+    val isSeries = movie.contentType.equals("SERIES", ignoreCase = true) || hasEpisodeInfo
 
-    val episodeBadgeText = when {
-        seasonNum != null && episodeNum != null -> "S$seasonNum E$episodeNum"
-        isSeries -> "SERIES"
-        else -> null
-    }
-
-    val timeBadgeText = when {
+    val timeText = when {
         remainingMins > 0 -> "${remainingMins}m left"
         pct != null && pct > 0 -> "${pct.toInt()}%"
         progressFraction > 0f -> "${(progressFraction * 100).toInt()}%"
         else -> null
     }
 
-    val episodeSubtitle = when {
-        seasonNum != null && episodeNum != null && episodeTitle != null ->
-            "S$seasonNum E$episodeNum • $episodeTitle"
-        seasonNum != null && episodeNum != null ->
-            "Season $seasonNum • Episode $episodeNum"
+    val footerTag = when {
+        hasEpisodeInfo -> "S$seasonNum • E$episodeNum"
+        isSeries -> "SERIES"
+        else -> null
+    }
+
+    val footerDetail = when {
         episodeTitle != null -> episodeTitle
+        hasEpisodeInfo -> "Season $seasonNum, Episode $episodeNum"
         else -> listOf(movie.displayYear, movie.formattedRuntime)
             .filter { it.isNotBlank() }
             .joinToString(" • ")
@@ -334,15 +331,17 @@ private fun ContinueWatchingCardItem(
 
     Column(
         modifier = Modifier
-            .width(250.dp)
+            .width(300.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
+            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
             .clickable { onMovieClick(movie.id) }
     ) {
+        // 16:9 Thumbnail with centered play button and bottom progress bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                .height(160.dp)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
             if (!backdropUrl.isNullOrBlank()) {
@@ -378,93 +377,68 @@ private fun ContinueWatchingCardItem(
                 }
             }
 
+            // Subtle bottom scrim so progress bar & play icon pop cleanly
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.35f),
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.72f)
+                                Color.Black.copy(alpha = 0.15f),
+                                Color.Black.copy(alpha = 0.65f)
                             )
                         )
                     )
             )
 
-            // Top badges: Series episode badge (left) & remaining time pill (right)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (episodeBadgeText != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(primaryColor.copy(alpha = 0.92f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = episodeBadgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
-                }
-
-                if (timeBadgeText != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color.Black.copy(alpha = 0.72f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = timeBadgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 10.sp
-                            ),
-                            color = Color.White
-                        )
-                    }
-                }
-            }
-
-            // Compact bottom-left play button above the progress bar
+            // Centered frosted play button
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 10.dp, bottom = 12.dp)
-                    .size(34.dp)
+                    .size(44.dp)
+                    .align(Alignment.Center)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.65f))
-                    .border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = "Resume",
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
+            // Season & Episode tag on poster
+            if (footerTag != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(1.dp, primaryColor.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = footerTag,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color.White
+                    )
+                }
+            }
+
+            // Flush progress bar at bottom of thumbnail
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .background(Color.White.copy(alpha = 0.25f))
+                    .height(3.5.dp)
+                    .background(Color.White.copy(alpha = 0.22f))
             ) {
                 Canvas(
                     modifier = Modifier
@@ -483,29 +457,74 @@ private fun ContinueWatchingCardItem(
             }
         }
 
-        Spacer(modifier = Modifier.height(7.dp))
+        // Attached Card Footer
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = movie.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
 
-        Text(
-            text = movie.title,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+                if (timeText != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = timeText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    )
+                }
+            }
 
-        Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-        Text(
-            text = episodeSubtitle,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            color = if (seasonNum != null && episodeNum != null) {
-                primaryColor.copy(alpha = 0.9f)
-            } else {
-                MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (footerTag != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(primaryColor.copy(alpha = 0.16f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = footerTag,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = primaryColor
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+
+                Text(
+                    text = footerDetail,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
     }
 }
 
