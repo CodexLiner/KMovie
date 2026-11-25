@@ -95,7 +95,7 @@ fun MovieSectionRow(
 fun ContinueWatchingSectionRow(
     title: String,
     movies: List<Movie>,
-    onMovieClick: (String) -> Unit,
+    onPlayClick: (movieId: String, title: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (movies.isEmpty()) return
@@ -115,7 +115,10 @@ fun ContinueWatchingSectionRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             items(movies, key = { it.id }) { movie ->
-                ContinueWatchingCardItem(movie = movie, onMovieClick = onMovieClick)
+                ContinueWatchingCardItem(
+                    movie = movie,
+                    onMovieClick = { onPlayClick(movie.id, movie.title) }
+                )
             }
         }
     }

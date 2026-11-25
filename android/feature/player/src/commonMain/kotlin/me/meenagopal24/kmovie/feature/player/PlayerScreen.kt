@@ -20,6 +20,7 @@ fun PlayerScreen(
     movieId: String,
     title: String = "",
     videoUrl: String = "",
+    startPositionMs: Long? = null,
     onBackClick: () -> Unit = {},
     onSignInClick: () -> Unit = {},
     viewModel: PlayerViewModel = koinViewModel()
@@ -28,7 +29,12 @@ fun PlayerScreen(
     val gestureController = rememberPlayerGestureController()
 
     LaunchedEffect(movieId, videoUrl) {
-        viewModel.initPlayer(movieId = movieId, title = title, videoUrl = videoUrl)
+        viewModel.initPlayer(
+            movieId = movieId,
+            title = title,
+            videoUrl = videoUrl,
+            startPositionMs = startPositionMs
+        )
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

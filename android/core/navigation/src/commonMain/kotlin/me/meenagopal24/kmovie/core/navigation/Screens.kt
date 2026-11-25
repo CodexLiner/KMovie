@@ -17,8 +17,9 @@ sealed class Screens {
     @Serializable
     data class Player(
         val movieId: String,
-        val title: String = "Severance S1 E02",
-        val videoUrl: String = ""
+        val title: String = "",
+        val videoUrl: String = "",
+        val startPositionMs: Long? = null
     ) : Screens()
 
     @Serializable

@@ -16,6 +16,7 @@ class PlayerNavigationGraph : KMovieNavigation {
                 movieId = args.movieId,
                 title = args.title,
                 videoUrl = args.videoUrl,
+                startPositionMs = args.startPositionMs,
                 onBackClick = { navController.popBackStack() },
                 onSignInClick = { navController.navigate(Screens.Login) }
             )

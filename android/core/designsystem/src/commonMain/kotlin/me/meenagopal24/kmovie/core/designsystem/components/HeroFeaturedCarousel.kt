@@ -53,6 +53,7 @@ import kotlin.time.Duration.Companion.seconds
 fun HeroFeaturedCarousel(
     movies: List<Movie>,
     onMovieClick: (String) -> Unit,
+    onPlayClick: (movieId: String, title: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     watchText: String = "Watch Movie",
     detailsText: String = "Details"
@@ -239,7 +240,7 @@ fun HeroFeaturedCarousel(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
-                                onClick = { onMovieClick(movie.id) },
+                                onClick = { onPlayClick(movie.id, movie.title) },
                                 shape = RoundedCornerShape(28.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,

@@ -42,9 +42,18 @@ class PlayerViewModel(
     private var sessionJob: Job? = null
     private var heartbeatJob: Job? = null
 
-    fun initPlayer(movieId: String, title: String, videoUrl: String) {
+    fun initPlayer(movieId: String, title: String, videoUrl: String, startPositionMs: Long? = null) {
         viewModelScope.launch {
             val user = sessionManager.getUser()
+
+            if (startPositionMs != null && startPositionMs > 0) {
+                _uiState.update {
+                    it.copy(
+                        currentPositionMs = startPositionMs,
+                        seekToPositionMs = startPositionMs
+                    )
+                }
+            }
 
             if (videoUrl.isNotBlank()) {
                 _uiState.update {
