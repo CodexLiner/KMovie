@@ -87,7 +87,9 @@ import me.meenagopal24.kmovie.resources.more
 import me.meenagopal24.kmovie.resources.more_like_this
 import me.meenagopal24.kmovie.resources.oops
 import me.meenagopal24.kmovie.resources.play_movie
+import me.meenagopal24.kmovie.resources.play_series
 import me.meenagopal24.kmovie.resources.qualities_label
+import me.meenagopal24.kmovie.resources.restart
 import me.meenagopal24.kmovie.resources.resume_playback
 import me.meenagopal24.kmovie.resources.retry
 import me.meenagopal24.kmovie.resources.share
@@ -209,7 +211,7 @@ fun MovieDetailsContent(
                 Spacer(modifier = Modifier.width(8.dp))
                 val playButtonText = when {
                     isResumable -> stringResource(Res.string.resume_playback)
-                    movie.isSeries || details.hasSeasons -> "Play Series"
+                    movie.isSeries || details.hasSeasons -> stringResource(Res.string.play_series)
                     else -> stringResource(Res.string.play_movie)
                 }
 
@@ -230,7 +232,7 @@ fun MovieDetailsContent(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Replay,
-                        contentDescription = "Restart",
+                        contentDescription = stringResource(Res.string.restart),
                         tint = Color.White,
                         modifier = Modifier.size(22.dp)
                     )
