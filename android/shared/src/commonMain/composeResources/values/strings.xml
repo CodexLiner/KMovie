@@ -152,4 +152,6 @@
     <string name="access_label">Availability</string>
     <string name="reset_filters">Reset</string>
     <string name="apply_filters">Apply</string>
+    <string name="membership_label">Membership</string>
+    <string name="standard_member">Standard</string>
 </resources>
