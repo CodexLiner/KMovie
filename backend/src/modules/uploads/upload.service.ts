@@ -15,6 +15,7 @@ export class UploadService {
     adminId: string,
     data: {
       movieId: string;
+      episodeId?: string;
       fileName: string;
       fileSizeBytes: number;
       mimeType: string;
@@ -29,14 +30,20 @@ export class UploadService {
       throw new NotFoundError('Movie not found');
     }
 
-    // 2. Prevent duplicate upload jobs for the same movie
-    const activeJobRes = await Database.query(
-      `SELECT id FROM upload_jobs 
-       WHERE movie_id = $1 AND status IN ($2, $3) AND expires_at > CURRENT_TIMESTAMP`,
-      [data.movieId, UploadJobStatus.INITIALIZED, UploadJobStatus.UPLOADING]
-    );
+    // 2. Prevent duplicate upload jobs for the same movie / episode
+    const activeJobRes = data.episodeId
+      ? await Database.query(
+          `SELECT id FROM upload_jobs
+           WHERE movie_id = $1 AND episode_id = $2 AND status IN ($3, $4) AND expires_at > CURRENT_TIMESTAMP`,
+          [data.movieId, data.episodeId, UploadJobStatus.INITIALIZED, UploadJobStatus.UPLOADING]
+        )
+      : await Database.query(
+          `SELECT id FROM upload_jobs 
+           WHERE movie_id = $1 AND episode_id IS NULL AND status IN ($2, $3) AND expires_at > CURRENT_TIMESTAMP`,
+          [data.movieId, UploadJobStatus.INITIALIZED, UploadJobStatus.UPLOADING]
+        );
     if (activeJobRes.rowCount && activeJobRes.rowCount > 0) {
-      throw new ConflictError('An active upload job is already in progress for this movie');
+      throw new ConflictError('An active upload job is already in progress for this target');
     }
 
     // 3. Create UploadJob
@@ -45,11 +52,12 @@ export class UploadService {
 
     const jobRes = await Database.query(
       `INSERT INTO upload_jobs 
-        (movie_id, admin_id, file_name, file_size_bytes, mime_type, total_parts, status, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        (movie_id, episode_id, admin_id, file_name, file_size_bytes, mime_type, total_parts, status, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         data.movieId,
+        data.episodeId || null,
         adminId,
         data.fileName,
         data.fileSizeBytes,
@@ -199,6 +207,14 @@ export class UploadService {
     );
 
     const videoFile = videoFileRes.rows[0];
+
+    // If this upload belongs to a specific episode, link video_file_id to that episode
+    if (job.episode_id) {
+      await Database.query(
+        `UPDATE episodes SET video_file_id = $1, status = 'LIVE' WHERE id = $2`,
+        [videoFile.id, job.episode_id]
+      );
+    }
 
     // Transition movie status to PROCESSING
     await Database.query(

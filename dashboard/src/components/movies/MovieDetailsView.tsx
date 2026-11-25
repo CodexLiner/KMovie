@@ -27,6 +27,7 @@ import { MoviePreviewModal } from './MoviePreviewModal';
 import { ReplaceVideoModal } from './ReplaceVideoModal';
 import { TMDBComparisonModal } from './TMDBComparisonModal';
 import { MovieEditDrawer } from './MovieEditDrawer';
+import { SeriesEpisodesManager } from './SeriesEpisodesManager';
 import { MovieDetailsSkeleton } from '../common/Skeleton';
 
 interface Props {
@@ -512,26 +513,38 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
             className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
           >
             <Edit className="h-3.5 w-3.5 text-slate-500" />
-            Edit Movie
+            {movie.content_type === 'SERIES' ? 'Edit Series' : 'Edit Movie'}
           </button>
 
-          <button
-            onClick={() => setIsPreviewOpen(true)}
-            disabled={!hasVideoRenditions}
-            title={hasVideoRenditions ? 'Preview secure HLS stream' : 'Upload and transcode video before previewing'}
-            className="flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-100 disabled:opacity-40 transition"
-          >
-            <Play className="h-3.5 w-3.5 fill-current" />
-            Preview
-          </button>
+          {movie.content_type === 'SERIES' ? (
+            <button
+              onClick={() => setActiveTab('video')}
+              className="flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-100 transition"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Episodes ({movie.seasons?.reduce((acc, s) => acc + (s.episodes?.length || 0), 0) || movie.total_episodes || 0})
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={() => setIsPreviewOpen(true)}
+                disabled={!hasVideoRenditions}
+                title={hasVideoRenditions ? 'Preview secure HLS stream' : 'Upload and transcode video before previewing'}
+                className="flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-100 disabled:opacity-40 transition"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                Preview
+              </button>
 
-          <button
-            onClick={() => setIsReplaceOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-          >
-            <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
-            Replace Video
-          </button>
+              <button
+                onClick={() => setIsReplaceOpen(true)}
+                className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+                Replace Video
+              </button>
+            </>
+          )}
 
           {movie.status === 'LIVE' ? (
             <button
@@ -559,7 +572,13 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
         {[
           { id: 'overview', label: '1. Overview' },
           { id: 'metadata', label: '2. Metadata' },
-          { id: 'video', label: `3. Video & Media (${movie.renditions?.length || 0})` },
+          {
+            id: 'video',
+            label:
+              movie.content_type === 'SERIES'
+                ? `3. Seasons & Episodes (${movie.seasons?.reduce((acc, s) => acc + (s.episodes?.length || 0), 0) || 0})`
+                : `3. Video & Media (${movie.renditions?.length || 0})`,
+          },
           { id: 'subtitles', label: `4. Subtitles (${movie.subtitles?.length || 0})` },
           { id: 'audio', label: `5. Audio Tracks (${movie.audioTracks?.length || 0})` },
           { id: 'publishing', label: '6. Publishing' },
@@ -601,6 +620,11 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
                 ))}
               </div>
             </div>
+
+            {/* Series Seasons & Episodes Manager */}
+            {movie.content_type === 'SERIES' && (
+              <SeriesEpisodesManager movie={movie} onUpdated={fetchMovie} />
+            )}
 
             {/* Cast & Director */}
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
@@ -875,8 +899,12 @@ export const MovieDetailsView: React.FC<Props> = ({ movieId, onBack, onNavigateT
         </div>
       )}
 
-      {/* Tab 3: Video & Media */}
-      {activeTab === 'video' && (
+      {/* Tab 3: Video & Media (Movie) OR Seasons & Episodes (Series) */}
+      {activeTab === 'video' && movie.content_type === 'SERIES' && (
+        <SeriesEpisodesManager movie={movie} onUpdated={fetchMovie} />
+      )}
+
+      {activeTab === 'video' && movie.content_type !== 'SERIES' && (
         <div className="space-y-6">
           {/* Master Video Information */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">

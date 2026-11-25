@@ -303,6 +303,63 @@ movieRouter.patch(
   }
 );
 
+// Series Seasons & Episodes CRUD
+movieRouter.post(
+  '/admin/:id/seasons',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const season = await MovieService.createSeason(req.params.id, req.body);
+      return ResponseUtil.success(res, season, 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+movieRouter.post(
+  '/admin/:id/seasons/:seasonId/episodes',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const ep = await MovieService.createEpisode(req.params.id, req.params.seasonId, req.body);
+      return ResponseUtil.success(res, ep, 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+movieRouter.patch(
+  '/admin/:id/episodes/:episodeId',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const ep = await MovieService.updateEpisode(req.params.id, req.params.episodeId, req.body);
+      return ResponseUtil.success(res, ep, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+movieRouter.delete(
+  '/admin/:id/episodes/:episodeId',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await MovieService.deleteEpisode(req.params.id, req.params.episodeId);
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 // Duplicate Movie Metadata
 movieRouter.post(
   '/admin/:id/duplicate',

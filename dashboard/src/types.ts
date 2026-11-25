@@ -58,6 +58,8 @@ export interface Episode {
   title: string;
   overview?: string;
   runtime_minutes?: number;
+  still_storage_key?: string;
+  video_file_id?: string | null;
   air_date?: string;
   status: string;
 }

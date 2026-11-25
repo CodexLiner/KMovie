@@ -269,7 +269,7 @@ export class ApiClient {
   }
 
   // Uploads
-  static async initiateUpload(data: { movieId: string; fileName: string; fileSizeBytes: number; totalParts: number }) {
+  static async initiateUpload(data: { movieId: string; episodeId?: string; fileName: string; fileSizeBytes: number; totalParts: number }) {
     return this.request<any>('/admin/uploads/initiate', {
       method: 'POST',
       body: JSON.stringify(data),
@@ -396,6 +396,42 @@ export class ApiClient {
   static async setDefaultAudioTrack(movieId: string, audioId: string) {
     return this.request<any>(`/movies/admin/${movieId}/audio/${audioId}/default`, {
       method: 'PATCH',
+    });
+  }
+
+  // Series Seasons & Episodes
+  static async createSeason(seriesId: string, data: { seasonNumber: number; title?: string; overview?: string }) {
+    return this.request<any>(`/movies/admin/${seriesId}/seasons`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async createEpisode(
+    seriesId: string,
+    seasonId: string,
+    data: { episodeNumber: number; title: string; overview?: string; runtimeMinutes?: number; stillStorageKey?: string; status?: string }
+  ) {
+    return this.request<any>(`/movies/admin/${seriesId}/seasons/${seasonId}/episodes`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async updateEpisode(
+    seriesId: string,
+    episodeId: string,
+    data: { episodeNumber?: number; title?: string; overview?: string | null; runtimeMinutes?: number | null; stillStorageKey?: string | null; status?: string }
+  ) {
+    return this.request<any>(`/movies/admin/${seriesId}/episodes/${episodeId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async deleteEpisode(seriesId: string, episodeId: string) {
+    return this.request<any>(`/movies/admin/${seriesId}/episodes/${episodeId}`, {
+      method: 'DELETE',
     });
   }
 

@@ -189,10 +189,13 @@ export class MovieService {
           COALESCE((
             SELECT json_agg(json_build_object(
               'id', e.id,
+              'season_id', e.season_id,
               'episode_number', e.episode_number,
               'title', e.title,
               'overview', e.overview,
               'runtime_minutes', e.runtime_minutes,
+              'still_storage_key', e.still_storage_key,
+              'video_file_id', e.video_file_id,
               'air_date', e.air_date,
               'status', e.status
             ) ORDER BY e.episode_number ASC)
@@ -674,5 +677,137 @@ export class MovieService {
     } finally {
       client.release();
     }
+  }
+
+  // ==================== SERIES SEASONS & EPISODES CRUD ====================
+
+  static async createSeason(
+    seriesId: string,
+    data: { seasonNumber: number; title?: string; overview?: string; airDate?: string }
+  ) {
+    const res = await Database.query(
+      `INSERT INTO seasons (series_id, season_number, title, overview, air_date)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [
+        seriesId,
+        data.seasonNumber,
+        data.title || `Season ${data.seasonNumber}`,
+        data.overview || null,
+        data.airDate ? new Date(data.airDate) : null,
+      ]
+    );
+    await Database.query(
+      `UPDATE movies SET total_seasons = (SELECT COUNT(*) FROM seasons WHERE series_id = $1) WHERE id = $1`,
+      [seriesId]
+    );
+    return res.rows[0];
+  }
+
+  static async createEpisode(
+    seriesId: string,
+    seasonId: string,
+    data: {
+      episodeNumber: number;
+      title: string;
+      overview?: string;
+      runtimeMinutes?: number;
+      stillStorageKey?: string;
+      airDate?: string;
+      status?: string;
+    }
+  ) {
+    const res = await Database.query(
+      `INSERT INTO episodes (series_id, season_id, episode_number, title, overview, runtime_minutes, still_storage_key, air_date, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING *`,
+      [
+        seriesId,
+        seasonId,
+        data.episodeNumber,
+        data.title,
+        data.overview || null,
+        data.runtimeMinutes ?? null,
+        data.stillStorageKey || null,
+        data.airDate ? new Date(data.airDate) : null,
+        data.status || 'DRAFT',
+      ]
+    );
+    await this.syncSeriesCounts(seriesId, seasonId);
+    return res.rows[0];
+  }
+
+  static async updateEpisode(
+    seriesId: string,
+    episodeId: string,
+    data: {
+      episodeNumber?: number;
+      title?: string;
+      overview?: string | null;
+      runtimeMinutes?: number | null;
+      stillStorageKey?: string | null;
+      airDate?: string | null;
+      status?: string;
+    }
+  ) {
+    const existingRes = await Database.query(
+      `SELECT * FROM episodes WHERE id = $1 AND series_id = $2`,
+      [episodeId, seriesId]
+    );
+    if (!existingRes.rowCount) {
+      throw new NotFoundError('Episode not found');
+    }
+    const cur = existingRes.rows[0];
+
+    const res = await Database.query(
+      `UPDATE episodes
+       SET episode_number = $1,
+           title = $2,
+           overview = $3,
+           runtime_minutes = $4,
+           still_storage_key = $5,
+           air_date = $6,
+           status = $7
+       WHERE id = $8 AND series_id = $9
+       RETURNING *`,
+      [
+        data.episodeNumber ?? cur.episode_number,
+        data.title ?? cur.title,
+        data.overview !== undefined ? data.overview : cur.overview,
+        data.runtimeMinutes !== undefined ? data.runtimeMinutes : cur.runtime_minutes,
+        data.stillStorageKey !== undefined ? data.stillStorageKey : cur.still_storage_key,
+        data.airDate !== undefined ? (data.airDate ? new Date(data.airDate) : null) : cur.air_date,
+        data.status ?? cur.status,
+        episodeId,
+        seriesId,
+      ]
+    );
+    return res.rows[0];
+  }
+
+  static async deleteEpisode(seriesId: string, episodeId: string) {
+    const res = await Database.query(
+      `DELETE FROM episodes WHERE id = $1 AND series_id = $2 RETURNING season_id`,
+      [episodeId, seriesId]
+    );
+    if (!res.rowCount) {
+      throw new NotFoundError('Episode not found');
+    }
+    await this.syncSeriesCounts(seriesId, res.rows[0].season_id);
+    return { message: 'Episode deleted successfully' };
+  }
+
+  private static async syncSeriesCounts(seriesId: string, seasonId: string) {
+    await Database.query(
+      `UPDATE seasons SET episode_count = (SELECT COUNT(*) FROM episodes WHERE season_id = $1) WHERE id = $1`,
+      [seasonId]
+    );
+    await Database.query(
+      `UPDATE movies
+       SET total_seasons = (SELECT COUNT(*) FROM seasons WHERE series_id = $1),
+           total_episodes = (SELECT COUNT(*) FROM episodes WHERE series_id = $1)
+       WHERE id = $1`,
+      [seriesId]
+    );
   }
 }

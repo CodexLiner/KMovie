@@ -14,11 +14,26 @@ import {
 
 interface Props {
   movie: Movie;
+  episode?: { id: string; episode_number: number; title: string } | null;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export const ReplaceVideoModal: React.FC<Props> = ({ movie, onClose, onSuccess }) => {
+export const ReplaceVideoModal: React.FC<Props> = ({ movie, episode, onClose, onSuccess }) => {
+  const isSeries = movie.content_type === 'SERIES';
+  const allEpisodes = (movie.seasons || []).flatMap((s) =>
+    (s.episodes || []).map((ep) => ({
+      ...ep,
+      seasonNumber: s.season_number,
+    }))
+  );
+
+  const [selectedEpisodeId, setSelectedEpisodeId] = useState<string>(
+    episode?.id || (isSeries ? allEpisodes[0]?.id || '' : '')
+  );
+  const activeEpisode =
+    episode || allEpisodes.find((e) => e.id === selectedEpisodeId) || null;
+
   const [step, setStep] = useState<number>(1); // 1 = select & inspect, 2 = confirm, 3 = upload & process
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileDetails, setFileDetails] = useState<{
@@ -69,6 +84,7 @@ export const ReplaceVideoModal: React.FC<Props> = ({ movie, onClose, onSuccess }
 
       const initRes = await ApiClient.initiateUpload({
         movieId: movie.id,
+        episodeId: activeEpisode?.id,
         fileName: fileDetails.name,
         fileSizeBytes: fileDetails.sizeBytes,
         totalParts,
@@ -138,7 +154,9 @@ export const ReplaceVideoModal: React.FC<Props> = ({ movie, onClose, onSuccess }
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-900">
-                Replace Video Master: {movie.title}
+                {activeEpisode
+                  ? `Upload Episode Video: ${movie.title} — E${String(activeEpisode.episode_number).padStart(2, '0')} (${activeEpisode.title})`
+                  : `Replace Video Master: ${movie.title}`}
               </h3>
               <p className="text-xs text-slate-500">
                 Upload a higher quality or revised video master with zero-downtime atomic activation.
@@ -164,6 +182,32 @@ export const ReplaceVideoModal: React.FC<Props> = ({ movie, onClose, onSuccess }
 
           {step === 1 && (
             <div className="space-y-6">
+              {/* Series Episode Selector (when opened from top Replace Video on a Web Series) */}
+              {isSeries && !episode && (
+                <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-4 space-y-2">
+                  <label className="block text-xs font-bold text-purple-900">
+                    Target Episode (Web Series)
+                  </label>
+                  {allEpisodes.length > 0 ? (
+                    <select
+                      value={selectedEpisodeId}
+                      onChange={(e) => setSelectedEpisodeId(e.target.value)}
+                      className="w-full rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-purple-500 focus:outline-none"
+                    >
+                      {allEpisodes.map((ep) => (
+                        <option key={ep.id} value={ep.id}>
+                          S{String(ep.seasonNumber).padStart(2, '0')} E{String(ep.episode_number).padStart(2, '0')} — {ep.title}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="text-xs text-amber-700">
+                      No episodes found for this series. Please add a season and episode in the Seasons & Episodes Manager first.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Step 2: Current Video Information */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-1.5">
