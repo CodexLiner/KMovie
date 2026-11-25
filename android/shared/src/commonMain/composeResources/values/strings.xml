@@ -135,7 +135,7 @@
     <string name="please_enter_name">Please enter your full name</string>
     <string name="password_min_length">Password must be at least 8 characters</string>
     <string name="already_have_account">Already have an account? Sign In</string>
-    <string name="dont_have_account">Don\'t have an account? Sign Up</string>
+    <string name="dont_have_account">Don't have an account? Sign Up</string>
     <string name="account_created">Account created successfully!</string>
     <string name="registration_failed">Registration failed</string>
     <string name="edit_profile">Edit Profile</string>
