@@ -1,7 +1,7 @@
 package me.meenagopal24.kmovie.feature.home.feed
 
 import androidx.compose.runtime.Immutable
-import me.meenagopal24.kmovie.domain.movie.models.AppConfigData
+import me.meenagopal24.kmovie.domain.config.models.AppConfigData
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 
 /**
