@@ -2,11 +2,13 @@ package me.meenagopal24.kmovie.data.movie
 
 import kotlinx.coroutines.flow.Flow
 import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.domain.movie.models.GenreMoviesData
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.MovieLikeStatusData
+import me.meenagopal24.kmovie.domain.movie.models.PersonDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackStopRequest
@@ -53,6 +55,30 @@ class MovieRepositoryImpl(
 
     override fun getWatchlist(page: Int, limit: Int): Flow<ResponseResult<List<Movie>>> {
         return remoteDataSource.fetchWatchlist(page, limit)
+    }
+
+    override fun getPersonDetails(personId: String, page: Int, limit: Int): Flow<ResponseResult<PersonDetailsData>> {
+        return remoteDataSource.fetchPersonDetails(personId, page, limit)
+    }
+
+    override fun getGenreMovies(genreId: String, page: Int, limit: Int): Flow<ResponseResult<GenreMoviesData>> {
+        return remoteDataSource.fetchGenreMovies(genreId, page, limit)
+    }
+
+    override fun getWatchHistory(page: Int, limit: Int): Flow<ResponseResult<List<Movie>>> {
+        return remoteDataSource.fetchWatchHistory(page, limit)
+    }
+
+    override fun removeFromWatchHistory(movieId: String): Flow<ResponseResult<Unit>> {
+        return remoteDataSource.removeFromWatchHistory(movieId)
+    }
+
+    override fun clearWatchHistory(): Flow<ResponseResult<Unit>> {
+        return remoteDataSource.clearWatchHistory()
+    }
+
+    override fun removeFromContinueWatching(movieId: String): Flow<ResponseResult<Unit>> {
+        return remoteDataSource.removeFromContinueWatching(movieId)
     }
 
     override fun getMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>> {

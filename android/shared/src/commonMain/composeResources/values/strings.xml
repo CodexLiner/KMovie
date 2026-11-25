@@ -154,4 +154,16 @@
     <string name="apply_filters">Apply</string>
     <string name="membership_label">Membership</string>
     <string name="standard_member">Standard</string>
+    <string name="acting_credits">Acting</string>
+    <string name="directing_credits">Directing</string>
+    <string name="credits_count">%1$d Credits</string>
+    <string name="no_credits_found">No titles found</string>
+    <string name="watch_history_title">Watch History</string>
+    <string name="clear_all">Clear All</string>
+    <string name="watch_history_empty_title">No watch history yet</string>
+    <string name="watch_history_empty_subtitle">Titles you watch will appear here.</string>
+    <string name="remove_from_continue_watching">Remove from Continue Watching</string>
+    <string name="removed_from_continue_watching">Removed from Continue Watching</string>
+    <string name="history_cleared">Watch history cleared</string>
+    <string name="no_movies_in_genre">No titles found in this genre</string>
 </resources>

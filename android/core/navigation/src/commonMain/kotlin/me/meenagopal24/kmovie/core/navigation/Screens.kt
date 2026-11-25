@@ -33,6 +33,21 @@ sealed class Screens {
     ) : Screens()
 
     @Serializable
+    data class PersonDetails(
+        val personId: String,
+        val name: String = ""
+    ) : Screens()
+
+    @Serializable
+    data class GenreBrowse(
+        val genreId: String,
+        val title: String
+    ) : Screens()
+
+    @Serializable
+    data object WatchHistory : Screens()
+
+    @Serializable
     data class Player(
         val movieId: String,
         val episodeId: String? = null,

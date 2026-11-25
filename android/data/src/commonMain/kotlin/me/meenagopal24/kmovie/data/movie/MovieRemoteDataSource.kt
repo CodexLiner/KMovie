@@ -11,11 +11,13 @@ import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.common.utils.device.DeviceManager
 import me.meenagopal24.kmovie.core.network.utils.executeNetworkCall
 import me.meenagopal24.kmovie.domain.movie.models.CreatePlaybackSessionRequest
+import me.meenagopal24.kmovie.domain.movie.models.GenreMoviesData
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.MovieLikeStatusData
+import me.meenagopal24.kmovie.domain.movie.models.PersonDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackStopRequest
@@ -39,6 +41,12 @@ interface MovieRemoteDataSource {
     fun getSearchSuggestions(query: String): Flow<ResponseResult<SearchSuggestionsData>>
     fun getSearchFilters(): Flow<ResponseResult<SearchFiltersData>>
     fun fetchWatchlist(page: Int = 1, limit: Int = 20): Flow<ResponseResult<List<Movie>>>
+    fun fetchPersonDetails(personId: String, page: Int = 1, limit: Int = 20): Flow<ResponseResult<PersonDetailsData>>
+    fun fetchGenreMovies(genreId: String, page: Int = 1, limit: Int = 20): Flow<ResponseResult<GenreMoviesData>>
+    fun fetchWatchHistory(page: Int = 1, limit: Int = 20): Flow<ResponseResult<List<Movie>>>
+    fun removeFromWatchHistory(movieId: String): Flow<ResponseResult<Unit>>
+    fun clearWatchHistory(): Flow<ResponseResult<Unit>>
+    fun removeFromContinueWatching(movieId: String): Flow<ResponseResult<Unit>>
     fun fetchMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
     fun createPlaybackSession(movieId: String, episodeId: String? = null): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>
@@ -153,5 +161,38 @@ class MovieRemoteDataSourceImpl(
             parameter("page", page)
             parameter("limit", limit)
         }
+    }
+
+    override fun fetchPersonDetails(personId: String, page: Int, limit: Int): Flow<ResponseResult<PersonDetailsData>> = executeNetworkCall {
+        httpClient.get("people/$personId") {
+            parameter("page", page)
+            parameter("limit", limit)
+        }
+    }
+
+    override fun fetchGenreMovies(genreId: String, page: Int, limit: Int): Flow<ResponseResult<GenreMoviesData>> = executeNetworkCall {
+        httpClient.get("genres/$genreId/movies") {
+            parameter("page", page)
+            parameter("limit", limit)
+        }
+    }
+
+    override fun fetchWatchHistory(page: Int, limit: Int): Flow<ResponseResult<List<Movie>>> = executeNetworkCall {
+        httpClient.get("users/me/watch-history") {
+            parameter("page", page)
+            parameter("limit", limit)
+        }
+    }
+
+    override fun removeFromWatchHistory(movieId: String): Flow<ResponseResult<Unit>> = executeNetworkCall {
+        httpClient.delete("users/me/watch-history/$movieId")
+    }
+
+    override fun clearWatchHistory(): Flow<ResponseResult<Unit>> = executeNetworkCall {
+        httpClient.delete("users/me/watch-history")
+    }
+
+    override fun removeFromContinueWatching(movieId: String): Flow<ResponseResult<Unit>> = executeNetworkCall {
+        httpClient.delete("users/me/continue-watching/$movieId")
     }
 }
