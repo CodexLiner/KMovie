@@ -36,7 +36,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ima.ImaAdsLoader
-import androidx.media3.exoplayer.mediacodec.DefaultMediaCodecAdapterFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -77,9 +76,6 @@ actual fun VideoPlayerSurface(
     }
 
     val exoPlayer = remember(applicationContext, imaAdsLoader) {
-        val mediaCodecAdapterFactory = DefaultMediaCodecAdapterFactory(applicationContext).apply {
-            forceDisableAsynchronous()
-        }
         val renderersFactory = DefaultRenderersFactory(applicationContext).apply {
             setEnableDecoderFallback(true)
         }
@@ -208,7 +204,11 @@ actual fun VideoPlayerSurface(
         if (videoUrl.isNotBlank()) {
             val currentUri = exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString()
             if (currentUri != videoUrl || exoPlayer.playbackState == Player.STATE_IDLE) {
-                val mediaItemBuilder = if (videoUrl.contains(".m3u8", ignoreCase = true)) {
+                val isHls = videoUrl.contains(".m3u8", ignoreCase = true) ||
+                        videoUrl.contains("format=m3u8", ignoreCase = true) ||
+                        videoUrl.contains("type=hls", ignoreCase = true)
+
+                val mediaItemBuilder = if (isHls) {
                     MediaItem.Builder()
                         .setUri(videoUrl)
                         .setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -276,9 +276,10 @@ actual fun VideoPlayerSurface(
 
     LaunchedEffect(selectedAudioTrack) {
         if (selectedAudioTrack.isNotBlank()) {
+            val langCode = selectedAudioTrack.split(" ", "-", "[").firstOrNull()?.lowercase() ?: selectedAudioTrack.lowercase()
             exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
                 .buildUpon()
-                .setPreferredAudioLanguage(selectedAudioTrack.lowercase())
+                .setPreferredAudioLanguage(langCode)
                 .build()
         }
     }

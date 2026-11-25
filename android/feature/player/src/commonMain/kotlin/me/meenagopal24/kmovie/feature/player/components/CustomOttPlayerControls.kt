@@ -143,7 +143,7 @@ fun CustomOttPlayerControls(
                             volumeLevel = (volumeLevel + 0.05f).coerceIn(0.0f, 1.0f)
                             showVolumeOverlay = true
                             onVolumeChange(volumeLevel)
-                            true
+                            false
                         }
                         Key.VolumeDown -> {
                             showBrightnessOverlay = false
@@ -151,7 +151,7 @@ fun CustomOttPlayerControls(
                             volumeLevel = (volumeLevel - 0.05f).coerceIn(0.0f, 1.0f)
                             showVolumeOverlay = true
                             onVolumeChange(volumeLevel)
-                            true
+                            false
                         }
                         else -> false
                     }

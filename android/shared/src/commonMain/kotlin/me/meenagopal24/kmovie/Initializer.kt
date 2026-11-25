@@ -7,7 +7,7 @@ import me.meenagopal24.kmovie.core.network.utils.mapHttpError
 import me.meenagopal24.kmovie.domain.store.SessionManager
 
 object Initializer {
-    private const val BASE_URL = "https://c003-2409-40c4-48-260f-7100-f80c-d3a1-d702.ngrok-free.app/api/v1"
+    private const val BASE_URL = "https://dbd0-2409-40c4-48-260f-ac5d-302-11a3-6b9e.ngrok-free.app/api/v1"
 
     fun initNetwork(sessionManager: SessionManager) {
         NetworkClientConfig.baseUrl = BASE_URL

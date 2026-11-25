@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.common.utils.ResponseResult
@@ -40,10 +41,6 @@ class PlayerViewModel(
     private var fetchJob: Job? = null
     private var sessionJob: Job? = null
     private var heartbeatJob: Job? = null
-
-    init {
-        startAutoHideTimer()
-    }
 
     fun initPlayer(movieId: String, title: String, videoUrl: String) {
         viewModelScope.launch {
@@ -174,18 +171,20 @@ class PlayerViewModel(
     private fun startHeartbeatLoop(sessionToken: String) {
         heartbeatJob?.cancel()
         heartbeatJob = viewModelScope.launch {
-            while (true) {
+            while (isActive) {
                 delay(15_000L.milliseconds)
                 val currentState = _uiState.value
                 if (currentState.isPlaying && !currentState.isBuffering && !currentState.isAdPlaying && sessionToken.isNotBlank()) {
                     val currentPosSeconds = currentState.currentPositionMs / 1000
-                    sendPlaybackHeartbeatUseCase(
-                        PlaybackHeartbeatRequest(
-                            sessionToken = sessionToken,
-                            currentPositionSeconds = currentPosSeconds,
-                            durationDeltaSeconds = 15
-                        )
-                    ).collect {}
+                    try {
+                        sendPlaybackHeartbeatUseCase(
+                            PlaybackHeartbeatRequest(
+                                sessionToken = sessionToken,
+                                currentPositionSeconds = currentPosSeconds,
+                                durationDeltaSeconds = 15
+                            )
+                        ).collect {}
+                    } catch (_: Exception) {}
                 }
             }
         }
@@ -251,7 +250,7 @@ class PlayerViewModel(
         when (event) {
             PlayerUiEvent.Retry -> {
                 val state = _uiState.value
-                initPlayer(movieId = state.movieId, title = state.title, videoUrl = "")
+                initPlayer(movieId = state.movieId, title = state.title, videoUrl = state.videoUrl)
             }
 
             PlayerUiEvent.OnSignInClick -> {
@@ -401,10 +400,12 @@ class PlayerViewModel(
             is PlayerUiEvent.UpdateProgress -> {
                 _uiState.update {
                     if (!it.isBuffering && !it.isAdPlaying) {
-                        it.copy(
-                            currentPositionMs = event.currentMs,
-                            totalDurationMs = event.totalMs
-                        )
+                        if (kotlin.math.abs(it.currentPositionMs - event.currentMs) >= 200L || it.totalDurationMs != event.totalMs) {
+                            it.copy(
+                                currentPositionMs = event.currentMs,
+                                totalDurationMs = event.totalMs
+                            )
+                        } else it
                     } else {
                         it.copy(totalDurationMs = event.totalMs)
                     }
@@ -432,7 +433,8 @@ class PlayerViewModel(
     }
 
     private fun resetAutoHideTimer() {
-        if (_uiState.value.showControls) {
+        autoHideJob?.cancel()
+        if (_uiState.value.showControls && _uiState.value.isPlaying && _uiState.value.activeSheet == null) {
             startAutoHideTimer()
         }
     }
