@@ -37,14 +37,12 @@ class PlayerViewModel(
     val uiEffect: Flow<PlayerUiEffect> = _uiEffect.receiveAsFlow()
 
     private var autoHideJob: Job? = null
-    private var progressJob: Job? = null
     private var fetchJob: Job? = null
     private var sessionJob: Job? = null
     private var heartbeatJob: Job? = null
 
     init {
         startAutoHideTimer()
-        startProgressSimulation()
     }
 
     fun initPlayer(movieId: String, title: String, videoUrl: String) {
@@ -122,10 +120,12 @@ class PlayerViewModel(
                             _uiState.update {
                                 it.copy(
                                     isLoading = false,
+                                    isBuffering = true,
                                     sessionToken = session.sessionToken,
                                     videoUrl = resolvedUrl,
                                     title = session.title.ifEmpty { it.title },
                                     currentPositionMs = if (startPosMs > 0) startPosMs else it.currentPositionMs,
+                                    seekToPositionMs = if (startPosMs > 0) startPosMs else null,
                                     errorMessage = null,
                                     isAuthRequired = false
                                 )
@@ -175,13 +175,13 @@ class PlayerViewModel(
             while (true) {
                 delay(15_000L.milliseconds)
                 val currentState = _uiState.value
-                if (currentState.isPlaying && sessionToken.isNotBlank()) {
+                if (currentState.isPlaying && !currentState.isBuffering && sessionToken.isNotBlank()) {
                     val currentPosSeconds = currentState.currentPositionMs / 1000
                     sendPlaybackHeartbeatUseCase(
                         PlaybackHeartbeatRequest(
                             sessionToken = sessionToken,
                             currentPositionSeconds = currentPosSeconds,
-                            durationDeltaSeconds = 30
+                            durationDeltaSeconds = 15
                         )
                     ).collect {}
                 }
@@ -397,12 +397,15 @@ class PlayerViewModel(
             }
 
             is PlayerUiEvent.UpdateProgress -> {
-                progressJob?.cancel()
                 _uiState.update {
-                    it.copy(
-                        currentPositionMs = event.currentMs,
-                        totalDurationMs = event.totalMs
-                    )
+                    if (!it.isBuffering) {
+                        it.copy(
+                            currentPositionMs = event.currentMs,
+                            totalDurationMs = event.totalMs
+                        )
+                    } else {
+                        it.copy(totalDurationMs = event.totalMs)
+                    }
                 }
             }
 
@@ -425,21 +428,6 @@ class PlayerViewModel(
     private fun resetAutoHideTimer() {
         if (_uiState.value.showControls) {
             startAutoHideTimer()
-        }
-    }
-
-    private fun startProgressSimulation() {
-        progressJob?.cancel()
-        progressJob = viewModelScope.launch {
-            while (true) {
-                delay(1000.milliseconds)
-                if (_uiState.value.isPlaying && _uiState.value.totalDurationMs > 0) {
-                    _uiState.update {
-                        val nextPos = (it.currentPositionMs + 1000L).coerceAtMost(it.totalDurationMs)
-                        it.copy(currentPositionMs = nextPos)
-                    }
-                }
-            }
         }
     }
 }

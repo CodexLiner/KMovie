@@ -99,7 +99,8 @@ actual fun VideoPlayerSurface(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                onBufferingChanged?.invoke(playbackState == Player.STATE_BUFFERING)
+                val isBuffering = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
+                onBufferingChanged?.invoke(isBuffering)
                 if (playbackState == Player.STATE_READY && exoPlayer.duration > 0) {
                     onProgressUpdate?.invoke(exoPlayer.currentPosition, exoPlayer.duration)
                 }
@@ -148,6 +149,10 @@ actual fun VideoPlayerSurface(
                     MediaItem.fromUri(videoUrl)
                 }
                 exoPlayer.setMediaItem(mediaItem)
+                val initialPos = seekToPositionMs ?: currentPositionMs
+                if (initialPos > 0) {
+                    exoPlayer.seekTo(initialPos)
+                }
                 exoPlayer.prepare()
                 exoPlayer.playWhenReady = isPlaying
             }
