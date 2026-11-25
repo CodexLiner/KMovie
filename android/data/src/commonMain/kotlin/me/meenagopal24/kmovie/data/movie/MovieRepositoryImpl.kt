@@ -3,6 +3,7 @@ package me.meenagopal24.kmovie.data.movie
 import kotlinx.coroutines.flow.Flow
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
+import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
@@ -16,6 +17,10 @@ class MovieRepositoryImpl(
 
     override fun getHomeFeed(): Flow<ResponseResult<HomeData>> {
         return remoteDataSource.fetchHomeData()
+    }
+
+    override fun getSectionItems(sectionId: String, page: Int, limit: Int): Flow<ResponseResult<HomeSection>> {
+        return remoteDataSource.fetchSectionItems(sectionId, page, limit)
     }
 
     override fun getMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>> {

@@ -63,6 +63,11 @@ class HomeViewModel(
                     )
                 }
             }
+            is HomeUiEvent.OnSeeAllClick -> {
+                viewModelScope.launch {
+                    _uiEffect.send(HomeUiEffect.NavigateToSeeAll(event.sectionId, event.title))
+                }
+            }
         }
     }
 

@@ -57,6 +57,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun HomeScreen(
     onMovieClick: (String) -> Unit = {},
     onPlayClick: (movieId: String, title: String, startPositionMs: Long?) -> Unit = { _, _, _ -> },
+    onSeeAllClick: (sectionId: String, title: String) -> Unit = { _, _ -> },
     onProfileClick: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
@@ -67,6 +68,7 @@ fun HomeScreen(
             when (effect) {
                 is HomeUiEffect.NavigateToMovieDetails -> onMovieClick(effect.movieId)
                 is HomeUiEffect.NavigateToPlayer -> onPlayClick(effect.movieId, effect.title, effect.startPositionMs)
+                is HomeUiEffect.NavigateToSeeAll -> onSeeAllClick(effect.sectionId, effect.title)
                 is HomeUiEffect.ShowToast -> {}
             }
         }
@@ -200,7 +202,10 @@ fun HomeScreenContent(
                                         movies = section.items,
                                         onMovieClick = { movieId ->
                                             onEvent(HomeUiEvent.OnMovieClick(movieId))
-                                        }
+                                        },
+                                        onSeeAllClick = if (section.id.isNotBlank()) {
+                                            { onEvent(HomeUiEvent.OnSeeAllClick(section.id, section.title)) }
+                                        } else null
                                     )
                                 }
                             }

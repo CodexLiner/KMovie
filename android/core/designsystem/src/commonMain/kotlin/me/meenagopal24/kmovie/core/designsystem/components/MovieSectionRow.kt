@@ -52,7 +52,8 @@ fun MovieSectionRow(
     movies: List<Movie>,
     onMovieClick: (String) -> Unit,
     modifier: Modifier = Modifier,
-    seeAllText: String = "See All"
+    seeAllText: String = "See All",
+    onSeeAllClick: (() -> Unit)? = null
 ) {
     if (movies.isEmpty()) return
 
@@ -69,12 +70,14 @@ fun MovieSectionRow(
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground
             )
-            TextButton(onClick = { }) {
-                Text(
-                    text = seeAllText,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary
-                )
+            if (onSeeAllClick != null) {
+                TextButton(onClick = onSeeAllClick) {
+                    Text(
+                        text = seeAllText,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
 
@@ -424,14 +427,15 @@ private fun ContinueWatchingCardItem(
 }
 
 @Composable
-private fun MovieCardItem(
+fun MovieCardItem(
     movie: Movie,
-    onMovieClick: (String) -> Unit
+    onMovieClick: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val posterUrl = movie.fullPosterUrl(NetworkClientConfig.baseUrl)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .width(125.dp)
             .clickable { onMovieClick(movie.id) }
     ) {

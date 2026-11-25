@@ -3,6 +3,7 @@ package me.meenagopal24.kmovie.data.movie
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +12,7 @@ import me.meenagopal24.kmovie.common.utils.device.DeviceManager
 import me.meenagopal24.kmovie.core.network.utils.executeNetworkCall
 import me.meenagopal24.kmovie.domain.movie.models.CreatePlaybackSessionRequest
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
+import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
@@ -19,6 +21,7 @@ import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 
 interface MovieRemoteDataSource {
     fun fetchHomeData(): Flow<ResponseResult<HomeData>>
+    fun fetchSectionItems(sectionId: String, page: Int, limit: Int): Flow<ResponseResult<HomeSection>>
     fun fetchMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
     fun createPlaybackSession(movieId: String, episodeId: String? = null): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>
@@ -34,6 +37,13 @@ class MovieRemoteDataSourceImpl(
 
     override fun fetchHomeData(): Flow<ResponseResult<HomeData>> = executeNetworkCall {
         httpClient.get("home")
+    }
+
+    override fun fetchSectionItems(sectionId: String, page: Int, limit: Int): Flow<ResponseResult<HomeSection>> = executeNetworkCall {
+        httpClient.get("home/sections/$sectionId/items") {
+            parameter("page", page)
+            parameter("limit", limit)
+        }
     }
 
     override fun fetchMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>> = executeNetworkCall {
