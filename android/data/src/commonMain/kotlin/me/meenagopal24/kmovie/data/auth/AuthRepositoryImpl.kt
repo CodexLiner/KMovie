@@ -3,6 +3,7 @@ package me.meenagopal24.kmovie.data.auth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
 import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.common.utils.device.DeviceManager
 import me.meenagopal24.kmovie.domain.auth.models.LoginData
 import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
 import me.meenagopal24.kmovie.domain.auth.models.ProfileData
@@ -48,7 +49,10 @@ class AuthRepositoryImpl(
         }
 
         var success = false
-        val request = RefreshTokenRequest(refreshToken = user.refreshToken)
+        val request = RefreshTokenRequest(
+            refreshToken = user.refreshToken,
+            deviceId = DeviceManager.getDeviceId()
+        )
 
         remoteDataSource.refreshToken(request).collect { result ->
             if (result is ResponseResult.Success) {

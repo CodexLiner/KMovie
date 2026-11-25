@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CreatePlaybackSessionRequest(
     val movieId: String,
-    val deviceId: String = "android_tv_living_room", //todo change it
+    val deviceId: String
 )
 
 @Serializable

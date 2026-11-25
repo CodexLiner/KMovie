@@ -2,12 +2,16 @@ package me.meenagopal24.kmovie.domain.auth.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import me.meenagopal24.kmovie.common.utils.device.DeviceManager
 import me.meenagopal24.kmovie.domain.store.models.UserInfo
 
 @Serializable
 data class LoginRequest(
     val email: String = "",
-    val password: String = ""
+    val password: String = "",
+    val deviceId: String = DeviceManager.getDeviceId(),
+    val deviceName: String = DeviceManager.getDeviceName(),
+    val deviceType: String = DeviceManager.getDeviceType()
 )
 
 @Serializable
@@ -32,7 +36,7 @@ data class ProfileData(
 @Serializable
 data class RefreshTokenRequest(
     val refreshToken: String,
-    val deviceId: String = "android_phone_01"
+    val deviceId: String
 )
 
 @Serializable

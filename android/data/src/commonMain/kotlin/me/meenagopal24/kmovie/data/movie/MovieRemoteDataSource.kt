@@ -6,6 +6,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import kotlinx.coroutines.flow.Flow
 import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.common.utils.device.DeviceManager
 import me.meenagopal24.kmovie.core.network.utils.executeNetworkCall
 import me.meenagopal24.kmovie.domain.movie.models.CreatePlaybackSessionRequest
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
@@ -34,7 +35,7 @@ class MovieRemoteDataSourceImpl(
 
     override fun createPlaybackSession(movieId: String): Flow<ResponseResult<PlaybackSessionData>> = executeNetworkCall {
         httpClient.post("playback/session") {
-            setBody(CreatePlaybackSessionRequest(movieId = movieId))
+            setBody(CreatePlaybackSessionRequest(movieId = movieId, deviceId = DeviceManager.getDeviceId()))
         }
     }
 
