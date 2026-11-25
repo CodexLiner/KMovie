@@ -144,7 +144,7 @@ fun Top10SectionRow(
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             itemsIndexed(movies.take(10), key = { _, movie -> movie.id }) { index, movie ->
                 Top10CardItem(
@@ -164,30 +164,35 @@ private fun Top10CardItem(
     onMovieClick: (String) -> Unit
 ) {
     val posterUrl = movie.fullPosterUrl(NetworkClientConfig.baseUrl)
+    val slotWidth = if (rank >= 10) 175.dp else 160.dp
 
-    Row(
+    Box(
         modifier = Modifier
-            .clickable { onMovieClick(movie.id) }
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.Bottom
+            .width(slotWidth)
+            .height(205.dp)
+            .clickable { onMovieClick(movie.id) },
+        contentAlignment = Alignment.BottomStart
     ) {
         Text(
-            text = "$rank",
+            text = rank.toString(),
             style = MaterialTheme.typography.displayLarge.copy(
-                fontSize = 80.sp,
+                fontSize = 105.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = (-4).sp
+                letterSpacing = (-6).sp
             ),
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.offset(x = 12.dp, y = 14.dp)
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = (-2).dp, y = 18.dp)
         )
 
         Card(
             modifier = Modifier
-                .width(135.dp)
-                .height(195.dp),
+                .align(Alignment.BottomEnd)
+                .width(125.dp)
+                .height(190.dp),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -220,22 +225,51 @@ private fun Top10CardItem(
                             Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.75f)
+                                    Color.Black.copy(alpha = 0.3f),
+                                    Color.Black.copy(alpha = 0.85f)
                                 )
                             )
                         )
                 )
 
-                Text(
-                    text = movie.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "TOP 10",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Black,
+                            fontSize = 8.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(10.dp)
-                )
+                ) {
+                    Text(
+                        text = movie.title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (movie.displayYear.isNotEmpty()) {
+                        Text(
+                            text = "${movie.displayYear}  •  ${movie.contentRating}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.75f)
+                        )
+                    }
+                }
             }
         }
     }
