@@ -54,8 +54,12 @@ export class RecommendationService {
       }
 
       const cwRes = await Database.query(
-        `SELECT movie_id, last_position_seconds, total_duration_seconds, completed 
-         FROM watch_history WHERE user_id = $1`,
+        `SELECT wh.movie_id, wh.last_position_seconds, wh.total_duration_seconds, wh.completed, wh.episode_id,
+                e.episode_number, e.title as episode_title, s.season_number
+         FROM watch_history wh
+         LEFT JOIN episodes e ON wh.episode_id = e.id
+         LEFT JOIN seasons s ON e.season_id = s.id
+         WHERE wh.user_id = $1`,
         [userId]
       );
       for (const row of cwRes.rows) {

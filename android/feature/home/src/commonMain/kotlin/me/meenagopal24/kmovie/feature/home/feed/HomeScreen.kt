@@ -58,7 +58,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun HomeScreen(
     onMovieClick: (String) -> Unit = {},
     onCollectionClick: (collectionId: String, title: String) -> Unit = { _, _ -> },
-    onPlayClick: (movieId: String, title: String, startPositionMs: Long?) -> Unit = { _, _, _ -> },
+    onPlayClick: (movieId: String, title: String, startPositionMs: Long?, episodeId: String?) -> Unit = { _, _, _, _ -> },
     onSeeAllClick: (sectionId: String, title: String) -> Unit = { _, _ -> },
     onProfileClick: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
@@ -70,7 +70,7 @@ fun HomeScreen(
             when (effect) {
                 is HomeUiEffect.NavigateToMovieDetails -> onMovieClick(effect.movieId)
                 is HomeUiEffect.NavigateToCollection -> onCollectionClick(effect.collectionId, effect.title)
-                is HomeUiEffect.NavigateToPlayer -> onPlayClick(effect.movieId, effect.title, effect.startPositionMs)
+                is HomeUiEffect.NavigateToPlayer -> onPlayClick(effect.movieId, effect.title, effect.startPositionMs, effect.episodeId)
                 is HomeUiEffect.NavigateToSeeAll -> onSeeAllClick(effect.sectionId, effect.title)
                 is HomeUiEffect.ShowToast -> {}
             }
@@ -174,8 +174,8 @@ fun HomeScreenContent(
                                     ContinueWatchingSectionRow(
                                         title = section.title,
                                         movies = section.items,
-                                        onPlayClick = { movieId, title, startPosMs ->
-                                            onEvent(HomeUiEvent.OnPlayClick(movieId, title, startPosMs))
+                                        onPlayClick = { movieId, title, startPosMs, episodeId ->
+                                            onEvent(HomeUiEvent.OnPlayClick(movieId, title, startPosMs, episodeId))
                                         }
                                     )
                                 }

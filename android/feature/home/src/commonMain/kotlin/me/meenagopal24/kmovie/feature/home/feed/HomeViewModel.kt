@@ -74,7 +74,8 @@ class HomeViewModel(
                         HomeUiEffect.NavigateToPlayer(
                             movieId = event.movieId,
                             title = event.title,
-                            startPositionMs = event.startPositionMs
+                            startPositionMs = event.startPositionMs,
+                            episodeId = event.episodeId
                         )
                     )
                 }

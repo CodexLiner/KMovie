@@ -154,7 +154,8 @@ export class HomeService {
       case 'continue_watching': {
         if (!userId) return null;
         const cwRes = await Database.query(
-          `SELECT m.*, wh.last_position_seconds, wh.total_duration_seconds, wh.completed,
+          `SELECT m.*, wh.last_position_seconds, wh.total_duration_seconds, wh.completed, wh.episode_id,
+                  e.episode_number, e.title as episode_title, s.season_number,
                   COALESCE(
                     (SELECT json_agg(g.name) 
                      FROM movie_genres mg 
@@ -164,6 +165,8 @@ export class HomeService {
                   (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
            FROM watch_history wh
            JOIN movies m ON wh.movie_id = m.id
+           LEFT JOIN episodes e ON wh.episode_id = e.id
+           LEFT JOIN seasons s ON e.season_id = s.id
            WHERE wh.user_id = $1
              AND m.status = 'LIVE'
              AND wh.completed = FALSE

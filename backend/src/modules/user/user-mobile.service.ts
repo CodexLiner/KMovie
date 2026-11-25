@@ -39,10 +39,16 @@ export class UserMobileService {
               wh.last_position_seconds,
               wh.total_duration_seconds,
               wh.completed as is_completed,
+              wh.episode_id,
+              e.episode_number,
+              e.title as episode_title,
+              s.season_number,
               wh.updated_at as last_watched_at,
               EXISTS (SELECT 1 FROM watchlist wl WHERE wl.user_id = $1 AND wl.movie_id = m.id) as is_in_watchlist
        FROM watch_history wh
        JOIN movies m ON wh.movie_id = m.id
+       LEFT JOIN episodes e ON wh.episode_id = e.id
+       LEFT JOIN seasons s ON e.season_id = s.id
        WHERE wh.user_id = $1
          AND m.status = 'LIVE'
          AND wh.completed = FALSE

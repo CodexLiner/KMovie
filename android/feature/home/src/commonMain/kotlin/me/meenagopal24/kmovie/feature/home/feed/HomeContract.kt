@@ -37,7 +37,8 @@ sealed interface HomeUiEvent {
     data class OnPlayClick(
         val movieId: String,
         val title: String = "",
-        val startPositionMs: Long? = null
+        val startPositionMs: Long? = null,
+        val episodeId: String? = null
     ) : HomeUiEvent
     data class OnSeeAllClick(val sectionId: String, val title: String) : HomeUiEvent
 }
@@ -52,7 +53,8 @@ sealed interface HomeUiEffect {
     data class NavigateToPlayer(
         val movieId: String,
         val title: String = "",
-        val startPositionMs: Long? = null
+        val startPositionMs: Long? = null,
+        val episodeId: String? = null
     ) : HomeUiEffect
     data class ShowToast(val message: String) : HomeUiEffect
 }

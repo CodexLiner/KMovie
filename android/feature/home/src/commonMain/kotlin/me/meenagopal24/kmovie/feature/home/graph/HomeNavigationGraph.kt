@@ -21,10 +21,11 @@ class HomeNavigationGraph : KMovieNavigation {
                 onCollectionClick = { collectionId, title ->
                     navController.navigate(Screens.CollectionDetails(collectionId = collectionId, title = title))
                 },
-                onPlayClick = { movieId, title, startPosMs ->
+                onPlayClick = { movieId, title, startPosMs, episodeId ->
                     navController.navigate(
                         Screens.Player(
                             movieId = movieId,
+                            episodeId = episodeId,
                             title = title,
                             startPositionMs = startPosMs
                         )

@@ -24,6 +24,10 @@ export interface MovieCardDTO {
     positionSeconds: number;
     totalDurationSeconds: number;
     progressPercentage: number;
+    episodeId?: string | null;
+    episodeNumber?: number | null;
+    seasonNumber?: number | null;
+    episodeTitle?: string | null;
   } | null;
   playbackAvailable: boolean;
   recommendationReason?: string;
@@ -96,6 +100,10 @@ export class MovieFormatUtil {
         positionSeconds: pos,
         totalDurationSeconds: total,
         progressPercentage: pct,
+        episodeId: cw.episode_id || null,
+        episodeNumber: cw.episode_number != null ? Number(cw.episode_number) : null,
+        seasonNumber: cw.season_number != null ? Number(cw.season_number) : null,
+        episodeTitle: cw.episode_title || null,
       };
     } else if (row.last_position_seconds != null) {
       const pos = parseInt(row.last_position_seconds, 10) || 0;
@@ -106,6 +114,10 @@ export class MovieFormatUtil {
         positionSeconds: pos,
         totalDurationSeconds: total,
         progressPercentage: pct,
+        episodeId: row.episode_id || null,
+        episodeNumber: row.episode_number != null ? Number(row.episode_number) : null,
+        seasonNumber: row.season_number != null ? Number(row.season_number) : null,
+        episodeTitle: row.episode_title || null,
       };
     }
 

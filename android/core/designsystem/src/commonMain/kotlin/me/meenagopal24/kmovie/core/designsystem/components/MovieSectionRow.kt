@@ -98,7 +98,7 @@ fun MovieSectionRow(
 fun ContinueWatchingSectionRow(
     title: String,
     movies: List<Movie>,
-    onPlayClick: (movieId: String, title: String, startPositionMs: Long?) -> Unit,
+    onPlayClick: (movieId: String, title: String, startPositionMs: Long?, episodeId: String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (movies.isEmpty()) return
@@ -119,9 +119,10 @@ fun ContinueWatchingSectionRow(
         ) {
             items(movies, key = { it.id }) { movie ->
                 val startPosMs = movie.watchProgress?.positionSeconds?.let { it * 1000L }
+                val episodeId = movie.watchProgress?.episodeId
                 ContinueWatchingCardItem(
                     movie = movie,
-                    onMovieClick = { onPlayClick(movie.id, movie.title, startPosMs) }
+                    onMovieClick = { onPlayClick(movie.id, movie.title, startPosMs, episodeId) }
                 )
             }
         }
@@ -288,7 +289,8 @@ private fun ContinueWatchingCardItem(
     movie: Movie,
     onMovieClick: (String) -> Unit
 ) {
-    val backdropUrl = movie.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: movie.fullPosterUrl(NetworkClientConfig.baseUrl)
+    val backdropUrl = movie.fullBackdropUrl(NetworkClientConfig.baseUrl)
+        ?: movie.fullPosterUrl(NetworkClientConfig.baseUrl)
     val progressFraction = movie.progressFraction
     val primaryColor = MaterialTheme.colorScheme.primary
 
@@ -299,23 +301,48 @@ private fun ContinueWatchingCardItem(
     val remainingSec = (totalSec - posSec).coerceAtLeast(0L)
     val remainingMins = (remainingSec / 60).toInt()
 
-    val subtext = when {
-        remainingMins > 0 -> "${remainingMins}m remaining"
-        pct != null -> "${pct.toInt()}% completed"
-        else -> "${(progressFraction * 100).toInt()}% completed"
+    val seasonNum = watchProgress?.seasonNumber
+    val episodeNum = watchProgress?.episodeNumber
+    val episodeTitle = watchProgress?.episodeTitle?.takeIf { it.isNotBlank() }
+    val isSeries = movie.contentType.equals("SERIES", ignoreCase = true) ||
+        (seasonNum != null && episodeNum != null)
+
+    val episodeBadgeText = when {
+        seasonNum != null && episodeNum != null -> "S$seasonNum E$episodeNum"
+        isSeries -> "SERIES"
+        else -> null
+    }
+
+    val timeBadgeText = when {
+        remainingMins > 0 -> "${remainingMins}m left"
+        pct != null && pct > 0 -> "${pct.toInt()}%"
+        progressFraction > 0f -> "${(progressFraction * 100).toInt()}%"
+        else -> null
+    }
+
+    val episodeSubtitle = when {
+        seasonNum != null && episodeNum != null && episodeTitle != null ->
+            "S$seasonNum E$episodeNum • $episodeTitle"
+        seasonNum != null && episodeNum != null ->
+            "Season $seasonNum • Episode $episodeNum"
+        episodeTitle != null -> episodeTitle
+        else -> listOf(movie.displayYear, movie.formattedRuntime)
+            .filter { it.isNotBlank() }
+            .joinToString(" • ")
+            .ifEmpty { "Resume watching" }
     }
 
     Column(
         modifier = Modifier
-            .width(230.dp)
+            .width(250.dp)
             .clickable { onMovieClick(movie.id) }
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(130.dp)
+                .height(140.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
             if (!backdropUrl.isNullOrBlank()) {
@@ -357,28 +384,78 @@ private fun ContinueWatchingCardItem(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.25f),
+                                Color.Black.copy(alpha = 0.35f),
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.65f)
+                                Color.Black.copy(alpha = 0.72f)
                             )
                         )
                     )
             )
 
+            // Top badges: Series episode badge (left) & remaining time pill (right)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (episodeBadgeText != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(primaryColor.copy(alpha = 0.92f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = episodeBadgeText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
+                }
+
+                if (timeBadgeText != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = timeBadgeText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.sp
+                            ),
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            // Compact bottom-left play button above the progress bar
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .align(Alignment.Center)
+                    .align(Alignment.BottomStart)
+                    .padding(start = 10.dp, bottom = 12.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape),
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play",
-                    tint = primaryColor,
-                    modifier = Modifier.size(26.dp)
+                    contentDescription = "Resume",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -386,7 +463,7 @@ private fun ContinueWatchingCardItem(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(3.5.dp)
+                    .height(4.dp)
                     .background(Color.White.copy(alpha = 0.25f))
             ) {
                 Canvas(
@@ -406,7 +483,7 @@ private fun ContinueWatchingCardItem(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         Text(
             text = movie.title,
@@ -416,12 +493,18 @@ private fun ContinueWatchingCardItem(
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(1.dp))
+        Spacer(modifier = Modifier.height(2.dp))
 
         Text(
-            text = subtext,
+            text = episodeSubtitle,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            color = if (seasonNum != null && episodeNum != null) {
+                primaryColor.copy(alpha = 0.9f)
+            } else {
+                MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
