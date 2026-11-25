@@ -376,7 +376,10 @@ fun MovieDetailsContent(
             if (!movie.director.isNullOrBlank() || movie.writers.isNotEmpty()) {
                 MovieDetailsCrewSection(
                     director = movie.director,
-                    writers = movie.writers
+                    writers = movie.writers,
+                    onDirectorClick = { directorName ->
+                        onPersonClick(directorName, directorName)
+                    }
                 )
             }
 
@@ -582,6 +585,7 @@ private fun MovieDetailsOverviewSection(
 private fun MovieDetailsCrewSection(
     director: String?,
     writers: List<String>,
+    onDirectorClick: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -590,7 +594,8 @@ private fun MovieDetailsCrewSection(
             Text(
                 text = stringResource(Res.string.director_prefix, directorName),
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable { onDirectorClick(directorName) }
             )
         }
         writers.takeIf { it.isNotEmpty() }?.let { writersList ->

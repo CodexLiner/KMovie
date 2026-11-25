@@ -72,6 +72,7 @@ import me.meenagopal24.kmovie.feature.home.seeall.components.SectionSeeAllSkelet
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.access_label
 import me.meenagopal24.kmovie.resources.apply_filters
+import me.meenagopal24.kmovie.resources.browse_by_genre
 import me.meenagopal24.kmovie.resources.clear_search
 import me.meenagopal24.kmovie.resources.default_error
 import me.meenagopal24.kmovie.resources.filter_all
@@ -97,6 +98,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun SearchScreen(
     onBackClick: () -> Unit,
     onMovieClick: (String) -> Unit,
+    onGenreClick: (genreId: String, title: String) -> Unit = { _, _ -> },
     viewModel: SearchViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -372,6 +374,45 @@ fun SearchScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
+                }
+            }
+
+            !uiState.hasSearched && uiState.query.isBlank() && uiState.selectedGenre == null && uiState.genres.isNotEmpty() -> {
+                Text(
+                    text = stringResource(Res.string.browse_by_genre),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                )
+
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(uiState.genres, key = { it.id }) { genre ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
+                                .clickable { onGenreClick(genre.id.toString(), genre.name) }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text(
+                                text = genre.name,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
 

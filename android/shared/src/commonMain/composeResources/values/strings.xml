@@ -166,4 +166,5 @@
     <string name="removed_from_continue_watching">Removed from Continue Watching</string>
     <string name="history_cleared">Watch history cleared</string>
     <string name="no_movies_in_genre">No titles found in this genre</string>
+    <string name="browse_by_genre">Browse by Genre</string>
 </resources>
