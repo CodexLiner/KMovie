@@ -19,6 +19,7 @@ import { categoriesRouter } from './modules/genres/categories.controller';
 import { recommendationRouter } from './modules/recommendations/recommendation.controller';
 import { appConfigRouter } from './modules/system/app-config.controller';
 import { analyticsRouter } from './modules/analytics/analytics.controller';
+import { adsAdminRouter } from './modules/ads/ads.controller';
 import { storageRouter } from './modules/storage/storage.controller';
 import { systemRouter } from './modules/system/system.controller';
 import { errorHandler } from './middleware/error.middleware';
@@ -69,6 +70,7 @@ export function createApp(): express.Application {
   apiV1.use('/recommendations', recommendationRouter);
   apiV1.use('/app', appConfigRouter);
   apiV1.use('/admin/analytics', analyticsRouter);
+  apiV1.use('/admin/ads', adsAdminRouter);
   apiV1.use('/storage', storageRouter);
   apiV1.use('/system', systemRouter);
 

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -31,7 +32,9 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ima.ImaAdsLoader
 import androidx.media3.exoplayer.mediacodec.DefaultMediaCodecAdapterFactory
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
@@ -50,6 +53,7 @@ actual fun VideoPlayerSurface(
     selectedSubtitleTrack: String,
     currentPositionMs: Long,
     seekToPositionMs: Long?,
+    adTagUrl: String?,
     onSeekHandled: (() -> Unit)?,
     onBufferingChanged: ((Boolean) -> Unit)?,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
@@ -60,16 +64,35 @@ actual fun VideoPlayerSurface(
     val applicationContext = context.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    val exoPlayer = remember(applicationContext) {
+    val imaAdsLoader = remember(applicationContext) {
+        ImaAdsLoader.Builder(applicationContext).build()
+    }
+
+    val exoPlayer = remember(applicationContext, imaAdsLoader) {
         val mediaCodecAdapterFactory = DefaultMediaCodecAdapterFactory(applicationContext).apply {
             forceDisableAsynchronous()
         }
         val renderersFactory = DefaultRenderersFactory(applicationContext).apply {
             setEnableDecoderFallback(true)
         }
-        ExoPlayer.Builder(applicationContext, renderersFactory).build().apply {
-            repeatMode = Player.REPEAT_MODE_OFF
-            playWhenReady = true
+
+        val mediaSourceFactory = DefaultMediaSourceFactory(applicationContext).apply {
+            setLocalAdInsertionComponents({ imaAdsLoader }, { null })
+        }
+
+        ExoPlayer.Builder(applicationContext, renderersFactory)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build().apply {
+                repeatMode = Player.REPEAT_MODE_OFF
+                playWhenReady = true
+            }
+    }
+
+    DisposableEffect(imaAdsLoader, exoPlayer) {
+        imaAdsLoader.setPlayer(exoPlayer)
+        onDispose {
+            imaAdsLoader.setPlayer(null)
+            imaAdsLoader.release()
         }
     }
 
@@ -160,18 +183,25 @@ actual fun VideoPlayerSurface(
         }
     }
 
-    LaunchedEffect(videoUrl) {
+    LaunchedEffect(videoUrl, adTagUrl) {
         if (videoUrl.isNotBlank()) {
             val currentUri = exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString()
             if (currentUri != videoUrl || exoPlayer.playbackState == Player.STATE_IDLE) {
-                val mediaItem = if (videoUrl.contains(".m3u8", ignoreCase = true)) {
+                val mediaItemBuilder = if (videoUrl.contains(".m3u8", ignoreCase = true)) {
                     MediaItem.Builder()
                         .setUri(videoUrl)
                         .setMimeType(MimeTypes.APPLICATION_M3U8)
-                        .build()
                 } else {
-                    MediaItem.fromUri(videoUrl)
+                    MediaItem.Builder().setUri(videoUrl)
                 }
+
+                if (!adTagUrl.isNullOrBlank()) {
+                    mediaItemBuilder.setAdsConfiguration(
+                        MediaItem.AdsConfiguration.Builder(Uri.parse(adTagUrl)).build()
+                    )
+                }
+
+                val mediaItem = mediaItemBuilder.build()
                 exoPlayer.setMediaItem(mediaItem)
                 val initialPos = seekToPositionMs ?: currentPositionMs
                 if (initialPos > 0) {

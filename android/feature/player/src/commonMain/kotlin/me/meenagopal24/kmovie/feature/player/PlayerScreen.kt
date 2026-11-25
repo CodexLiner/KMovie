@@ -58,6 +58,7 @@ fun PlayerScreen(
             selectedSubtitleTrack = uiState.selectedSubtitleTrack,
             currentPositionMs = uiState.currentPositionMs,
             seekToPositionMs = uiState.seekToPositionMs,
+            adTagUrl = uiState.adTagUrl,
             onSeekHandled = {
                 viewModel.onEvent(PlayerUiEvent.OnSeekHandled)
             },

@@ -152,6 +152,16 @@ Used during app launch (splash screen) to verify version compatibility, fetch fe
       "genres": [ { "id": 1, "name": "Action", "slug": "action" } ],
       "categories": [ { "id": 1, "name": "Blockbusters", "slug": "blockbusters" } ]
     },
+    "ads": {
+      "enabled": true,
+      "hideForPremiumUsers": true,
+      "provider": "GOOGLE_IMA_VMAP",
+      "preRollEnabled": true,
+      "midRollEnabled": true,
+      "postRollEnabled": false,
+      "midRollIntervalSeconds": 600,
+      "skipOffsetSeconds": 5
+    },
     "maintenance": {
       "inMaintenance": false,
       "title": null,
@@ -596,7 +606,28 @@ sequenceDiagram
 ### Endpoints Breakdown
 
 #### Application-Facing Endpoints (Called by Mobile App)
-1. `POST /api/v1/playback/session`: Authorizes streaming, enforces stream concurrency, and returns `sessionToken` + `streamUrl`.
+1. `POST /api/v1/playback/session`: Authorizes streaming, enforces stream concurrency, and returns `sessionToken`, `streamUrl`, `adTagUrl` (Google IMA VAST/VMAP URL, or `null` for Premium users / when ads are disabled), and `adConfig`.
+   ```json
+   {
+     "sessionToken": "pst_...",
+     "movieId": "12ea94b3-...",
+     "title": "Inception",
+     "streamUrl": "/api/v1/playback/stream/pst_.../master.m3u8",
+     "adTagUrl": "https://pubads.g.doubleclick.net/gampad/ads?output=vmap...",
+     "adConfig": {
+       "enabled": true,
+       "provider": "GOOGLE_IMA_VMAP",
+       "adTagUrl": "https://pubads.g.doubleclick.net/gampad/ads?output=vmap...",
+       "preRollEnabled": true,
+       "midRollEnabled": true,
+       "postRollEnabled": false,
+       "midRollIntervalSeconds": 600,
+       "skipOffsetSeconds": 5
+     },
+     "expiresAt": "2026-11-25T14:00:00.000Z",
+     "resumePositionSeconds": 0
+   }
+   ```
 2. `POST /api/v1/playback/heartbeat`: Renews session lease and syncs watch progress (`{ sessionToken, currentPositionSeconds, durationDeltaSeconds }`).
 3. `POST /api/v1/playback/stop`: Releases concurrent stream slot upon player dismissal (`{ sessionToken }`).
 
@@ -617,15 +648,23 @@ Here is the exact code required in an Android application:
 val sessionRequest = PlaybackSessionRequest(movieId = movie.id, deviceId = deviceId)
 val session = apiService.createPlaybackSession(sessionRequest).data
 
-// 2. Configure ExoPlayer with Authenticated Data Source
+// 2. Configure ExoPlayer with Authenticated Data Source & Google IMA Ads
 val httpDataSourceFactory = DefaultHttpDataSource.Factory()
     .setDefaultRequestProperties(mapOf("Authorization" to "Bearer $userToken"))
 
-val hlsMediaSource = HlsMediaSource.Factory(httpDataSourceFactory)
-    .setAllowChunklessPreparation(true)
-    .createMediaSource(MediaItem.fromUri("http://10.0.2.2:4000${session.streamUrl}"))
+val mediaItem = MediaItem.Builder()
+    .setUri("http://10.0.2.2:4000${session.streamUrl}")
+    .setMimeType(MimeTypes.APPLICATION_M3U8)
+    .apply {
+        if (!session.adTagUrl.isNullOrBlank()) {
+            setAdsConfiguration(
+                MediaItem.AdsConfiguration.Builder(Uri.parse(session.adTagUrl)).build()
+            )
+        }
+    }
+    .build()
 
-exoPlayer.setMediaSource(hlsMediaSource)
+exoPlayer.setMediaItem(mediaItem)
 exoPlayer.prepare()
 exoPlayer.playWhenReady = true
 

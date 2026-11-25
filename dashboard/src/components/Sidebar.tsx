@@ -8,6 +8,7 @@ import {
   FolderArchive,
   Users,
   ShieldAlert,
+  Megaphone,
 } from 'lucide-react';
 import { useSystemConfig } from '../theme/theme';
 
@@ -21,6 +22,7 @@ export const Sidebar: React.FC = () => {
     { to: '/uploads', label: 'Uploads', icon: UploadCloud },
     { to: '/collections', label: 'Collections', icon: FolderArchive },
     { to: '/users', label: 'Users', icon: Users },
+    { to: '/ads', label: 'Ads & Monetization', icon: Megaphone },
     { to: '/audit', label: 'Audit Logs', icon: ShieldAlert },
   ];
 

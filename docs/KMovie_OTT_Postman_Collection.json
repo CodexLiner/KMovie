@@ -712,6 +712,62 @@
               ]
             }
           }
+        },
+        {
+          "name": "7. Get In-Video Ads Settings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/ads/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "ads",
+                "settings"
+              ]
+            },
+            "description": "Retrieves global Google IMA VAST/VMAP configuration, break rules, and VIP ad-free bypass flag."
+          }
+        },
+        {
+          "name": "8. Update In-Video Ads Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adsEnabled\": true,\n  \"hideForPremium\": true,\n  \"provider\": \"GOOGLE_IMA_VMAP\",\n  \"preRollEnabled\": true,\n  \"midRollEnabled\": true,\n  \"postRollEnabled\": false,\n  \"midRollIntervalSeconds\": 600,\n  \"skipOffsetSeconds\": 5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/ads/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "ads",
+                "settings"
+              ]
+            },
+            "description": "Updates global Google IMA VAST/VMAP settings with audit logging."
+          }
         }
       ]
     },

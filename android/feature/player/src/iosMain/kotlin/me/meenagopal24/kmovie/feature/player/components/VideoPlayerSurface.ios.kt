@@ -22,6 +22,7 @@ actual fun VideoPlayerSurface(
     selectedSubtitleTrack: String,
     currentPositionMs: Long,
     seekToPositionMs: Long?,
+    adTagUrl: String?,
     onSeekHandled: (() -> Unit)?,
     onBufferingChanged: ((Boolean) -> Unit)?,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,

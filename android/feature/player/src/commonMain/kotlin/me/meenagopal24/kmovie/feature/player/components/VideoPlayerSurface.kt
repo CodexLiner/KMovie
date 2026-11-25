@@ -15,6 +15,7 @@ expect fun VideoPlayerSurface(
     selectedSubtitleTrack: String = "",
     currentPositionMs: Long = 0L,
     seekToPositionMs: Long? = null,
+    adTagUrl: String? = null,
     onSeekHandled: (() -> Unit)? = null,
     onBufferingChanged: ((Boolean) -> Unit)? = null,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)? = null,

@@ -433,5 +433,28 @@ export class ApiClient {
   static async listAuditLogs(page = 1) {
     return this.request<any[]>(`/auth/admin/audit-logs?page=${page}`);
   }
+
+  // Ads & Monetization Settings
+  static async getAdsSettings() {
+    return this.request<any>('/admin/ads/settings');
+  }
+
+  static async updateAdsSettings(data: {
+    adsEnabled?: boolean;
+    hideForPremium?: boolean;
+    provider?: 'GOOGLE_IMA_VAST' | 'GOOGLE_IMA_VMAP';
+    vastAdTagUrl?: string | null;
+    vmapAdTagUrl?: string | null;
+    preRollEnabled?: boolean;
+    midRollEnabled?: boolean;
+    postRollEnabled?: boolean;
+    midRollIntervalSeconds?: number;
+    skipOffsetSeconds?: number;
+  }) {
+    return this.request<any>('/admin/ads/settings', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
 }
 

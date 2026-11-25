@@ -3,6 +3,18 @@ package me.meenagopal24.kmovie.domain.movie.models
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class AdConfigData(
+    val enabled: Boolean = false,
+    val provider: String = "GOOGLE_IMA_VMAP",
+    val adTagUrl: String? = null,
+    val preRollEnabled: Boolean = false,
+    val midRollEnabled: Boolean = false,
+    val postRollEnabled: Boolean = false,
+    val midRollIntervalSeconds: Int = 600,
+    val skipOffsetSeconds: Int = 5
+)
+
+@Serializable
 data class CreatePlaybackSessionRequest(
     val movieId: String,
     val deviceId: String
@@ -14,6 +26,8 @@ data class PlaybackSessionData(
     val movieId: String = "",
     val title: String = "",
     val streamUrl: String = "",
+    val adTagUrl: String? = null,
+    val adConfig: AdConfigData? = null,
     val expiresAt: String = "",
     val resumePositionSeconds: Long = 0
 ) {

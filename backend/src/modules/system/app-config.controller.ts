@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { ResponseUtil } from '../../core/response';
 import { Database } from '../../database/pool';
 import { SearchService } from '../search/search.service';
+import { AdsService } from '../ads/ads.service';
 
 export const appConfigRouter = Router();
 
@@ -15,6 +16,7 @@ appConfigRouter.get('/config', async (req: Request, res: Response, next: NextFun
     const genresRes = await Database.query(`SELECT id, name, slug FROM genres ORDER BY name ASC`);
     const categoriesRes = await Database.query(`SELECT id, name, slug, description FROM categories ORDER BY name ASC`);
     const searchFilters = await SearchService.getAvailableFilters();
+    const adsSettings = await AdsService.getSettings();
 
     const config = {
       app: {
@@ -60,6 +62,16 @@ appConfigRouter.get('/config', async (req: Request, res: Response, next: NextFun
         categories: categoriesRes.rows,
       },
       searchFilters,
+      ads: {
+        enabled: adsSettings.adsEnabled,
+        hideForPremiumUsers: adsSettings.hideForPremium,
+        provider: adsSettings.provider,
+        preRollEnabled: adsSettings.preRollEnabled,
+        midRollEnabled: adsSettings.midRollEnabled,
+        postRollEnabled: adsSettings.postRollEnabled,
+        midRollIntervalSeconds: adsSettings.midRollIntervalSeconds,
+        skipOffsetSeconds: adsSettings.skipOffsetSeconds,
+      },
       maintenance: {
         inMaintenance: false,
         title: null,

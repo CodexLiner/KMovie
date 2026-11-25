@@ -123,6 +123,8 @@ class PlayerViewModel(
                                     isBuffering = true,
                                     sessionToken = session.sessionToken,
                                     videoUrl = resolvedUrl,
+                                    adTagUrl = session.adTagUrl ?: session.adConfig?.adTagUrl,
+                                    adConfig = session.adConfig,
                                     title = session.title.ifEmpty { it.title },
                                     currentPositionMs = if (startPosMs > 0) startPosMs else it.currentPositionMs,
                                     seekToPositionMs = if (startPosMs > 0) startPosMs else null,

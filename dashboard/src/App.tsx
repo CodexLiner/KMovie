@@ -12,6 +12,7 @@ import { UploadsView } from './views/UploadsView';
 import { CollectionsView } from './views/CollectionsView';
 import { UsersView } from './views/UsersView';
 import { AuditLogsView } from './views/AuditLogsView';
+import { AdsSettingsView } from './views/AdsSettingsView';
 import { MovieDetailsView } from './components/movies/MovieDetailsView';
 
 const MovieDetailsRoute: React.FC = () => {
@@ -61,6 +62,7 @@ export const AppContent: React.FC<{
               <Route path="/uploads/:movieId" element={<UploadsView />} />
               <Route path="/collections" element={<CollectionsView />} />
               <Route path="/users" element={<UsersView />} />
+              <Route path="/ads" element={<AdsSettingsView />} />
               <Route path="/audit" element={<AuditLogsView />} />
               <Route path="*" element={<Navigate to="/overview" replace />} />
             </Routes>

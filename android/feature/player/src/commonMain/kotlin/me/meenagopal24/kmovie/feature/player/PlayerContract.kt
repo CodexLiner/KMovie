@@ -1,6 +1,7 @@
 package me.meenagopal24.kmovie.feature.player
 
 import androidx.compose.runtime.Immutable
+import me.meenagopal24.kmovie.domain.movie.models.AdConfigData
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 
 enum class AspectRatioMode(val label: String) {
@@ -25,6 +26,8 @@ data class PlayerUiState(
     val sessionToken: String = "",
     val title: String = "",
     val videoUrl: String = "",
+    val adTagUrl: String? = null,
+    val adConfig: AdConfigData? = null,
     val isSeries: Boolean = false,
     val isLoading: Boolean = true,
     val isBuffering: Boolean = false,

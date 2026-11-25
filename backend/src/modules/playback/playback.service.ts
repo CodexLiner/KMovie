@@ -11,6 +11,7 @@ import {
 } from '../../core/errors';
 import { logger } from '../../core/logger';
 import { MovieStatus, UserStatus, PlaybackSessionStatus } from '../../core/enums';
+import { AdsService } from '../ads/ads.service';
 
 export class PlaybackService {
   static async createSession(
@@ -100,11 +101,15 @@ export class PlaybackService {
       ]
     );
 
+    const adConfig = await AdsService.getPlaybackAdConfig(Boolean(user.is_premium));
+
     return {
       sessionToken,
       movieId,
       title: movie.title,
       streamUrl: `/api/v1/playback/stream/${sessionToken}/master.m3u8`,
+      adTagUrl: adConfig.adTagUrl,
+      adConfig,
       expiresAt: sessionExpiresAt,
       resumePositionSeconds,
     };
