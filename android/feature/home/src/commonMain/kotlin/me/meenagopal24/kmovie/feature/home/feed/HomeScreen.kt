@@ -27,9 +27,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,15 +88,6 @@ fun HomeScreenContent(
     onProfileClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var selectedCategory by remember { mutableStateOf("All") }
-    val categories = remember(uiState.categories) {
-        if (uiState.categories.isNotEmpty()) {
-            uiState.categories
-        } else {
-            listOf("All", "Movies", "Series", "Action", "Drama", "Sci-Fi", "Comedy", "Thriller")
-        }
-    }
-
     val heroMovieSeed = uiState.homeData?.hero?.items?.firstOrNull()?.let {
         it.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: it.id
     } ?: ""
@@ -128,22 +116,7 @@ fun HomeScreenContent(
                 uiState.homeData != null -> {
                     val homeData = uiState.homeData
                     val heroItems = homeData.hero?.items.orEmpty()
-                    val rawSections = homeData.sections.filter { it.items.isNotEmpty() }
-
-                    val sections = if (selectedCategory == "All") {
-                        rawSections
-                    } else {
-                        rawSections.mapNotNull { section ->
-                            val isSectionMatch = section.title.contains(selectedCategory, ignoreCase = true)
-                            val filteredItems = section.items.filter { movie ->
-                                isSectionMatch ||
-                                        movie.genres.any { it.contains(selectedCategory, ignoreCase = true) || selectedCategory.contains(it, ignoreCase = true) } ||
-                                        (selectedCategory == "Movies" && !movie.isContinueWatching) ||
-                                        (selectedCategory == "Series" && movie.isContinueWatching)
-                            }
-                            if (filteredItems.isNotEmpty()) section.copy(items = filteredItems) else null
-                        }
-                    }
+                    val sections = uiState.visibleSections
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -164,14 +137,18 @@ fun HomeScreenContent(
                             }
                         }
 
-                        item(key = "category_chips") {
-                            CategoryFilterRow(
-                                categories = categories,
-                                selectedCategory = selectedCategory,
-                                onSelectCategory = { category -> selectedCategory = category },
-                                modifier = Modifier.padding(vertical = 6.dp)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
+                        if (uiState.categories.size > 1) {
+                            item(key = "category_chips") {
+                                CategoryFilterRow(
+                                    categories = uiState.categories,
+                                    selectedCategory = uiState.selectedCategory,
+                                    onSelectCategory = { category ->
+                                        onEvent(HomeUiEvent.OnCategorySelected(category))
+                                    },
+                                    modifier = Modifier.padding(vertical = 6.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
                         }
 
                         items(

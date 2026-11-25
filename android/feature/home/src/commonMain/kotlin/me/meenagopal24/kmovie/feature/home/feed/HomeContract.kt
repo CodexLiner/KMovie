@@ -3,6 +3,7 @@ package me.meenagopal24.kmovie.feature.home.feed
 import androidx.compose.runtime.Immutable
 import me.meenagopal24.kmovie.domain.config.models.AppConfigData
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
+import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 
 /**
  * Represents the UI State for the Home Screen.
@@ -14,6 +15,8 @@ data class HomeUiState(
     val homeData: HomeData? = null,
     val appConfig: AppConfigData? = null,
     val categories: List<String> = emptyList(),
+    val selectedCategory: String = "All",
+    val visibleSections: List<HomeSection> = emptyList(),
     val errorMessage: String? = null,
     val isNetworkError: Boolean = false
 ) {
@@ -28,6 +31,7 @@ sealed interface HomeUiEvent {
     data object LoadFeed : HomeUiEvent
     data object RefreshFeed : HomeUiEvent
     data object Retry : HomeUiEvent
+    data class OnCategorySelected(val category: String) : HomeUiEvent
     data class OnMovieClick(val movieId: String) : HomeUiEvent
     data class OnCollectionClick(val collectionId: String, val title: String) : HomeUiEvent
     data class OnPlayClick(

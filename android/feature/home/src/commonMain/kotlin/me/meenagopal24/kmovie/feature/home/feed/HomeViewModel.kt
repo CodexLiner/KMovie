@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.domain.config.models.AppConfigData
 import me.meenagopal24.kmovie.domain.config.usecase.GetAppConfigUseCase
+import me.meenagopal24.kmovie.domain.movie.models.HomeData
+import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.usecase.GetHomeFeedUseCase
 
 class HomeViewModel(
@@ -46,6 +49,14 @@ class HomeViewModel(
             HomeUiEvent.Retry -> {
                 loadAppConfig(forceRefresh = false)
                 loadHomeFeed(isRefreshing = false)
+            }
+            is HomeUiEvent.OnCategorySelected -> {
+                _uiState.update { state ->
+                    state.copy(
+                        selectedCategory = event.category,
+                        visibleSections = filterSections(state.homeData, event.category)
+                    )
+                }
             }
             is HomeUiEvent.OnMovieClick -> {
                 viewModelScope.launch {
@@ -82,20 +93,14 @@ class HomeViewModel(
             getAppConfigUseCase(forceRefresh = forceRefresh).collect { result ->
                 if (result is ResponseResult.Success) {
                     val config = result.data
-                    val catalogCategories = config.contentCatalog?.categories.orEmpty().map { it.name }
-                    val catalogGenres = config.contentCatalog?.genres.orEmpty().map { it.name }
-
-                    val filterCategories = config.searchFilters?.categories.orEmpty().map { it.name }
-                    val filterGenres = config.searchFilters?.genres.orEmpty().map { it.name }
-
-                    val combinedList = (listOf("All", "Movies", "Series") + catalogCategories + catalogGenres + filterCategories + filterGenres)
-                        .filter { it.isNotBlank() && !it.contains("Test", ignoreCase = true) }
-                        .distinct()
-
-                    _uiState.update {
-                        it.copy(
+                    _uiState.update { state ->
+                        val categories = buildCategories(state.homeData, config)
+                        val selected = if (state.selectedCategory in categories) state.selectedCategory else "All"
+                        state.copy(
                             appConfig = config,
-                            categories = combinedList
+                            categories = categories,
+                            selectedCategory = selected,
+                            visibleSections = filterSections(state.homeData, selected)
                         )
                     }
                 }
@@ -121,11 +126,16 @@ class HomeViewModel(
                     }
 
                     is ResponseResult.Success -> {
-                        _uiState.update {
-                            it.copy(
+                        _uiState.update { state ->
+                            val categories = buildCategories(result.data, state.appConfig)
+                            val selected = if (state.selectedCategory in categories) state.selectedCategory else "All"
+                            state.copy(
                                 isLoading = false,
                                 isRefreshing = false,
                                 homeData = result.data,
+                                categories = categories,
+                                selectedCategory = selected,
+                                visibleSections = filterSections(result.data, selected),
                                 errorMessage = null,
                                 isNetworkError = false
                             )
@@ -155,6 +165,61 @@ class HomeViewModel(
                     }
                 }
             }
+        }
+    }
+
+    private fun buildCategories(homeData: HomeData?, config: AppConfigData?): List<String> {
+        val rawSections = homeData?.sections.orEmpty().filter { it.items.isNotEmpty() }
+        val nonCollectionItems = rawSections
+            .filter { it.type != "collection_carousel" && it.id != "collections" }
+            .flatMap { it.items }
+
+        val hasMovies = nonCollectionItems.any { !it.contentType.equals("SERIES", ignoreCase = true) }
+        val hasSeries = nonCollectionItems.any { it.contentType.equals("SERIES", ignoreCase = true) }
+
+        val availableGenres = nonCollectionItems
+            .flatMap { it.genres }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .toSet()
+
+        val configGenres = (
+            config?.contentCatalog?.genres.orEmpty().map { it.name } +
+                config?.searchFilters?.genres.orEmpty().map { it.name }
+            )
+            .map { it.trim() }
+            .filter { name ->
+                name.isNotBlank() &&
+                    !name.contains("Test", ignoreCase = true) &&
+                    availableGenres.any { it.equals(name, ignoreCase = true) }
+            }
+
+        val genreChips = if (configGenres.isNotEmpty()) configGenres else availableGenres.toList()
+
+        return buildList {
+            add("All")
+            if (hasMovies) add("Movies")
+            if (hasSeries) add("Series")
+            addAll(genreChips)
+        }.distinct()
+    }
+
+    private fun filterSections(homeData: HomeData?, selectedCategory: String): List<HomeSection> {
+        val rawSections = homeData?.sections.orEmpty().filter { it.items.isNotEmpty() }
+        if (selectedCategory == "All") return rawSections
+
+        return rawSections.mapNotNull { section ->
+            val isCollectionSection = section.type == "collection_carousel" || section.id == "collections"
+            if (isCollectionSection) return@mapNotNull null
+
+            val filtered = when (selectedCategory) {
+                "Movies" -> section.items.filter { !it.contentType.equals("SERIES", ignoreCase = true) }
+                "Series" -> section.items.filter { it.contentType.equals("SERIES", ignoreCase = true) }
+                else -> section.items.filter { movie ->
+                    movie.genres.any { it.equals(selectedCategory, ignoreCase = true) }
+                }
+            }
+            if (filtered.isNotEmpty()) section.copy(items = filtered) else null
         }
     }
 }
