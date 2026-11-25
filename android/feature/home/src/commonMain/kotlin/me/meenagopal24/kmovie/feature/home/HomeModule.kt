@@ -1,6 +1,7 @@
 package me.meenagopal24.kmovie.feature.home
 
 import me.meenagopal24.kmovie.core.navigation.KMovieNavigation
+import me.meenagopal24.kmovie.feature.home.collection.CollectionDetailsViewModel
 import me.meenagopal24.kmovie.feature.home.details.MovieDetailsViewModel
 import me.meenagopal24.kmovie.feature.home.feed.HomeViewModel
 import me.meenagopal24.kmovie.feature.home.graph.HomeNavigationGraph
@@ -14,5 +15,6 @@ val homeModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::MovieDetailsViewModel)
     viewModelOf(::SectionSeeAllViewModel)
+    viewModelOf(::CollectionDetailsViewModel)
     singleOf(::HomeNavigationGraph) { bind<KMovieNavigation>() }
 }

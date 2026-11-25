@@ -13,6 +13,7 @@ import me.meenagopal24.kmovie.core.network.utils.executeNetworkCall
 import me.meenagopal24.kmovie.domain.movie.models.CreatePlaybackSessionRequest
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.HomeSection
+import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
@@ -22,6 +23,7 @@ import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 interface MovieRemoteDataSource {
     fun fetchHomeData(): Flow<ResponseResult<HomeData>>
     fun fetchSectionItems(sectionId: String, page: Int, limit: Int): Flow<ResponseResult<HomeSection>>
+    fun fetchCollectionMovies(collectionId: String, page: Int, limit: Int): Flow<ResponseResult<List<Movie>>>
     fun fetchMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
     fun createPlaybackSession(movieId: String, episodeId: String? = null): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>
@@ -84,5 +86,12 @@ class MovieRemoteDataSourceImpl(
 
     override fun removeFromWatchlist(movieId: String): Flow<ResponseResult<Unit>> = executeNetworkCall {
         httpClient.delete("users/me/watchlist/$movieId")
+    }
+
+    override fun fetchCollectionMovies(collectionId: String, page: Int, limit: Int): Flow<ResponseResult<List<Movie>>> = executeNetworkCall {
+        httpClient.get("collections/$collectionId/movies") {
+            parameter("page", page)
+            parameter("limit", limit)
+        }
     }
 }

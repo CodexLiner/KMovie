@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.meenagopal24.kmovie.core.designsystem.components.CollectionCardItem
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieCardItem
 import me.meenagopal24.kmovie.feature.home.seeall.components.SectionSeeAllCardSkeleton
@@ -37,6 +38,7 @@ fun SectionSeeAllScreen(
     title: String,
     onBackClick: () -> Unit,
     onMovieClick: (String) -> Unit,
+    onCollectionClick: (String, String) -> Unit = { _, _ -> },
     viewModel: SectionSeeAllViewModel = koinViewModel()
 ) {
     LaunchedEffect(sectionId) {
@@ -95,20 +97,29 @@ fun SectionSeeAllScreen(
             }
 
             else -> {
+                val isCollectionSection = uiState.sectionType == "collection_carousel" || sectionId == "collections"
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Adaptive(minSize = 112.dp),
+                    columns = GridCells.Adaptive(minSize = if (isCollectionSection) 220.dp else 112.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(uiState.items, key = { it.id }) { movie ->
-                        MovieCardItem(
-                            movie = movie,
-                            onMovieClick = onMovieClick,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    items(uiState.items, key = { it.id }) { item ->
+                        if (isCollectionSection) {
+                            CollectionCardItem(
+                                collection = item,
+                                onClick = { onCollectionClick(item.id, item.title) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            MovieCardItem(
+                                movie = item,
+                                onMovieClick = onMovieClick,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
 
                     if (uiState.isLoadingMore) {

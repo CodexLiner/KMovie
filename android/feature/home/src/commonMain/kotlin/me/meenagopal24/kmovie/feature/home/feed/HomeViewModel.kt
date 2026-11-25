@@ -52,6 +52,11 @@ class HomeViewModel(
                     _uiEffect.send(HomeUiEffect.NavigateToMovieDetails(event.movieId))
                 }
             }
+            is HomeUiEvent.OnCollectionClick -> {
+                viewModelScope.launch {
+                    _uiEffect.send(HomeUiEffect.NavigateToCollection(event.collectionId, event.title))
+                }
+            }
             is HomeUiEvent.OnPlayClick -> {
                 viewModelScope.launch {
                     _uiEffect.send(

@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.HomeSection
+import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
@@ -13,6 +14,7 @@ import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 interface MovieRepository {
     fun getHomeFeed(): Flow<ResponseResult<HomeData>>
     fun getSectionItems(sectionId: String, page: Int, limit: Int = 20): Flow<ResponseResult<HomeSection>>
+    fun getCollectionMovies(collectionId: String, page: Int, limit: Int = 20): Flow<ResponseResult<List<Movie>>>
     fun getMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
     fun createPlaybackSession(movieId: String, episodeId: String? = null): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>

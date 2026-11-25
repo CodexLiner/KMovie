@@ -29,6 +29,7 @@ sealed interface HomeUiEvent {
     data object RefreshFeed : HomeUiEvent
     data object Retry : HomeUiEvent
     data class OnMovieClick(val movieId: String) : HomeUiEvent
+    data class OnCollectionClick(val collectionId: String, val title: String) : HomeUiEvent
     data class OnPlayClick(
         val movieId: String,
         val title: String = "",
@@ -42,6 +43,7 @@ sealed interface HomeUiEvent {
  */
 sealed interface HomeUiEffect {
     data class NavigateToMovieDetails(val movieId: String) : HomeUiEffect
+    data class NavigateToCollection(val collectionId: String, val title: String) : HomeUiEffect
     data class NavigateToSeeAll(val sectionId: String, val title: String) : HomeUiEffect
     data class NavigateToPlayer(
         val movieId: String,

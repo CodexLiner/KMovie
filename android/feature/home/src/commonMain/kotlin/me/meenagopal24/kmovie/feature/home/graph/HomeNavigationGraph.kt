@@ -6,6 +6,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import me.meenagopal24.kmovie.core.navigation.KMovieNavigation
 import me.meenagopal24.kmovie.core.navigation.Screens
+import me.meenagopal24.kmovie.feature.home.collection.CollectionDetailsScreen
 import me.meenagopal24.kmovie.feature.home.details.MovieDetailsScreen
 import me.meenagopal24.kmovie.feature.home.feed.HomeScreen
 import me.meenagopal24.kmovie.feature.home.seeall.SectionSeeAllScreen
@@ -16,6 +17,9 @@ class HomeNavigationGraph : KMovieNavigation {
             HomeScreen(
                 onMovieClick = { movieId ->
                     navController.navigate(Screens.MovieDetails(movieId))
+                },
+                onCollectionClick = { collectionId, title ->
+                    navController.navigate(Screens.CollectionDetails(collectionId = collectionId, title = title))
                 },
                 onPlayClick = { movieId, title, startPosMs ->
                     navController.navigate(
@@ -39,6 +43,21 @@ class HomeNavigationGraph : KMovieNavigation {
             val args = backStackEntry.toRoute<Screens.SectionSeeAll>()
             SectionSeeAllScreen(
                 sectionId = args.sectionId,
+                title = args.title,
+                onBackClick = { navController.popBackStack() },
+                onMovieClick = { movieId ->
+                    navController.navigate(Screens.MovieDetails(movieId))
+                },
+                onCollectionClick = { collectionId, title ->
+                    navController.navigate(Screens.CollectionDetails(collectionId = collectionId, title = title))
+                }
+            )
+        }
+
+        navGraphBuilder.composable<Screens.CollectionDetails> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screens.CollectionDetails>()
+            CollectionDetailsScreen(
+                collectionId = args.collectionId,
                 title = args.title,
                 onBackClick = { navController.popBackStack() },
                 onMovieClick = { movieId ->

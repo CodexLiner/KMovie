@@ -16,6 +16,7 @@ import me.meenagopal24.kmovie.domain.movie.usecase.GetSectionItemsUseCase
 @Immutable
 data class SectionSeeAllUiState(
     val title: String = "",
+    val sectionType: String = "",
     val items: List<Movie> = emptyList(),
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
@@ -74,6 +75,7 @@ class SectionSeeAllViewModel(
                             }
                             current.copy(
                                 title = current.title.ifEmpty { section.title },
+                                sectionType = section.type.orEmpty(),
                                 items = merged,
                                 isLoading = false,
                                 isLoadingMore = false,

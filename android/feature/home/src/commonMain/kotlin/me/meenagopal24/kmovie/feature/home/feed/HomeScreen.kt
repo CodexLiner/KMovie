@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.meenagopal24.kmovie.core.designsystem.components.CollectionSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.ContinueWatchingSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
 import me.meenagopal24.kmovie.core.designsystem.components.HeroFeaturedCarousel
@@ -56,6 +57,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun HomeScreen(
     onMovieClick: (String) -> Unit = {},
+    onCollectionClick: (collectionId: String, title: String) -> Unit = { _, _ -> },
     onPlayClick: (movieId: String, title: String, startPositionMs: Long?) -> Unit = { _, _, _ -> },
     onSeeAllClick: (sectionId: String, title: String) -> Unit = { _, _ -> },
     onProfileClick: () -> Unit = {},
@@ -67,6 +69,7 @@ fun HomeScreen(
         viewModel.uiEffect.collect { effect ->
             when (effect) {
                 is HomeUiEffect.NavigateToMovieDetails -> onMovieClick(effect.movieId)
+                is HomeUiEffect.NavigateToCollection -> onCollectionClick(effect.collectionId, effect.title)
                 is HomeUiEffect.NavigateToPlayer -> onPlayClick(effect.movieId, effect.title, effect.startPositionMs)
                 is HomeUiEffect.NavigateToSeeAll -> onSeeAllClick(effect.sectionId, effect.title)
                 is HomeUiEffect.ShowToast -> {}
@@ -193,6 +196,19 @@ fun HomeScreenContent(
                                         onMovieClick = { movieId ->
                                             onEvent(HomeUiEvent.OnMovieClick(movieId))
                                         }
+                                    )
+                                }
+
+                                section.type == "collection_carousel" || section.id == "collections" -> {
+                                    CollectionSectionRow(
+                                        title = section.title,
+                                        collections = section.items,
+                                        onCollectionClick = { collection ->
+                                            onEvent(HomeUiEvent.OnCollectionClick(collection.id, collection.title))
+                                        },
+                                        onSeeAllClick = if (section.id.isNotBlank()) {
+                                            { onEvent(HomeUiEvent.OnSeeAllClick(section.id, section.title)) }
+                                        } else null
                                     )
                                 }
 
