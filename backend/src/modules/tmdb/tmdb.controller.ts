@@ -110,3 +110,49 @@ tmdbRouter.post('/refresh/:movieId', async (req: Request, res: Response, next: N
     next(err);
   }
 });
+
+// Find missing seasons & episodes for a series by comparing DB vs TMDB
+tmdbRouter.get('/series/:seriesId/missing', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const overrideTmdbId = req.query.tmdbId ? parseInt(req.query.tmdbId as string, 10) : undefined;
+    const result = await TMDBService.findMissingSeriesUpdates(req.params.seriesId, overrideTmdbId);
+    return ResponseUtil.success(res, result, 200);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const SyncMissingSeriesSchema = z.object({
+  tmdbId: z.number().int().positive().optional(),
+  syncAll: z.boolean().optional(),
+  seasonNumbers: z.array(z.number().int()).optional(),
+  episodes: z
+    .array(
+      z.object({
+        seasonNumber: z.number().int(),
+        episodeNumbers: z.array(z.number().int()),
+      })
+    )
+    .optional(),
+});
+
+// Import missing seasons / episodes from TMDB into our DB
+tmdbRouter.post(
+  '/series/:seriesId/sync-missing',
+  validate(SyncMissingSeriesSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+      const result = await TMDBService.syncMissingSeriesUpdates(
+        req.user!.sub,
+        req.params.seriesId,
+        req.body,
+        ip,
+        req.headers['user-agent']
+      );
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);

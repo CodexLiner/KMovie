@@ -268,6 +268,24 @@ export class ApiClient {
     return this.request<any>(`/admin/tmdb/refresh/${movieId}`, { method: 'POST' });
   }
 
+  static async findMissingSeriesUpdates(seriesId: string) {
+    return this.request<any>(`/admin/tmdb/series/${seriesId}/missing`);
+  }
+
+  static async syncMissingSeriesUpdates(
+    seriesId: string,
+    body: {
+      syncAll?: boolean;
+      seasonNumbers?: number[];
+      episodes?: Array<{ seasonNumber: number; episodeNumbers: number[] }>;
+    } = { syncAll: true }
+  ) {
+    return this.request<any>(`/admin/tmdb/series/${seriesId}/sync-missing`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
   // Uploads
   static async initiateUpload(data: { movieId: string; episodeId?: string; fileName: string; fileSizeBytes: number; totalParts: number }) {
     return this.request<any>('/admin/uploads/initiate', {

@@ -714,14 +714,15 @@ export class TMDBService {
       // Insert Seasons and Episodes
       for (const s of details.seasons) {
         const sRes = await client.query(
-          `INSERT INTO seasons (series_id, season_number, title, overview, episode_count, air_date)
-           VALUES ($1, $2, $3, $4, $5, $6)
+          `INSERT INTO seasons (series_id, season_number, title, overview, poster_storage_key, episode_count, air_date)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
            RETURNING id`,
           [
             series.id,
             s.seasonNumber,
             s.name,
             s.overview,
+            s.posterPath || null,
             s.episodeCount,
             s.airDate ? new Date(s.airDate) : null,
           ]
@@ -733,9 +734,10 @@ export class TMDBService {
           const seasonData = await this.makeRequest<any>(`/tv/${tmdbId}/season/${s.seasonNumber}`);
           const episodes = seasonData.episodes || [];
           for (const ep of episodes) {
+            const stillUrl = ep.still_path ? `${config.tmdb.imageBaseUrl}/w500${ep.still_path}` : null;
             await client.query(
-              `INSERT INTO episodes (series_id, season_id, episode_number, title, overview, runtime_minutes, air_date, status)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, 'DRAFT')
+              `INSERT INTO episodes (series_id, season_id, episode_number, title, overview, runtime_minutes, air_date, still_storage_key, status)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'DRAFT')
                ON CONFLICT (season_id, episode_number) DO NOTHING`,
               [
                 series.id,
@@ -745,6 +747,7 @@ export class TMDBService {
                 ep.overview || '',
                 ep.runtime || details.runtimeMinutes,
                 ep.air_date ? new Date(ep.air_date) : null,
+                stillUrl,
               ]
             );
           }
@@ -921,6 +924,293 @@ export class TMDBService {
         genres: incoming.genres.map((g: any) => g.name),
         castCount: incoming.cast.length,
       },
+    };
+  }
+
+  /**
+   * Resolve the real TMDB TV ID for a series (handles both TMDB-imported series and TVMaze-seeded series).
+   */
+  private static async resolveTmdbTvDetails(
+    series: any,
+    overrideTmdbId?: number
+  ): Promise<{ tmdbId: number; details: TMDBTVDetails; matchedByTitle: boolean }> {
+    if (overrideTmdbId) {
+      const details = await this.getTVDetails(overrideTmdbId);
+      return { tmdbId: overrideTmdbId, details, matchedByTitle: false };
+    }
+
+    if (series.external_id && Number(series.external_id) < 1000000) {
+      try {
+        const tmdbId = Number(series.external_id);
+        const details = await this.getTVDetails(tmdbId);
+        return { tmdbId, details, matchedByTitle: false };
+      } catch {
+        // Fall back to title search if external_id wasn't found on TMDB
+      }
+    }
+
+    // Search TMDB by series title (handles TVMaze-seeded series where external_id = 1000000 + tvmazeId)
+    const searchResults = await this.searchTMDB(series.title, { type: 'tv', page: 1 });
+    if (!searchResults.length) {
+      throw new NotFoundError(`Could not find "${series.title}" on TMDB`);
+    }
+
+    const normalizedTitle = series.title.trim().toLowerCase();
+    const exactMatch = searchResults.find(
+      (r) => r.title.trim().toLowerCase() === normalizedTitle
+    );
+    const chosen = exactMatch || searchResults[0];
+    const details = await this.getTVDetails(chosen.tmdbId);
+    return { tmdbId: chosen.tmdbId, details, matchedByTitle: true };
+  }
+
+  /**
+   * Compare a SERIES in our DB against live TMDB seasons & episodes to find missing ones.
+   */
+  static async findMissingSeriesUpdates(seriesId: string, overrideTmdbId?: number) {
+    const movieRes = await Database.query(`SELECT * FROM movies WHERE id = $1`, [seriesId]);
+    if (movieRes.rowCount === 0) {
+      throw new NotFoundError('Series not found');
+    }
+    const series = movieRes.rows[0];
+    if (series.content_type !== 'SERIES') {
+      throw new ConflictError('This title is not a SERIES');
+    }
+
+    const { tmdbId, details, matchedByTitle } = await this.resolveTmdbTvDetails(series, overrideTmdbId);
+
+    const existingSeasonsRes = await Database.query(
+      `SELECT id, season_number, title FROM seasons WHERE series_id = $1 ORDER BY season_number ASC`,
+      [seriesId]
+    );
+    const existingSeasonMap = new Map<number, { id: string; title: string }>();
+    for (const s of existingSeasonsRes.rows) {
+      existingSeasonMap.set(Number(s.season_number), { id: s.id, title: s.title });
+    }
+
+    const existingEpisodesRes = await Database.query(
+      `SELECT season_id, episode_number FROM episodes WHERE series_id = $1`,
+      [seriesId]
+    );
+    const existingEpisodesBySeasonId = new Map<string, Set<number>>();
+    for (const ep of existingEpisodesRes.rows) {
+      const set = existingEpisodesBySeasonId.get(ep.season_id) || new Set<number>();
+      set.add(Number(ep.episode_number));
+      existingEpisodesBySeasonId.set(ep.season_id, set);
+    }
+
+    const missingSeasons: Array<{
+      seasonNumber: number;
+      title: string;
+      overview: string | null;
+      posterUrl: string | null;
+      airDate: string | null;
+      episodeCount: number;
+      episodes: Array<{
+        episodeNumber: number;
+        title: string;
+        overview: string | null;
+        runtimeMinutes: number | null;
+        airDate: string | null;
+        stillUrl: string | null;
+      }>;
+    }> = [];
+
+    const seasonsWithMissingEpisodes: Array<{
+      seasonId: string;
+      seasonNumber: number;
+      seasonTitle: string;
+      missingEpisodes: Array<{
+        episodeNumber: number;
+        title: string;
+        overview: string | null;
+        runtimeMinutes: number | null;
+        airDate: string | null;
+        stillUrl: string | null;
+      }>;
+    }> = [];
+
+    for (const s of details.seasons) {
+      if (s.seasonNumber <= 0) continue;
+
+      let tmdbEpisodes: Array<{
+        episodeNumber: number;
+        title: string;
+        overview: string | null;
+        runtimeMinutes: number | null;
+        airDate: string | null;
+        stillUrl: string | null;
+      }> = [];
+
+      try {
+        const seasonData = await this.makeRequest<any>(`/tv/${tmdbId}/season/${s.seasonNumber}`);
+        tmdbEpisodes = (seasonData.episodes || []).map((ep: any) => ({
+          episodeNumber: Number(ep.episode_number),
+          title: ep.name || `Episode ${ep.episode_number}`,
+          overview: ep.overview || null,
+          runtimeMinutes: ep.runtime || details.runtimeMinutes || 45,
+          airDate: ep.air_date || null,
+          stillUrl: ep.still_path ? `${config.tmdb.imageBaseUrl}/w500${ep.still_path}` : null,
+        }));
+      } catch (e: any) {
+        logger.warn(`Could not fetch TMDB season ${s.seasonNumber} for ${tmdbId}: ${e.message}`);
+      }
+
+      const existingSeason = existingSeasonMap.get(s.seasonNumber);
+      if (!existingSeason) {
+        missingSeasons.push({
+          seasonNumber: s.seasonNumber,
+          title: s.name || `Season ${s.seasonNumber}`,
+          overview: s.overview || null,
+          posterUrl: s.posterPath || null,
+          airDate: s.airDate || null,
+          episodeCount: tmdbEpisodes.length || s.episodeCount || 0,
+          episodes: tmdbEpisodes,
+        });
+      } else {
+        const existingEpNums = existingEpisodesBySeasonId.get(existingSeason.id) || new Set<number>();
+        // Backfill missing still_storage_key on existing episodes if TMDB has a still image
+        for (const ep of tmdbEpisodes) {
+          if (existingEpNums.has(ep.episodeNumber) && ep.stillUrl) {
+            await Database.query(
+              `UPDATE episodes SET still_storage_key = $1 WHERE season_id = $2 AND episode_number = $3 AND still_storage_key IS NULL`,
+              [ep.stillUrl, existingSeason.id, ep.episodeNumber]
+            );
+          }
+        }
+        const missingEps = tmdbEpisodes.filter((ep) => !existingEpNums.has(ep.episodeNumber));
+        if (missingEps.length > 0) {
+          seasonsWithMissingEpisodes.push({
+            seasonId: existingSeason.id,
+            seasonNumber: s.seasonNumber,
+            seasonTitle: existingSeason.title || `Season ${s.seasonNumber}`,
+            missingEpisodes: missingEps,
+          });
+        }
+      }
+    }
+
+    const totalMissingEpisodesInMissingSeasons = missingSeasons.reduce((acc, s) => acc + s.episodes.length, 0);
+    const totalMissingEpisodesInExistingSeasons = seasonsWithMissingEpisodes.reduce(
+      (acc, s) => acc + s.missingEpisodes.length,
+      0
+    );
+
+    return {
+      seriesId,
+      tmdbId,
+      matchedByTitle,
+      tmdbTitle: details.title,
+      seriesTitle: series.title,
+      missingSeasons,
+      seasonsWithMissingEpisodes,
+      totalMissingSeasons: missingSeasons.length,
+      totalMissingEpisodes: totalMissingEpisodesInMissingSeasons + totalMissingEpisodesInExistingSeasons,
+    };
+  }
+
+  /**
+   * Import selected (or all) missing seasons and episodes from TMDB into our DB.
+   */
+  static async syncMissingSeriesUpdates(
+    adminId: string,
+    seriesId: string,
+    options: {
+      tmdbId?: number;
+      syncAll?: boolean;
+      seasonNumbers?: number[];
+      episodes?: Array<{ seasonNumber: number; episodeNumbers: number[] }>;
+    },
+    ipAddress: string,
+    userAgent?: string
+  ) {
+    const diff = await this.findMissingSeriesUpdates(seriesId, options.tmdbId);
+    const syncAll = options.syncAll === true || (!options.seasonNumbers?.length && !options.episodes?.length);
+
+    let addedSeasons = 0;
+    let addedEpisodes = 0;
+
+    const targetSeasonNumbers = syncAll
+      ? new Set(diff.missingSeasons.map((s) => s.seasonNumber))
+      : new Set(options.seasonNumbers || []);
+
+    for (const ms of diff.missingSeasons) {
+      if (!targetSeasonNumbers.has(ms.seasonNumber)) continue;
+
+      const sRes = await Database.query(
+        `INSERT INTO seasons (series_id, season_number, title, overview, poster_storage_key, episode_count, air_date)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (series_id, season_number) DO UPDATE SET title = EXCLUDED.title, poster_storage_key = COALESCE(seasons.poster_storage_key, EXCLUDED.poster_storage_key)
+         RETURNING id`,
+        [seriesId, ms.seasonNumber, ms.title, ms.overview, ms.posterUrl, ms.episodeCount, ms.airDate]
+      );
+      const seasonId = sRes.rows[0].id;
+      addedSeasons++;
+
+      for (const ep of ms.episodes) {
+        const epRes = await Database.query(
+          `INSERT INTO episodes (series_id, season_id, episode_number, title, overview, runtime_minutes, air_date, still_storage_key, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'DRAFT')
+           ON CONFLICT (season_id, episode_number) DO NOTHING`,
+          [seriesId, seasonId, ep.episodeNumber, ep.title, ep.overview, ep.runtimeMinutes, ep.airDate, ep.stillUrl]
+        );
+        if ((epRes.rowCount ?? 0) > 0) addedEpisodes++;
+      }
+    }
+
+    const requestedEpisodeMap = new Map<number, Set<number>>();
+    if (!syncAll && options.episodes) {
+      for (const entry of options.episodes) {
+        requestedEpisodeMap.set(entry.seasonNumber, new Set(entry.episodeNumbers));
+      }
+    }
+
+    for (const swm of diff.seasonsWithMissingEpisodes) {
+      const requestedNums = requestedEpisodeMap.get(swm.seasonNumber);
+      if (!syncAll && !requestedNums) continue;
+
+      for (const ep of swm.missingEpisodes) {
+        if (!syncAll && !requestedNums!.has(ep.episodeNumber)) continue;
+
+        const epRes = await Database.query(
+          `INSERT INTO episodes (series_id, season_id, episode_number, title, overview, runtime_minutes, air_date, still_storage_key, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'DRAFT')
+           ON CONFLICT (season_id, episode_number) DO NOTHING`,
+          [seriesId, swm.seasonId, ep.episodeNumber, ep.title, ep.overview, ep.runtimeMinutes, ep.airDate, ep.stillUrl]
+        );
+        if ((epRes.rowCount ?? 0) > 0) addedEpisodes++;
+      }
+
+      await Database.query(
+        `UPDATE seasons SET episode_count = (SELECT COUNT(*) FROM episodes WHERE season_id = $1) WHERE id = $1`,
+        [swm.seasonId]
+      );
+    }
+
+    await Database.query(
+      `UPDATE movies
+       SET total_seasons = (SELECT COUNT(*) FROM seasons WHERE series_id = $1),
+           total_episodes = (SELECT COUNT(*) FROM episodes WHERE series_id = $1),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [seriesId]
+    );
+
+    await AuditService.log({
+      adminId,
+      action: 'TMDB_SERIES_SYNC_MISSING',
+      entityType: 'SERIES',
+      entityId: seriesId,
+      payloadAfter: { tmdbId: diff.tmdbId, addedSeasons, addedEpisodes },
+      ipAddress,
+      userAgent,
+    });
+
+    return {
+      seriesId,
+      addedSeasons,
+      addedEpisodes,
+      message: `Synced ${addedSeasons} season(s) and ${addedEpisodes} episode(s) from TMDB`,
     };
   }
 }
