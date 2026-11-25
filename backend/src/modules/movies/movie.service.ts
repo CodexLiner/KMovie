@@ -704,6 +704,55 @@ export class MovieService {
     return res.rows[0];
   }
 
+  static async updateSeason(
+    seriesId: string,
+    seasonId: string,
+    data: { seasonNumber?: number; title?: string; overview?: string | null; airDate?: string | null }
+  ) {
+    const existingRes = await Database.query(
+      `SELECT * FROM seasons WHERE id = $1 AND series_id = $2`,
+      [seasonId, seriesId]
+    );
+    if (!existingRes.rowCount) {
+      throw new NotFoundError('Season not found');
+    }
+    const cur = existingRes.rows[0];
+
+    const res = await Database.query(
+      `UPDATE seasons
+       SET season_number = $1, title = $2, overview = $3, air_date = $4
+       WHERE id = $5 AND series_id = $6
+       RETURNING *`,
+      [
+        data.seasonNumber ?? cur.season_number,
+        data.title ?? cur.title,
+        data.overview !== undefined ? data.overview : cur.overview,
+        data.airDate !== undefined ? (data.airDate ? new Date(data.airDate) : null) : cur.air_date,
+        seasonId,
+        seriesId,
+      ]
+    );
+    return res.rows[0];
+  }
+
+  static async deleteSeason(seriesId: string, seasonId: string) {
+    const res = await Database.query(
+      `DELETE FROM seasons WHERE id = $1 AND series_id = $2 RETURNING id`,
+      [seasonId, seriesId]
+    );
+    if (!res.rowCount) {
+      throw new NotFoundError('Season not found');
+    }
+    await Database.query(
+      `UPDATE movies
+       SET total_seasons = (SELECT COUNT(*) FROM seasons WHERE series_id = $1),
+           total_episodes = (SELECT COUNT(*) FROM episodes WHERE series_id = $1)
+       WHERE id = $1`,
+      [seriesId]
+    );
+    return { message: 'Season deleted successfully' };
+  }
+
   static async createEpisode(
     seriesId: string,
     seasonId: string,

@@ -101,7 +101,13 @@ export class VideoProcessService {
   ) {
     logger.info(`[Job:${jobId}] Starting video processing pipeline for Movie:${movieId}`);
     const masterPath = StorageService.getAbsolutePath(masterStorageKey);
-    const movieHlsDir = StorageService.getAbsolutePath(`hls/${movieId}`);
+
+    // If this video file belongs to a specific Web Series episode, isolate its HLS output directory
+    const epCheck = await Database.query(`SELECT id FROM episodes WHERE video_file_id = $1 LIMIT 1`, [videoFileId]);
+    const episodeId: string | null = epCheck.rows[0]?.id || null;
+    const hlsBaseKey = episodeId ? `hls/${movieId}/episodes/${episodeId}` : `hls/${movieId}`;
+
+    const movieHlsDir = StorageService.getAbsolutePath(hlsBaseKey);
     const scratchBaseDir = StorageService.getAbsolutePath(`tmp/transcode/${jobId}`);
 
     if (!fs.existsSync(movieHlsDir)) {
@@ -463,7 +469,7 @@ export class VideoProcessService {
         const fps = durationMs > 0 ? Math.round((totalFrames * 1000) / durationMs) : 0;
 
         // Record rendition record in database
-        const relativePlaylistKey = `hls/${movieId}/${label}/index.m3u8`;
+        const relativePlaylistKey = `${hlsBaseKey}/${label}/index.m3u8`;
         await Database.query(
           `INSERT INTO video_renditions 
             (video_file_id, resolution_label, width, height, bitrate_kbps, playlist_key, 

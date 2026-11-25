@@ -318,6 +318,34 @@ movieRouter.post(
   }
 );
 
+movieRouter.patch(
+  '/admin/:id/seasons/:seasonId',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const season = await MovieService.updateSeason(req.params.id, req.params.seasonId, req.body);
+      return ResponseUtil.success(res, season, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+movieRouter.delete(
+  '/admin/:id/seasons/:seasonId',
+  authenticate,
+  requireAdmin([AdminRole.SUPER_ADMIN, AdminRole.ADMIN, AdminRole.EDITOR]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await MovieService.deleteSeason(req.params.id, req.params.seasonId);
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 movieRouter.post(
   '/admin/:id/seasons/:seasonId/episodes',
   authenticate,

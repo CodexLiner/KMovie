@@ -407,6 +407,23 @@ export class ApiClient {
     });
   }
 
+  static async updateSeason(
+    seriesId: string,
+    seasonId: string,
+    data: { seasonNumber?: number; title?: string; overview?: string | null }
+  ) {
+    return this.request<any>(`/movies/admin/${seriesId}/seasons/${seasonId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  static async deleteSeason(seriesId: string, seasonId: string) {
+    return this.request<any>(`/movies/admin/${seriesId}/seasons/${seasonId}`, {
+      method: 'DELETE',
+    });
+  }
+
   static async createEpisode(
     seriesId: string,
     seasonId: string,
@@ -436,12 +453,12 @@ export class ApiClient {
   }
 
   // Preview & Streaming
-  static async createAdminPreviewSession(movieId: string) {
-    return this.request<{ sessionToken: string; movieId: string; title: string; streamUrl: string; expiresAt: string; isPreview: boolean }>(
+  static async createAdminPreviewSession(movieId: string, episodeId?: string) {
+    return this.request<{ sessionToken: string; movieId: string; episodeId?: string | null; title: string; streamUrl: string; expiresAt: string; isPreview: boolean }>(
       '/playback/admin/preview-session',
       {
         method: 'POST',
-        body: JSON.stringify({ movieId }),
+        body: JSON.stringify({ movieId, ...(episodeId ? { episodeId } : {}) }),
       }
     );
   }

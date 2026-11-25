@@ -115,7 +115,7 @@ export const MoviePreviewModal: React.FC<Props> = ({ movie, episode, onClose }) 
       setError(null);
       setPlaybackStatus('Requesting secure preview stream...');
 
-      const session = await ApiClient.createAdminPreviewSession(movie.id);
+      const session = await ApiClient.createAdminPreviewSession(movie.id, episode?.id);
       setSessionToken(session.sessionToken);
       setPlaybackStatus('Connecting to HLS engine...');
 

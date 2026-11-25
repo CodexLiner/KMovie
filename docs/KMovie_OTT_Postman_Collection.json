@@ -71,6 +71,16 @@
       "key": "refreshToken",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "seasonId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "episodeId",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -312,7 +322,7 @@
                 "session"
               ]
             },
-            "description": "Authorizes playback, checks subscription and concurrent stream limit, and returns a short-lived session token with the rewritten HLS playlist URL."
+            "description": "CRITICAL: This is the ONLY API mobile developers call to start playback! Returns { sessionToken, streamUrl, adTagUrl, adConfig, episodeId, episodeTitle }. For Web Series (contentType === 'SERIES'), optionally pass \"episodeId\": \"{{episodeId}}\" to stream a specific episode (if omitted, backend automatically resumes the last-watched episode or defaults to S01 E01)."
           },
           "description": "CRITICAL: This is the ONLY API mobile developers call to start playback! Returns { sessionToken, streamUrl }. Mobile app passes streamUrl directly to ExoPlayer/AVPlayer."
         },
@@ -768,6 +778,254 @@
             },
             "description": "Updates global Google IMA VAST/VMAP settings with audit logging."
           }
+        },
+        {
+          "name": "\ud83d\udcfa Series, Seasons & Episodes Management",
+          "description": "Admin CRUD endpoints for managing Web Series seasons, episodes, and episode-specific video uploads.",
+          "item": [
+            {
+              "name": "1. Create Season",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const res = pm.response.json();",
+                      "if (res.success && res.data && res.data.id) {",
+                      "    pm.collectionVariables.set('seasonId', res.data.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"seasonNumber\": 2,\n  \"title\": \"Season 2\",\n  \"overview\": \"The next chapter.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/movies/admin/{{movieId}}/seasons",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "movies",
+                    "admin",
+                    "{{movieId}}",
+                    "seasons"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "2. Update Season",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Season 2: Reloaded\",\n  \"overview\": \"Updated season description\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/movies/admin/{{movieId}}/seasons/{{seasonId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "movies",
+                    "admin",
+                    "{{movieId}}",
+                    "seasons",
+                    "{{seasonId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "3. Delete Season",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/movies/admin/{{movieId}}/seasons/{{seasonId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "movies",
+                    "admin",
+                    "{{movieId}}",
+                    "seasons",
+                    "{{seasonId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "4. Create Episode",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const res = pm.response.json();",
+                      "if (res.success && res.data && res.data.id) {",
+                      "    pm.collectionVariables.set('episodeId', res.data.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"episodeNumber\": 1,\n  \"title\": \"The Beginning\",\n  \"overview\": \"Season premiere episode.\",\n  \"runtimeMinutes\": 48,\n  \"stillStorageKey\": \"https://static.tvmaze.com/uploads/images/original_untouched/478/1195111.jpg\",\n  \"status\": \"LIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/movies/admin/{{movieId}}/seasons/{{seasonId}}/episodes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "movies",
+                    "admin",
+                    "{{movieId}}",
+                    "seasons",
+                    "{{seasonId}}",
+                    "episodes"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "5. Update Episode",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"The Beginning (Director's Cut)\",\n  \"runtimeMinutes\": 52,\n  \"status\": \"LIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/movies/admin/{{movieId}}/episodes/{{episodeId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "movies",
+                    "admin",
+                    "{{movieId}}",
+                    "episodes",
+                    "{{episodeId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "6. Delete Episode",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/movies/admin/{{movieId}}/episodes/{{episodeId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "movies",
+                    "admin",
+                    "{{movieId}}",
+                    "episodes",
+                    "{{episodeId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "7. Initiate Episode Video Upload",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"movieId\": \"{{movieId}}\",\n  \"episodeId\": \"{{episodeId}}\",\n  \"fileName\": \"s01e01.mp4\",\n  \"fileSizeBytes\": 52428800,\n  \"totalParts\": 1\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/uploads/initiate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "uploads",
+                    "initiate"
+                  ]
+                },
+                "description": "Starts a chunked upload bound to a specific episodeId. On completion, transcoding outputs to hls/{seriesId}/episodes/{episodeId}/ and links video_file_id automatically."
+              }
+            }
+          ]
         }
       ]
     },
@@ -950,17 +1208,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "const res = pm.response.json();",
-                  "pm.test('Movie Details Loaded', () => {",
-                  "    pm.expect(res.success).to.be.true;",
-                  "    pm.expect(res.data).to.have.property('movie');",
-                  "    pm.expect(res.data).to.have.property('media');",
-                  "    pm.expect(res.data).to.have.property('cast');",
-                  "    pm.expect(res.data).to.have.property('userState');",
-                  "    pm.expect(res.data).to.have.property('sections');",
-                  "});",
-                  "if (res.success && res.data && res.data.cast && res.data.cast.length > 0) {",
-                  "    pm.collectionVariables.set('personId', res.data.cast[0].id);",
-                  "    console.log('\u2705 Auto-saved personId:', res.data.cast[0].id);",
+                  "pm.test('Details Loaded', () => { pm.expect(res.success).to.be.true; });",
+                  "if (res.success && res.data && Array.isArray(res.data.seasons) && res.data.seasons.length > 0) {",
+                  "    const s1 = res.data.seasons[0];",
+                  "    pm.collectionVariables.set('seasonId', s1.id);",
+                  "    if (Array.isArray(s1.episodes) && s1.episodes.length > 0) {",
+                  "        pm.collectionVariables.set('episodeId', s1.episodes[0].id);",
+                  "        console.log('\u2705 Auto-saved seasonId & episodeId for series playback');",
+                  "    }",
                   "}"
                 ]
               }

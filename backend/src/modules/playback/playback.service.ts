@@ -73,38 +73,52 @@ export class PlaybackService {
       logger.info(`Terminated oldest session ${oldestSession.id} due to concurrent stream limit`);
     }
 
-    // 4. Retrieve resume position from watch history
+    // 4. Retrieve watch history (including last-watched episode_id for Series)
     const historyRes = await Database.query(
-      `SELECT last_position_seconds FROM watch_history WHERE user_id = $1 AND movie_id = $2`,
+      `SELECT last_position_seconds, episode_id FROM watch_history WHERE user_id = $1 AND movie_id = $2`,
       [userId, movieId]
     );
-    const resumePositionSeconds = historyRes.rowCount && historyRes.rowCount > 0 ? historyRes.rows[0].last_position_seconds : 0;
+    const historyRow = historyRes.rowCount && historyRes.rowCount > 0 ? historyRes.rows[0] : null;
 
-    // 5. Resolve Episode if Series
+    // 5. Resolve Episode if Series (explicit episodeId -> last watched episode -> S01 E01)
     let resolvedEpisodeId: string | null = null;
     let resolvedEpisodeTitle: string | null = null;
     if (movie.content_type === 'SERIES') {
-      const epRes = episodeId
+      const targetEpId = episodeId || historyRow?.episode_id || null;
+      const epRes = targetEpId
         ? await Database.query(
             `SELECT id, title, episode_number FROM episodes WHERE id = $1 AND series_id = $2`,
-            [episodeId, movieId]
+            [targetEpId, movieId]
           )
-        : await Database.query(
-            `SELECT e.id, e.title, e.episode_number
-             FROM episodes e
-             JOIN seasons s ON e.season_id = s.id
-             WHERE e.series_id = $1 AND e.status = 'LIVE'
-             ORDER BY s.season_number ASC, e.episode_number ASC
-             LIMIT 1`,
-            [movieId]
-          );
-      if (epRes.rowCount && epRes.rowCount > 0) {
+        : null;
+
+      if (epRes && epRes.rowCount && epRes.rowCount > 0) {
         resolvedEpisodeId = epRes.rows[0].id;
         resolvedEpisodeTitle = `E${String(epRes.rows[0].episode_number).padStart(2, '0')}: ${epRes.rows[0].title}`;
       } else if (episodeId) {
         throw new NotFoundError('Episode not found for this series');
+      } else {
+        const firstEpRes = await Database.query(
+          `SELECT e.id, e.title, e.episode_number
+           FROM episodes e
+           JOIN seasons s ON e.season_id = s.id
+           WHERE e.series_id = $1 AND e.status = 'LIVE'
+           ORDER BY s.season_number ASC, e.episode_number ASC
+           LIMIT 1`,
+          [movieId]
+        );
+        if (firstEpRes.rowCount && firstEpRes.rowCount > 0) {
+          resolvedEpisodeId = firstEpRes.rows[0].id;
+          resolvedEpisodeTitle = `E${String(firstEpRes.rows[0].episode_number).padStart(2, '0')}: ${firstEpRes.rows[0].title}`;
+        }
       }
     }
+
+    // Only apply resumePositionSeconds if it matches the resolved episode (or movie)
+    const resumePositionSeconds =
+      historyRow && (!resolvedEpisodeId || !historyRow.episode_id || historyRow.episode_id === resolvedEpisodeId)
+        ? historyRow.last_position_seconds || 0
+        : 0;
 
     // 6. Generate Session Token & Record Session
     const sessionToken = `pst_${CryptoUtil.generateRandomToken(24)}`;
@@ -304,10 +318,21 @@ export class PlaybackService {
     ].join('\n');
   }
 
+  static async resolveHlsPrefix(session: any): Promise<string> {
+    if (session.episode_id) {
+      const epPrefix = `hls/${session.movie_id}/episodes/${session.episode_id}`;
+      if (await StorageService.fileExists(`${epPrefix}/master.m3u8`)) {
+        return epPrefix;
+      }
+    }
+    return `hls/${session.movie_id}`;
+  }
+
   // Rewrite master.m3u8 to inject session token into variant playlist URIs and attach subtitles
   static async getMasterPlaylist(sessionToken: string, ipAddress: string): Promise<string> {
     const session = await this.validateActiveSession(sessionToken, ipAddress);
-    const masterStorageKey = `hls/${session.movie_id}/master.m3u8`;
+    const hlsPrefix = await this.resolveHlsPrefix(session);
+    const masterStorageKey = `${hlsPrefix}/master.m3u8`;
 
     if (!(await StorageService.fileExists(masterStorageKey))) {
       throw new NotFoundError('Master playlist not found in storage');
@@ -390,21 +415,32 @@ export class PlaybackService {
     ipAddress: string
   ): Promise<string> {
     const session = await this.validateActiveSession(sessionToken, ipAddress);
-    const variantStorageKey = `hls/${session.movie_id}/${renditionLabel}/index.m3u8`;
+    const hlsPrefix = await this.resolveHlsPrefix(session);
+    const variantStorageKey = `${hlsPrefix}/${renditionLabel}/index.m3u8`;
 
     if (!(await StorageService.fileExists(variantStorageKey))) {
       throw new NotFoundError(`Variant playlist for ${renditionLabel} not found`);
     }
 
-    // Lookup rendition key ID
-    const rendRes = await Database.query(
-      `SELECT vr.key_id 
-       FROM video_renditions vr
-       JOIN video_files vf ON vr.video_file_id = vf.id
-       WHERE vf.movie_id = $1 AND vr.resolution_label = $2
-       ORDER BY vf.created_at DESC LIMIT 1`,
-      [session.movie_id, renditionLabel]
-    );
+    // Lookup rendition key ID (episode-specific video_file_id if available)
+    const rendRes = session.episode_id
+      ? await Database.query(
+          `SELECT vr.key_id
+           FROM video_renditions vr
+           JOIN video_files vf ON vr.video_file_id = vf.id
+           JOIN episodes e ON e.video_file_id = vf.id
+           WHERE e.id = $1 AND vr.resolution_label = $2
+           LIMIT 1`,
+          [session.episode_id, renditionLabel]
+        )
+      : await Database.query(
+          `SELECT vr.key_id 
+           FROM video_renditions vr
+           JOIN video_files vf ON vr.video_file_id = vf.id
+           WHERE vf.movie_id = $1 AND vr.resolution_label = $2
+           ORDER BY vf.created_at DESC LIMIT 1`,
+          [session.movie_id, renditionLabel]
+        );
 
     const keyId = rendRes.rowCount && rendRes.rowCount > 0 ? rendRes.rows[0].key_id : 'default';
 
@@ -483,30 +519,44 @@ export class PlaybackService {
     let totalDurationSeconds = 0;
     let isCompleted = false;
     if (!isPreview && session.user_id) {
-      const durRes = await Database.query(
-        `SELECT COALESCE(
-           (SELECT MAX(duration_seconds) FROM video_files WHERE movie_id = $1 AND duration_seconds > 0),
-           m.runtime_minutes * 60,
-           0
-         ) as total_duration_seconds
-         FROM movies m
-         WHERE m.id = $1`,
-        [session.movie_id]
-      );
+      const durRes = session.episode_id
+        ? await Database.query(
+            `SELECT COALESCE(
+               (SELECT vf.duration_seconds FROM video_files vf WHERE vf.id = e.video_file_id AND vf.duration_seconds > 0),
+               e.runtime_minutes * 60,
+               m.runtime_minutes * 60,
+               0
+             ) as total_duration_seconds
+             FROM episodes e
+             JOIN movies m ON e.series_id = m.id
+             WHERE e.id = $1`,
+            [session.episode_id]
+          )
+        : await Database.query(
+            `SELECT COALESCE(
+               (SELECT MAX(duration_seconds) FROM video_files WHERE movie_id = $1 AND duration_seconds > 0),
+               m.runtime_minutes * 60,
+               0
+             ) as total_duration_seconds
+             FROM movies m
+             WHERE m.id = $1`,
+            [session.movie_id]
+          );
       totalDurationSeconds = Number(durRes.rows[0]?.total_duration_seconds || 0);
       const ratio = totalDurationSeconds > 0 ? currentPositionSeconds / totalDurationSeconds : 0;
       isCompleted = totalDurationSeconds > 0 && ratio >= 0.90;
 
       await Database.query(
-        `INSERT INTO watch_history (user_id, movie_id, last_position_seconds, total_duration_seconds, completed, updated_at)
-         VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+        `INSERT INTO watch_history (user_id, movie_id, episode_id, last_position_seconds, total_duration_seconds, completed, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
          ON CONFLICT (user_id, movie_id) 
          DO UPDATE SET
-           last_position_seconds = $3,
-           total_duration_seconds = GREATEST(watch_history.total_duration_seconds, $4),
-           completed = $5,
+           episode_id = COALESCE($3, watch_history.episode_id),
+           last_position_seconds = $4,
+           total_duration_seconds = GREATEST(watch_history.total_duration_seconds, $5),
+           completed = $6,
            updated_at = CURRENT_TIMESTAMP`,
-        [session.user_id, session.movie_id, currentPositionSeconds, totalDurationSeconds, isCompleted]
+        [session.user_id, session.movie_id, session.episode_id || null, currentPositionSeconds, totalDurationSeconds, isCompleted]
       );
     }
 

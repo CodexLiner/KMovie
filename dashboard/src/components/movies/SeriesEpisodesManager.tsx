@@ -30,6 +30,7 @@ export const SeriesEpisodesManager: React.FC<Props> = ({ movie, onUpdated }) => 
 
   // Modals / Forms
   const [isAddSeasonOpen, setIsAddSeasonOpen] = useState(false);
+  const [editingSeason, setEditingSeason] = useState<Season | null>(null);
   const [seasonNumber, setSeasonNumber] = useState<number>(seasons.length + 1);
   const [seasonTitle, setSeasonTitle] = useState('');
 
@@ -76,18 +77,37 @@ export const SeriesEpisodesManager: React.FC<Props> = ({ movie, onUpdated }) => 
     setSaving(true);
     setError(null);
     try {
-      const created = await ApiClient.createSeason(movie.id, {
-        seasonNumber,
-        title: seasonTitle.trim() || `Season ${seasonNumber}`,
-      });
+      if (editingSeason) {
+        await ApiClient.updateSeason(movie.id, editingSeason.id, {
+          seasonNumber,
+          title: seasonTitle.trim() || `Season ${seasonNumber}`,
+        });
+      } else {
+        const created = await ApiClient.createSeason(movie.id, {
+          seasonNumber,
+          title: seasonTitle.trim() || `Season ${seasonNumber}`,
+        });
+        if (created?.id) setActiveSeasonId(created.id);
+      }
       setIsAddSeasonOpen(false);
+      setEditingSeason(null);
       setSeasonTitle('');
-      if (created?.id) setActiveSeasonId(created.id);
       onUpdated();
     } catch (err: any) {
-      setError(err.message || 'Failed to create season');
+      setError(err.message || 'Failed to save season');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteSeason = async (season: Season) => {
+    if (!confirm(`Delete "${season.title || `Season ${season.season_number}`}" and all its episodes?`)) return;
+    try {
+      await ApiClient.deleteSeason(movie.id, season.id);
+      setActiveSeasonId('');
+      onUpdated();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete season');
     }
   };
 
@@ -153,6 +173,7 @@ export const SeriesEpisodesManager: React.FC<Props> = ({ movie, onUpdated }) => 
           <button
             type="button"
             onClick={() => {
+              setEditingSeason(null);
               setSeasonNumber(seasons.length + 1);
               setSeasonTitle('');
               setIsAddSeasonOpen(true);
@@ -178,24 +199,54 @@ export const SeriesEpisodesManager: React.FC<Props> = ({ movie, onUpdated }) => 
 
       {/* Season Tabs */}
       {seasons.length > 0 ? (
-        <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3">
-          {seasons.map((s) => {
-            const active = s.id === currentSeason?.id;
-            return (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex flex-wrap gap-2">
+            {seasons.map((s) => {
+              const active = s.id === currentSeason?.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setActiveSeasonId(s.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                      : 'text-slate-600 hover:bg-slate-50 border border-transparent'
+                  }`}
+                >
+                  {s.title || `Season ${s.season_number}`} ({s.episodes?.length || 0})
+                </button>
+              );
+            })}
+          </div>
+
+          {currentSeason && (
+            <div className="flex items-center gap-1.5">
               <button
-                key={s.id}
                 type="button"
-                onClick={() => setActiveSeasonId(s.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                    : 'text-slate-600 hover:bg-slate-50 border border-transparent'
-                }`}
+                onClick={() => {
+                  setEditingSeason(currentSeason);
+                  setSeasonNumber(currentSeason.season_number);
+                  setSeasonTitle(currentSeason.title || '');
+                  setIsAddSeasonOpen(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                title="Rename or edit active season"
               >
-                {s.title || `Season ${s.season_number}`} ({s.episodes?.length || 0})
+                <Edit2 className="w-3 h-3" />
+                Edit Season
               </button>
-            );
-          })}
+              <button
+                type="button"
+                onClick={() => handleDeleteSeason(currentSeason)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                title="Delete active season"
+              >
+                <Trash2 className="w-3 h-3" />
+                Delete Season
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
@@ -331,7 +382,9 @@ export const SeriesEpisodesManager: React.FC<Props> = ({ movie, onUpdated }) => 
             className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-slate-900">Add New Season</h4>
+              <h4 className="text-sm font-bold text-slate-900">
+                {editingSeason ? `Edit Season ${editingSeason.season_number}` : 'Add New Season'}
+              </h4>
               <button type="button" onClick={() => setIsAddSeasonOpen(false)}>
                 <X className="w-4 h-4 text-slate-400" />
               </button>
@@ -370,7 +423,7 @@ export const SeriesEpisodesManager: React.FC<Props> = ({ movie, onUpdated }) => 
                 disabled={saving}
                 className="rounded-lg bg-purple-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-purple-700"
               >
-                {saving ? 'Creating...' : 'Create Season'}
+                {saving ? 'Saving...' : editingSeason ? 'Save Season' : 'Create Season'}
               </button>
             </div>
           </form>

@@ -123,8 +123,9 @@ playbackRouter.get('/stream/:sessionToken/:rendition/:segment', async (req: Requ
   try {
     const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
     const session = await PlaybackService.validateActiveSession(req.params.sessionToken, ip);
+    const hlsPrefix = await PlaybackService.resolveHlsPrefix(session);
 
-    const segmentStorageKey = `hls/${session.movie_id}/${req.params.rendition}/${req.params.segment}`;
+    const segmentStorageKey = `${hlsPrefix}/${req.params.rendition}/${req.params.segment}`;
     if (!(await StorageService.fileExists(segmentStorageKey))) {
       throw new NotFoundError('Segment not found');
     }

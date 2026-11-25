@@ -15,6 +15,9 @@ export interface MovieCardDTO {
   rating: number;
   isPremium: boolean;
   isFeatured: boolean;
+  contentType: 'MOVIE' | 'SERIES';
+  totalSeasons?: number;
+  totalEpisodes?: number;
   isInWatchlist: boolean;
   isContinueWatching: boolean;
   watchProgress: {
@@ -105,6 +108,13 @@ export class MovieFormatUtil {
       rating: row.rating != null ? parseFloat(Number(row.rating).toFixed(1)) : 7.5,
       isPremium: row.is_premium === true,
       isFeatured: row.is_featured === true,
+      contentType: row.content_type === 'SERIES' ? 'SERIES' : 'MOVIE',
+      ...(row.content_type === 'SERIES'
+        ? {
+            totalSeasons: row.total_seasons != null ? Number(row.total_seasons) : 1,
+            totalEpisodes: row.total_episodes != null ? Number(row.total_episodes) : 1,
+          }
+        : {}),
       isInWatchlist,
       isContinueWatching,
       watchProgress,
