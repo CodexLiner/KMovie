@@ -86,4 +86,13 @@
     <string name="fill_screen">Fill Screen</string>
     <string name="crop_zoom">Crop / Zoom</string>
     <string name="stretch">Stretch</string>
+    <string name="share">Share</string>
+    <string name="more">More</string>
+    <string name="audio_label">Audio: </string>
+    <string name="qualities_label">Qualities: </string>
+    <string name="subtitles_label">Subtitles: </string>
+    <string name="resume_playback">Resume Playback</string>
+    <string name="resume_percent_left">Resume • %1$d%% left</string>
+    <string name="percent_completed">%1$d%% completed</string>
+    <string name="play">Play</string>
 </resources>

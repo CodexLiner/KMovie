@@ -4,12 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,21 +23,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Hd
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,11 +65,22 @@ import me.meenagopal24.kmovie.domain.movie.models.MovieMedia
 import me.meenagopal24.kmovie.feature.home.details.components.MovieDetailsSkeleton
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.add_to_watchlist
+import me.meenagopal24.kmovie.resources.audio_label
 import me.meenagopal24.kmovie.resources.cast_and_crew
 import me.meenagopal24.kmovie.resources.director_prefix
+import me.meenagopal24.kmovie.resources.failed_to_load_details
+import me.meenagopal24.kmovie.resources.in_watchlist
+import me.meenagopal24.kmovie.resources.more
 import me.meenagopal24.kmovie.resources.more_like_this
-import me.meenagopal24.kmovie.resources.overview
+import me.meenagopal24.kmovie.resources.oops
 import me.meenagopal24.kmovie.resources.play_movie
+import me.meenagopal24.kmovie.resources.qualities_label
+import me.meenagopal24.kmovie.resources.resume_percent_left
+import me.meenagopal24.kmovie.resources.resume_playback
+import me.meenagopal24.kmovie.resources.retry
+import me.meenagopal24.kmovie.resources.share
+import me.meenagopal24.kmovie.resources.subtitles_label
+import me.meenagopal24.kmovie.resources.writers_prefix
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -98,7 +107,7 @@ fun MovieDetailsScreen(
                 is MovieDetailsUiEffect.NavigateToMovie -> onMovieClick(effect.movieId)
                 is MovieDetailsUiEffect.ShowToast -> globalUiManager.showToast(effect.message)
                 is MovieDetailsUiEffect.PlayMedia -> {
-                    val title = uiState.details?.movie?.title ?: "Movie"
+                    val title = uiState.details?.movie?.title ?: ""
                     onPlayClick(effect.movieId, title)
                 }
             }
@@ -114,7 +123,7 @@ fun MovieDetailsScreen(
             uiState.isLoading -> MovieDetailsSkeleton()
 
             uiState.isError -> MovieDetailsErrorView(
-                message = uiState.errorMessage ?: "Failed to load movie details",
+                message = uiState.errorMessage ?: stringResource(Res.string.failed_to_load_details),
                 onRetry = { viewModel.onEvent(MovieDetailsUiEvent.LoadDetails(movieId)) }
             )
 
@@ -140,34 +149,93 @@ fun MovieDetailsContent(
     modifier: Modifier = Modifier
 ) {
     val movie = details.movie
+    val userState = details.userState
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
-        MovieDetailsHeroBackdrop(
-            backdropUrl = details.fullBackdropUrl(NetworkClientConfig.baseUrl),
-            posterUrl = details.fullPosterUrl(NetworkClientConfig.baseUrl),
-            title = movie.title
+        UpperMovieDetailsHeader(
+            details = details,
+            modifier = Modifier.fillMaxWidth()
         )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            Button(
+                onClick = { onEvent(MovieDetailsUiEvent.PlayMovie) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = Color.Black
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                val watchProgress = userState?.watchProgress
+                val playText = if (userState?.isCurrentlyWatching == true && watchProgress != null) {
+                    val pct = watchProgress.progressPercentage?.toInt()
+                    if (pct != null && pct > 0) stringResource(Res.string.resume_percent_left, pct) else stringResource(Res.string.resume_playback)
+                } else {
+                    stringResource(Res.string.play_movie)
+                }
+                Text(
+                    text = playText,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = Color.Black
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ActionDockButton(
+                icon = if (isInWatchlist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                label = if (isInWatchlist) stringResource(Res.string.in_watchlist) else stringResource(Res.string.add_to_watchlist),
+                isHighlighted = isInWatchlist,
+                onClick = { onEvent(MovieDetailsUiEvent.ToggleWatchlist) },
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
+            ActionDockButton(
+                icon = Icons.Default.Share,
+                label = stringResource(Res.string.share),
+                onClick = { },
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
+            ActionDockButton(
+                icon = Icons.Default.MoreVert,
+                label = stringResource(Res.string.more),
+                onClick = { },
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
         ) {
-            MovieDetailsHeaderSection(details = details)
-
-            MovieDetailsGenresSection(details = details)
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            MovieDetailsActionButtons(
-                isInWatchlist = isInWatchlist,
-                onEvent = onEvent
-            )
-
             movie.overview?.takeIf { it.isNotBlank() }?.let { overviewText ->
                 MovieDetailsOverviewSection(overview = overviewText)
             }
@@ -200,13 +268,12 @@ fun MovieDetailsContent(
 }
 
 @Composable
-private fun MovieDetailsHeroBackdrop(
-    backdropUrl: String?,
-    posterUrl: String?,
-    title: String,
+private fun UpperMovieDetailsHeader(
+    details: MovieDetailsData,
     modifier: Modifier = Modifier
 ) {
-    val imageUrl = backdropUrl ?: posterUrl
+    val movie = details.movie
+    val imageUrl = details.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: details.fullPosterUrl(NetworkClientConfig.baseUrl)
 
     Box(
         modifier = modifier
@@ -214,171 +281,125 @@ private fun MovieDetailsHeroBackdrop(
             .height(420.dp)
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
+        if (!imageUrl.isNullOrBlank()) {
             AsyncImage(
-                model = url,
-                contentDescription = title,
+                model = imageUrl,
+                contentDescription = movie.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
         }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.4f),
+                            Color.Black.copy(alpha = 0.35f),
                             Color.Transparent,
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+                            Color.Black.copy(alpha = 0.75f),
                             MaterialTheme.colorScheme.background
                         )
                     )
                 )
         )
-    }
-}
 
-@Composable
-private fun MovieDetailsHeaderSection(
-    details: MovieDetailsData,
-    modifier: Modifier = Modifier
-) {
-    val movie = details.movie
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = movie.title,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp
-            ),
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        movie.originalTitle?.takeIf { it.isNotBlank() && it != movie.title }?.let { originalTitle ->
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = originalTitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            details.displayRating.takeIf { it.isNotEmpty() }?.let { rating ->
-                BadgeChip(text = rating, isHighlight = true)
-            }
-            BadgeChip(text = details.qualityBadge)
-            BadgeChip(text = details.contentRating)
-            details.formattedRuntime.takeIf { it.isNotEmpty() }?.let { runtime ->
-                BadgeChip(text = runtime)
-            }
-            details.displayYear.takeIf { it.isNotEmpty() }?.let { year ->
-                Text(
-                    text = year,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MovieDetailsGenresSection(
-    details: MovieDetailsData,
-    modifier: Modifier = Modifier
-) {
-    val movie = details.movie
-    if (movie.genres.isEmpty() && movie.categories.isEmpty()) return
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        Spacer(modifier = Modifier.height(10.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            movie.genres.forEach { genre ->
-                AssistChip(
-                    onClick = { },
-                    label = { Text(genre.name, style = MaterialTheme.typography.labelSmall) },
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        labelColor = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-            }
-            movie.categories.forEach { category ->
-                AssistChip(
-                    onClick = { },
-                    label = { Text(category.name, style = MaterialTheme.typography.labelSmall) },
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MovieDetailsActionButtons(
-    isInWatchlist: Boolean,
-    onEvent: (MovieDetailsUiEvent) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Button(
-            onClick = { onEvent(MovieDetailsUiEvent.PlayMovie) },
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .height(42.dp),
-            shape = RoundedCornerShape(21.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = stringResource(Res.string.play_movie),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                text = movie.title,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold
+                ),
+                color = Color.White,
+                textAlign = TextAlign.Center
             )
-        }
 
-        OutlinedButton(
-            onClick = { onEvent(MovieDetailsUiEvent.ToggleWatchlist) },
-            modifier = Modifier.size(42.dp),
-            shape = CircleShape,
-            contentPadding = PaddingValues(0.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = if (isInWatchlist) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+            movie.originalTitle?.takeIf { it.isNotBlank() && it != movie.title }?.let { originalTitle ->
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = originalTitle,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            val genreNames = movie.genres.take(2).joinToString(", ") { it.name }
+            val metaParts = listOfNotNull(
+                details.displayYear.takeIf { it.isNotEmpty() },
+                details.formattedRuntime.takeIf { it.isNotEmpty() },
+                genreNames.takeIf { it.isNotEmpty() }
             )
+
+            if (metaParts.isNotEmpty()) {
+                Text(
+                    text = metaParts.joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = Color.White.copy(alpha = 0.8f),
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                details.displayRating.takeIf { it.isNotEmpty() }?.let { rating ->
+                    BadgeChip(text = rating, isHighlight = true)
+                }
+                BadgeChip(text = details.qualityBadge)
+                BadgeChip(text = details.contentRating)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionDockButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isHighlighted: Boolean = false
+) {
+    Column(
+        modifier = modifier
+            .clickable { onClick() }
+            .padding(vertical = 4.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(if (isHighlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (isInWatchlist) Icons.Default.Check else Icons.Default.Add,
-                contentDescription = if (isInWatchlist) "In Watchlist" else stringResource(Res.string.add_to_watchlist),
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (isHighlighted) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.9f),
                 modifier = Modifier.size(20.dp)
             )
         }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            color = Color.White.copy(alpha = 0.7f),
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -388,13 +409,7 @@ private fun MovieDetailsOverviewSection(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Spacer(modifier = Modifier.height(20.dp))
-        Text(
-            text = stringResource(Res.string.overview),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = overview,
             style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
@@ -410,7 +425,7 @@ private fun MovieDetailsCrewSection(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         director?.takeIf { it.isNotBlank() }?.let { directorName ->
             Text(
                 text = stringResource(Res.string.director_prefix, directorName),
@@ -421,7 +436,7 @@ private fun MovieDetailsCrewSection(
         writers.takeIf { it.isNotEmpty() }?.let { writersList ->
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Writers: ${writersList.joinToString(", ")}",
+                text = stringResource(Res.string.writers_prefix, writersList.joinToString(", ")),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -462,7 +477,7 @@ private fun MovieDetailsTechnicalSpecsCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Audio: ",
+                            text = stringResource(Res.string.audio_label),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -484,7 +499,7 @@ private fun MovieDetailsTechnicalSpecsCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Qualities: ",
+                            text = stringResource(Res.string.qualities_label),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -506,7 +521,7 @@ private fun MovieDetailsTechnicalSpecsCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Subtitles: ",
+                            text = stringResource(Res.string.subtitles_label),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -591,7 +606,7 @@ private fun MovieDetailsErrorView(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "Oops!",
+            text = stringResource(Res.string.oops),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -612,7 +627,7 @@ private fun MovieDetailsErrorView(
             )
         ) {
             Text(
-                text = "Retry",
+                text = stringResource(Res.string.retry),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
