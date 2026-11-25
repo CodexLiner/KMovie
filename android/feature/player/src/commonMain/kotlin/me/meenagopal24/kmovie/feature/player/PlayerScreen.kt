@@ -83,6 +83,9 @@ fun PlayerScreen(
             onTracksDiscovered = { audio, subs ->
                 viewModel.onEvent(PlayerUiEvent.OnTracksDiscovered(audio, subs))
             },
+            onPlaybackEnded = {
+                viewModel.onEvent(PlayerUiEvent.OnPlaybackEnded)
+            },
             modifier = Modifier.fillMaxSize()
         )
 

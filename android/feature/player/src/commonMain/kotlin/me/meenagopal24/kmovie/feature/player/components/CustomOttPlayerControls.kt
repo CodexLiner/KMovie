@@ -61,10 +61,12 @@ import me.meenagopal24.kmovie.feature.player.PlayerUiEvent
 import me.meenagopal24.kmovie.feature.player.PlayerUiState
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.back
+import me.meenagopal24.kmovie.resources.episodes
 import me.meenagopal24.kmovie.resources.forward_15s_label
 import me.meenagopal24.kmovie.resources.oops
 import me.meenagopal24.kmovie.resources.retry
 import me.meenagopal24.kmovie.resources.rewind_15s_label
+import me.meenagopal24.kmovie.resources.suggestions_label
 import me.meenagopal24.kmovie.resources.unlock_controls
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
@@ -314,7 +316,12 @@ fun CustomOttPlayerControls(
             ) {
                 PlayerTopBar(
                     title = uiState.displayTitle,
-                    hasEpisodes = uiState.hasEpisodes,
+                    hasEpisodes = uiState.hasEpisodes || uiState.hasSuggestions,
+                    episodesLabel = if (uiState.hasEpisodes) {
+                        stringResource(Res.string.episodes)
+                    } else {
+                        stringResource(Res.string.suggestions_label)
+                    },
                     isMuted = uiState.isMuted,
                     availableAudioTracks = uiState.availableAudioTracks,
                     selectedAudioTrack = uiState.selectedAudioTrack,
@@ -363,12 +370,28 @@ fun CustomOttPlayerControls(
             }
         }
 
-        uiState.activeSheet?.let { sheet ->
-            PlayerBottomSheet(
-                sheet = sheet,
+        if (uiState.isPlaybackEnded) {
+            PlayerUpNextOverlay(
                 uiState = uiState,
-                onEvent = onEvent
+                onEvent = onEvent,
+                modifier = Modifier.fillMaxSize()
             )
+        }
+
+        uiState.activeSheet?.let { sheet ->
+            if (sheet == PlayerSheet.EPISODES) {
+                PlayerEpisodesOverlay(
+                    uiState = uiState,
+                    onEvent = onEvent,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                PlayerBottomSheet(
+                    sheet = sheet,
+                    uiState = uiState,
+                    onEvent = onEvent
+                )
+            }
         }
     }
 }

@@ -47,6 +47,7 @@ class PlayerViewModel(
     private var fetchJob: Job? = null
     private var sessionJob: Job? = null
     private var heartbeatJob: Job? = null
+    private var autoPlayJob: Job? = null
 
     fun initPlayer(
         movieId: String,
@@ -55,16 +56,28 @@ class PlayerViewModel(
         startPositionMs: Long? = null,
         episodeId: String? = null
     ) {
+        autoPlayJob?.cancel()
         viewModelScope.launch {
             val user = sessionManager.getUser()
 
-            if (startPositionMs != null && startPositionMs > 0) {
-                _uiState.update {
-                    it.copy(
-                        currentPositionMs = startPositionMs,
-                        seekToPositionMs = startPositionMs
-                    )
-                }
+            val isNewMovie = _uiState.value.movieId.isNotBlank() && _uiState.value.movieId != movieId
+            _uiState.update {
+                it.copy(
+                    isPlaybackEnded = false,
+                    isAutoPlayCancelled = false,
+                    autoPlayCountdownSeconds = 10,
+                    activeEpisodeId = episodeId.orEmpty(),
+                    currentPositionMs = if (startPositionMs != null && startPositionMs > 0) startPositionMs else 0L,
+                    seekToPositionMs = if (startPositionMs != null && startPositionMs > 0) startPositionMs else null,
+                    details = if (isNewMovie) null else it.details,
+                    episodes = if (isNewMovie) emptyList() else it.episodes,
+                    isSeries = if (isNewMovie) false else it.isSeries,
+                    availableAudioTracks = if (isNewMovie) emptyList() else it.availableAudioTracks,
+                    availableSubtitleTracks = if (isNewMovie) emptyList() else it.availableSubtitleTracks,
+                    availableQualities = if (isNewMovie) emptyList() else it.availableQualities,
+                    selectedAudioTrack = if (isNewMovie) "" else it.selectedAudioTrack,
+                    selectedSubtitleTrack = if (isNewMovie) "" else it.selectedSubtitleTrack
+                )
             }
 
             if (videoUrl.isNotBlank()) {
@@ -241,7 +254,10 @@ class PlayerViewModel(
                                         number = ep.episodeNumber,
                                         title = "S${season.seasonNumber} E${ep.episodeNumber} • ${ep.title}",
                                         duration = ep.runtimeMinutes?.let { "${it}m" } ?: "",
-                                        videoUrl = ""
+                                        videoUrl = "",
+                                        thumbnailUrl = ep.fullStillUrl(NetworkClientConfig.baseUrl)
+                                            ?: details.fullBackdropUrl(NetworkClientConfig.baseUrl),
+                                        overview = ep.overview
                                     )
                                 }
                             }
@@ -263,7 +279,7 @@ class PlayerViewModel(
                                 selectedAudioTrack = audioTracks.firstOrNull().orEmpty(),
                                 selectedSubtitleTrack = subTracks.firstOrNull().orEmpty(),
                                 episodes = episodeItems,
-                                activeEpisodeId = episodeItems.firstOrNull()?.id.orEmpty()
+                                activeEpisodeId = it.activeEpisodeId.ifEmpty { episodeItems.firstOrNull()?.id.orEmpty() }
                             )
                         }
                     }
@@ -393,6 +409,8 @@ class PlayerViewModel(
             }
 
             is PlayerUiEvent.SelectEpisode -> {
+                autoPlayJob?.cancel()
+                stopActiveSession()
                 val selected = _uiState.value.episodes.find { it.id == event.episodeId }
                 val seriesId = _uiState.value.movieId
                 _uiState.update {
@@ -400,6 +418,9 @@ class PlayerViewModel(
                         activeEpisodeId = event.episodeId,
                         title = selected?.title ?: it.title,
                         currentPositionMs = 0L,
+                        isPlaybackEnded = false,
+                        isAutoPlayCancelled = false,
+                        isPlaying = true,
                         activeSheet = null
                     )
                 }
@@ -409,8 +430,103 @@ class PlayerViewModel(
                 resetAutoHideTimer()
             }
 
+            is PlayerUiEvent.SelectSuggestedMovie -> {
+                autoPlayJob?.cancel()
+                stopActiveSession()
+                _uiState.update {
+                    it.copy(
+                        videoUrl = "",
+                        details = null,
+                        episodes = emptyList(),
+                        isSeries = false,
+                        availableAudioTracks = emptyList(),
+                        availableSubtitleTracks = emptyList(),
+                        availableQualities = emptyList(),
+                        selectedAudioTrack = "",
+                        selectedSubtitleTrack = "",
+                        activeEpisodeId = "",
+                        isPlaybackEnded = false,
+                        isAutoPlayCancelled = false,
+                        isPlaying = true,
+                        activeSheet = null
+                    )
+                }
+                initPlayer(
+                    movieId = event.movieId,
+                    title = event.title,
+                    videoUrl = "",
+                    startPositionMs = null,
+                    episodeId = null
+                )
+            }
+
+            PlayerUiEvent.OnPlaybackEnded -> {
+                if (_uiState.value.isPlaybackEnded) return
+                val token = _uiState.value.sessionToken
+                val endPosSec = (_uiState.value.totalDurationMs.takeIf { it > 0 } ?: _uiState.value.currentPositionMs) / 1000
+                if (token.isNotBlank()) {
+                    viewModelScope.launch {
+                        try {
+                            sendPlaybackHeartbeatUseCase(
+                                PlaybackHeartbeatRequest(
+                                    sessionToken = token,
+                                    currentPositionSeconds = endPosSec,
+                                    durationDeltaSeconds = 1
+                                )
+                            ).collect {}
+                        } catch (_: Exception) {}
+                        stopActiveSession()
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        isPlaybackEnded = true,
+                        isPlaying = false,
+                        isAutoPlayCancelled = false,
+                        autoPlayCountdownSeconds = 10,
+                        activeSheet = null,
+                        showControls = false
+                    )
+                }
+                val hasNext = _uiState.value.nextEpisode != null || _uiState.value.nextSuggestion != null
+                if (hasNext) {
+                    startAutoPlayCountdown()
+                }
+            }
+
+            PlayerUiEvent.PlayNextNow -> {
+                autoPlayJob?.cancel()
+                playNextItem()
+            }
+
+            PlayerUiEvent.CancelAutoPlay -> {
+                autoPlayJob?.cancel()
+                _uiState.update { it.copy(isAutoPlayCancelled = true) }
+            }
+
+            PlayerUiEvent.ReplayVideo -> {
+                autoPlayJob?.cancel()
+                _uiState.update {
+                    it.copy(
+                        isPlaybackEnded = false,
+                        isAutoPlayCancelled = false,
+                        seekToPositionMs = 0L,
+                        currentPositionMs = 0L,
+                        isPlaying = true,
+                        showControls = true
+                    )
+                }
+                resetAutoHideTimer()
+            }
+
             is PlayerUiEvent.OpenSheet -> {
-                _uiState.update { it.copy(activeSheet = event.sheet) }
+                autoPlayJob?.cancel()
+                _uiState.update {
+                    it.copy(
+                        activeSheet = event.sheet,
+                        isAutoPlayCancelled = if (it.isPlaybackEnded) true else it.isAutoPlayCancelled
+                    )
+                }
                 autoHideJob?.cancel()
             }
 
@@ -420,6 +536,7 @@ class PlayerViewModel(
             }
 
             PlayerUiEvent.OnBackClick -> {
+                autoPlayJob?.cancel()
                 stopActiveSession()
                 viewModelScope.launch {
                     _uiEffect.send(PlayerUiEffect.NavigateBack)
@@ -481,7 +598,35 @@ class PlayerViewModel(
         }
     }
 
+    private fun startAutoPlayCountdown() {
+        autoPlayJob?.cancel()
+        autoPlayJob = viewModelScope.launch {
+            for (sec in 10 downTo 1) {
+                _uiState.update { it.copy(autoPlayCountdownSeconds = sec) }
+                delay(1000.milliseconds)
+                if (_uiState.value.isAutoPlayCancelled || !_uiState.value.isPlaybackEnded) return@launch
+            }
+            if (!_uiState.value.isAutoPlayCancelled && _uiState.value.isPlaybackEnded) {
+                playNextItem()
+            }
+        }
+    }
+
+    private fun playNextItem() {
+        val state = _uiState.value
+        val nextEp = state.nextEpisode
+        if (nextEp != null) {
+            onEvent(PlayerUiEvent.SelectEpisode(nextEp.id))
+            return
+        }
+        val nextMovie = state.nextSuggestion
+        if (nextMovie != null) {
+            onEvent(PlayerUiEvent.SelectSuggestedMovie(nextMovie.id, nextMovie.title))
+        }
+    }
+
     override fun onCleared() {
+        autoPlayJob?.cancel()
         stopActiveSession()
         super.onCleared()
     }

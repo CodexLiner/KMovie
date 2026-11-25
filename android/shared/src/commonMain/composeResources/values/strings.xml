@@ -178,4 +178,10 @@
     <string name="revoke_device_confirm_title">Revoke device access?</string>
     <string name="revoke_device_confirm_message">This will sign out and stop active playback on %1$s.</string>
     <string name="no_devices_found">No active devices found</string>
+    <string name="up_next_in">Up Next in %1$ds</string>
+    <string name="up_next_label">Up Next</string>
+    <string name="play_now">Play Now</string>
+    <string name="replay_video">Replay</string>
+    <string name="playing_now">Playing</string>
+    <string name="suggestions_label">More Like This</string>
 </resources>

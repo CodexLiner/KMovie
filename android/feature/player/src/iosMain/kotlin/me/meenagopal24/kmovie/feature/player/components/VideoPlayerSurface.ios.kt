@@ -41,6 +41,7 @@ actual fun VideoPlayerSurface(
     onAdStateChanged: ((Boolean) -> Unit)?,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)?,
+    onPlaybackEnded: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val playerViewController = remember {

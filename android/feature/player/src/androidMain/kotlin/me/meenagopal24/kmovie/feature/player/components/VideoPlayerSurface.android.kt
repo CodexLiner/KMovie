@@ -63,6 +63,7 @@ actual fun VideoPlayerSurface(
     onAdStateChanged: ((Boolean) -> Unit)?,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)?,
+    onPlaybackEnded: (() -> Unit)?,
     modifier: Modifier
 ) {
     val context = LocalContext.current
@@ -167,6 +168,9 @@ actual fun VideoPlayerSurface(
                 onBufferingChanged?.invoke(isBuffering)
                 if (playbackState == Player.STATE_READY && exoPlayer.duration > 0 && !isAd) {
                     onProgressUpdate?.invoke(exoPlayer.currentPosition, exoPlayer.duration)
+                }
+                if (playbackState == Player.STATE_ENDED && !isAd) {
+                    onPlaybackEnded?.invoke()
                 }
             }
         }

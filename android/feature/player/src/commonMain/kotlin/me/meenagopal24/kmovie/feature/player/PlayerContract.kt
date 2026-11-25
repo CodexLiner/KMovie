@@ -2,6 +2,7 @@ package me.meenagopal24.kmovie.feature.player
 
 import androidx.compose.runtime.Immutable
 import me.meenagopal24.kmovie.domain.movie.models.AdConfigData
+import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 
 enum class AspectRatioMode(val label: String) {
@@ -17,7 +18,9 @@ data class EpisodeItem(
     val number: Int,
     val title: String,
     val duration: String = "",
-    val videoUrl: String = ""
+    val videoUrl: String = "",
+    val thumbnailUrl: String? = null,
+    val overview: String? = null
 )
 
 @Immutable
@@ -51,10 +54,30 @@ data class PlayerUiState(
     val details: MovieDetailsData? = null,
     val errorMessage: String? = null,
     val isAuthRequired: Boolean = false,
-    val activeSheet: PlayerSheet? = null
+    val activeSheet: PlayerSheet? = null,
+    val isPlaybackEnded: Boolean = false,
+    val autoPlayCountdownSeconds: Int = 10,
+    val isAutoPlayCancelled: Boolean = false
 ) {
     val hasEpisodes: Boolean
         get() = isSeries || episodes.isNotEmpty()
+
+    val hasSuggestions: Boolean
+        get() = details?.similar.orEmpty().any { it.id != movieId }
+
+    val nextEpisode: EpisodeItem?
+        get() {
+            if (episodes.isEmpty()) return null
+            val currentIdx = episodes.indexOfFirst { it.id == activeEpisodeId }
+            return if (currentIdx >= 0 && currentIdx + 1 < episodes.size) {
+                episodes[currentIdx + 1]
+            } else null
+        }
+
+    val nextSuggestion: Movie?
+        get() = if (nextEpisode == null) {
+            details?.similar.orEmpty().firstOrNull { it.id != movieId }
+        } else null
 
     val formattedCurrentTime: String
         get() = formatDuration(currentPositionMs)
@@ -86,6 +109,7 @@ sealed interface PlayerUiEvent {
         PlayerUiEvent
 
     data class SelectEpisode(val episodeId: String) : PlayerUiEvent
+    data class SelectSuggestedMovie(val movieId: String, val title: String) : PlayerUiEvent
     data class OpenSheet(val sheet: PlayerSheet) : PlayerUiEvent
     data object CloseSheet : PlayerUiEvent
     data object OnBackClick : PlayerUiEvent
@@ -93,6 +117,10 @@ sealed interface PlayerUiEvent {
     data object OnSeekHandled : PlayerUiEvent
     data class OnBufferingChanged(val isBuffering: Boolean) : PlayerUiEvent
     data class OnAdStateChanged(val isAdPlaying: Boolean) : PlayerUiEvent
+    data object OnPlaybackEnded : PlayerUiEvent
+    data object PlayNextNow : PlayerUiEvent
+    data object CancelAutoPlay : PlayerUiEvent
+    data object ReplayVideo : PlayerUiEvent
     data object Retry : PlayerUiEvent
     data object OnSignInClick : PlayerUiEvent
 }
