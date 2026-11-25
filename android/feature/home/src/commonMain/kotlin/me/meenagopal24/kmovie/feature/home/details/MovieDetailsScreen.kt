@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Hd
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -39,10 +40,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +57,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,12 +65,15 @@ import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
 import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
+import me.meenagopal24.kmovie.core.designsystem.components.KMovieDropdownMenu
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.CastMember
+import me.meenagopal24.kmovie.domain.movie.models.EpisodeInfo
 import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 import me.meenagopal24.kmovie.domain.movie.models.MovieMedia
+import me.meenagopal24.kmovie.domain.movie.models.SeasonInfo
 import me.meenagopal24.kmovie.feature.home.details.components.MovieDetailsSkeleton
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.add_to_watchlist
@@ -137,7 +146,8 @@ fun MovieDetailsScreen(
             uiState.details != null -> MovieDetailsContent(
                 details = uiState.details!!,
                 isInWatchlist = uiState.isInWatchlist,
-                onEvent = viewModel::onEvent
+                onEvent = viewModel::onEvent,
+                onPlayClick = onPlayClick
             )
         }
 
@@ -153,6 +163,7 @@ fun MovieDetailsContent(
     details: MovieDetailsData,
     isInWatchlist: Boolean,
     onEvent: (MovieDetailsUiEvent) -> Unit,
+    onPlayClick: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val movie = details.movie
@@ -259,6 +270,15 @@ fun MovieDetailsContent(
         ) {
             movie.overview?.takeIf { it.isNotBlank() }?.let { overviewText ->
                 MovieDetailsOverviewSection(overview = overviewText)
+            }
+
+            if (details.hasSeasons) {
+                MovieDetailsSeasonsSection(
+                    seasons = details.seasons,
+                    onEpisodeClick = { episodeId, episodeTitle ->
+                        onPlayClick(episodeId, episodeTitle)
+                    }
+                )
             }
 
             if (!movie.director.isNullOrBlank() || movie.writers.isNotEmpty()) {
@@ -713,6 +733,193 @@ private fun CastItem(
                 softWrap = false,
                 modifier = Modifier.basicMarquee()
             )
+        }
+    }
+}
+
+@Composable
+private fun MovieDetailsSeasonsSection(
+    seasons: List<SeasonInfo>,
+    onEpisodeClick: (episodeId: String, title: String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (seasons.isEmpty()) return
+
+    var selectedSeasonIndex by remember { mutableStateOf(0) }
+    val activeSeason = seasons.getOrNull(selectedSeasonIndex) ?: seasons.first()
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Episodes",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            if (seasons.size > 1) {
+                var showSeasonMenu by remember { mutableStateOf(false) }
+                Box {
+                    Surface(
+                        onClick = { showSeasonMenu = true },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = activeSeason.title,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    KMovieDropdownMenu(
+                        expanded = showSeasonMenu,
+                        onDismissRequest = { showSeasonMenu = false },
+                        items = seasons,
+                        selectedItem = activeSeason,
+                        itemLabel = { it.title },
+                        onItemSelected = { season ->
+                            val index = seasons.indexOf(season)
+                            if (index >= 0) selectedSeasonIndex = index
+                            showSeasonMenu = false
+                        }
+                    )
+                }
+            } else {
+                Text(
+                    text = activeSeason.title,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            activeSeason.episodes.forEach { episode ->
+                EpisodeItemCard(
+                    episode = episode,
+                    onEpisodeClick = { onEpisodeClick(episode.id, episode.title) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeItemCard(
+    episode: EpisodeInfo,
+    onEpisodeClick: () -> Unit
+) {
+    val stillUrl = episode.fullStillUrl(NetworkClientConfig.baseUrl)
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onEpisodeClick() },
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(130.dp)
+                    .height(75.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                if (!stillUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = stillUrl,
+                        contentDescription = episode.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "E${episode.episodeNumber}",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .align(Alignment.Center)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = "Play",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${episode.episodeNumber}. ${episode.title}",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (episode.formattedRuntime.isNotEmpty() || !episode.airDate.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = listOfNotNull(episode.formattedRuntime.takeIf { it.isNotEmpty() }, episode.airDate).joinToString(" • "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                episode.overview?.takeIf { it.isNotBlank() }?.let { overview ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = overview,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
     }
 }
