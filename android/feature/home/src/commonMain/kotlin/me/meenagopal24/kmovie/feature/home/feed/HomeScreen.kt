@@ -100,6 +100,7 @@ fun HomeScreenContent(
 
     DynamicGradientContainer(
         seedKey = activeHeroSeed,
+        enabled = !(uiState.isLoading && uiState.homeData == null),
         modifier = modifier.fillMaxSize()
     ) {
         PullToRefreshBox(

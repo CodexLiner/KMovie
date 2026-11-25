@@ -166,6 +166,7 @@ fun MovieDetailsScreen(
 
     DynamicGradientContainer(
         seedKey = movieSeed,
+        enabled = !uiState.isLoading && uiState.details != null,
         modifier = Modifier.fillMaxSize()
     ) {
         when {

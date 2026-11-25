@@ -311,18 +311,25 @@ fun Modifier.dynamicGradient(
 fun DynamicGradientContainer(
     seedKey: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     fallbackColor: Color = MaterialTheme.colorScheme.primary,
     backgroundColor: Color = MaterialTheme.colorScheme.background,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val bgModifier = if (enabled) {
+        Modifier.dynamicGradient(
+            seedKey = seedKey,
+            fallbackColor = fallbackColor,
+            backgroundColor = backgroundColor
+        )
+    } else {
+        Modifier.background(backgroundColor)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .dynamicGradient(
-                seedKey = seedKey,
-                fallbackColor = fallbackColor,
-                backgroundColor = backgroundColor
-            )
+            .then(bgModifier)
     ) {
         content()
     }
