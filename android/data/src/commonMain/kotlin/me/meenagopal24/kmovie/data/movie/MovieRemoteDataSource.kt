@@ -19,7 +19,7 @@ import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 interface MovieRemoteDataSource {
     fun fetchHomeData(): Flow<ResponseResult<HomeData>>
     fun fetchMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
-    fun createPlaybackSession(movieId: String): Flow<ResponseResult<PlaybackSessionData>>
+    fun createPlaybackSession(movieId: String, episodeId: String? = null): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>
     fun checkWatchlistStatus(movieId: String): Flow<ResponseResult<WatchlistStatusData>>
     fun addToWatchlist(movieId: String): Flow<ResponseResult<Unit>>
@@ -38,9 +38,15 @@ class MovieRemoteDataSourceImpl(
         httpClient.get("movies/$movieId")
     }
 
-    override fun createPlaybackSession(movieId: String): Flow<ResponseResult<PlaybackSessionData>> = executeNetworkCall {
+    override fun createPlaybackSession(movieId: String, episodeId: String?): Flow<ResponseResult<PlaybackSessionData>> = executeNetworkCall {
         httpClient.post("playback/session") {
-            setBody(CreatePlaybackSessionRequest(movieId = movieId, deviceId = DeviceManager.getDeviceId()))
+            setBody(
+                CreatePlaybackSessionRequest(
+                    movieId = movieId,
+                    episodeId = episodeId,
+                    deviceId = DeviceManager.getDeviceId()
+                )
+            )
         }
     }
 

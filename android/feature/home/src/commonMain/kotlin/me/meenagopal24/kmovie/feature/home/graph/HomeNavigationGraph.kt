@@ -39,8 +39,14 @@ class HomeNavigationGraph : KMovieNavigation {
                 onMovieClick = { movieId ->
                     navController.navigate(Screens.MovieDetails(movieId))
                 },
-                onPlayClick = { movieId, title ->
-                    navController.navigate(Screens.Player(movieId = movieId, title = title))
+                onPlayClick = { movieId, title, episodeId ->
+                    navController.navigate(
+                        Screens.Player(
+                            movieId = movieId,
+                            episodeId = episodeId,
+                            title = title
+                        )
+                    )
                 }
             )
         }

@@ -17,6 +17,7 @@ data class AdConfigData(
 @Serializable
 data class CreatePlaybackSessionRequest(
     val movieId: String,
+    val episodeId: String? = null,
     val deviceId: String
 )
 
@@ -24,6 +25,9 @@ data class CreatePlaybackSessionRequest(
 data class PlaybackSessionData(
     val sessionToken: String = "",
     val movieId: String = "",
+    val episodeId: String? = null,
+    val episodeTitle: String? = null,
+    val contentType: String? = null,
     val title: String = "",
     val streamUrl: String = "",
     val adTagUrl: String? = null,

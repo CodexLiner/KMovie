@@ -102,7 +102,7 @@ fun MovieDetailsScreen(
     movieId: String,
     onBackClick: () -> Unit,
     onMovieClick: (String) -> Unit = {},
-    onPlayClick: (String, String) -> Unit = { _, _ -> },
+    onPlayClick: (movieId: String, title: String, episodeId: String?) -> Unit = { _, _, _ -> },
     viewModel: MovieDetailsViewModel = koinViewModel()
 ) {
     val globalUiManager: GlobalUiManager = koinInject()
@@ -120,11 +120,11 @@ fun MovieDetailsScreen(
                 is MovieDetailsUiEffect.ShowToast -> globalUiManager.showToast(effect.message)
                 is MovieDetailsUiEffect.PlayMedia -> {
                     val title = uiState.details?.movie?.title ?: "Movie"
-                    onPlayClick(effect.movieId, title)
+                    onPlayClick(effect.movieId, title, null)
                 }
                 is MovieDetailsUiEffect.PlayMediaFromStart -> {
                     val title = uiState.details?.movie?.title ?: "Movie"
-                    onPlayClick(effect.movieId, title)
+                    onPlayClick(effect.movieId, title, null)
                 }
             }
         }
@@ -164,7 +164,7 @@ fun MovieDetailsContent(
     details: MovieDetailsData,
     isInWatchlist: Boolean,
     onEvent: (MovieDetailsUiEvent) -> Unit,
-    onPlayClick: (String, String) -> Unit = { _, _ -> },
+    onPlayClick: (movieId: String, title: String, episodeId: String?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val movie = details.movie
@@ -283,7 +283,7 @@ fun MovieDetailsContent(
                 MovieDetailsSeasonsSection(
                     seasons = details.seasons,
                     onEpisodeClick = { episodeId, episodeTitle ->
-                        onPlayClick(episodeId, episodeTitle)
+                        onPlayClick(details.movie.id, "${details.movie.title} — $episodeTitle", episodeId)
                     }
                 )
             }

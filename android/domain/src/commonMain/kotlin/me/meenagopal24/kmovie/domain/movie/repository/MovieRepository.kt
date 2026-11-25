@@ -11,7 +11,7 @@ import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 interface MovieRepository {
     fun getHomeFeed(): Flow<ResponseResult<HomeData>>
     fun getMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
-    fun createPlaybackSession(movieId: String): Flow<ResponseResult<PlaybackSessionData>>
+    fun createPlaybackSession(movieId: String, episodeId: String? = null): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>
     fun checkWatchlistStatus(movieId: String): Flow<ResponseResult<WatchlistStatusData>>
     fun addToWatchlist(movieId: String): Flow<ResponseResult<Unit>>

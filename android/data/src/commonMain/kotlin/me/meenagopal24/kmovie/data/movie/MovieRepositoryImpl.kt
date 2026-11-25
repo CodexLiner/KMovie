@@ -21,8 +21,8 @@ class MovieRepositoryImpl(
         return remoteDataSource.fetchMovieDetails(movieId)
     }
 
-    override fun createPlaybackSession(movieId: String): Flow<ResponseResult<PlaybackSessionData>> {
-        return remoteDataSource.createPlaybackSession(movieId)
+    override fun createPlaybackSession(movieId: String, episodeId: String?): Flow<ResponseResult<PlaybackSessionData>> {
+        return remoteDataSource.createPlaybackSession(movieId, episodeId)
     }
 
     override fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>> {

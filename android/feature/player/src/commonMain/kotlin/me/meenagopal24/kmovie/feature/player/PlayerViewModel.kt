@@ -42,7 +42,13 @@ class PlayerViewModel(
     private var sessionJob: Job? = null
     private var heartbeatJob: Job? = null
 
-    fun initPlayer(movieId: String, title: String, videoUrl: String, startPositionMs: Long? = null) {
+    fun initPlayer(
+        movieId: String,
+        title: String,
+        videoUrl: String,
+        startPositionMs: Long? = null,
+        episodeId: String? = null
+    ) {
         viewModelScope.launch {
             val user = sessionManager.getUser()
 
@@ -93,7 +99,7 @@ class PlayerViewModel(
                         )
                     }
                     loadMovieDetails(movieId)
-                    createPlaybackSession(movieId)
+                    createPlaybackSession(movieId, episodeId)
                 }
             } else {
                 _uiState.update {
@@ -106,12 +112,12 @@ class PlayerViewModel(
         }
     }
 
-    private fun createPlaybackSession(movieId: String) {
+    private fun createPlaybackSession(movieId: String, episodeId: String? = null) {
         sessionJob?.cancel()
         sessionJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, isAuthRequired = false) }
 
-            createPlaybackSessionUseCase(movieId).collect { result ->
+            createPlaybackSessionUseCase(movieId, episodeId).collect { result ->
                 when (result) {
                     is ResponseResult.Loading -> {
                         _uiState.update { it.copy(isLoading = true) }
@@ -124,6 +130,11 @@ class PlayerViewModel(
 
                         if (resolvedUrl.isNotBlank()) {
                             _uiState.update {
+                                val resolvedTitle = session.episodeTitle?.let { ep ->
+                                    val baseTitle = session.title.ifEmpty { it.title }
+                                    if (baseTitle.isNotBlank()) "$baseTitle — $ep" else ep
+                                } ?: session.title.ifEmpty { it.title }
+
                                 it.copy(
                                     isLoading = false,
                                     isBuffering = true,
@@ -131,7 +142,8 @@ class PlayerViewModel(
                                     videoUrl = resolvedUrl,
                                     adTagUrl = session.adTagUrl ?: session.adConfig?.adTagUrl,
                                     adConfig = session.adConfig,
-                                    title = session.title.ifEmpty { it.title },
+                                    activeEpisodeId = session.episodeId ?: episodeId ?: it.activeEpisodeId,
+                                    title = resolvedTitle,
                                     currentPositionMs = if (startPosMs > 0) startPosMs else it.currentPositionMs,
                                     seekToPositionMs = if (startPosMs > 0) startPosMs else null,
                                     errorMessage = null,
@@ -211,22 +223,22 @@ class PlayerViewModel(
                         val subTracks = media?.subtitleLanguages.orEmpty().map { it.label.ifEmpty { it.code } }
                         val qualities = media?.streamingQualities.orEmpty()
 
-                        val isSeriesContent = details.sections.any {
-                            it.title.contains("Episode", ignoreCase = true) || it.title.contains("Season", ignoreCase = true)
-                        }
+                        val isSeriesContent = details.hasSeasons ||
+                            details.movie.contentType.equals("SERIES", ignoreCase = true) ||
+                            details.seasons.isNotEmpty()
 
                         val episodeItems = if (isSeriesContent) {
-                            details.sections
-                                .flatMap { it.items }
-                                .mapIndexed { index, item ->
+                            details.seasons.flatMap { season ->
+                                season.episodes.map { ep ->
                                     EpisodeItem(
-                                        id = item.id,
-                                        number = index + 1,
-                                        title = item.title,
-                                        duration = item.formattedRuntime,
+                                        id = ep.id,
+                                        number = ep.episodeNumber,
+                                        title = "S${season.seasonNumber} E${ep.episodeNumber} • ${ep.title}",
+                                        duration = ep.runtimeMinutes?.let { "${it}m" } ?: "",
                                         videoUrl = ""
                                     )
                                 }
+                            }
                         } else {
                             emptyList()
                         }
@@ -376,6 +388,7 @@ class PlayerViewModel(
 
             is PlayerUiEvent.SelectEpisode -> {
                 val selected = _uiState.value.episodes.find { it.id == event.episodeId }
+                val seriesId = _uiState.value.movieId
                 _uiState.update {
                     it.copy(
                         activeEpisodeId = event.episodeId,
@@ -384,8 +397,8 @@ class PlayerViewModel(
                         activeSheet = null
                     )
                 }
-                if (event.episodeId.isNotBlank()) {
-                    createPlaybackSession(event.episodeId)
+                if (seriesId.isNotBlank() && event.episodeId.isNotBlank()) {
+                    createPlaybackSession(seriesId, event.episodeId)
                 }
                 resetAutoHideTimer()
             }

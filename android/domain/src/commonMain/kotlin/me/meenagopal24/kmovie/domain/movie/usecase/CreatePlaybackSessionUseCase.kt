@@ -8,7 +8,7 @@ import me.meenagopal24.kmovie.domain.movie.repository.MovieRepository
 class CreatePlaybackSessionUseCase(
     private val movieRepository: MovieRepository
 ) {
-    operator fun invoke(movieId: String): Flow<ResponseResult<PlaybackSessionData>> {
-        return movieRepository.createPlaybackSession(movieId)
+    operator fun invoke(movieId: String, episodeId: String? = null): Flow<ResponseResult<PlaybackSessionData>> {
+        return movieRepository.createPlaybackSession(movieId, episodeId)
     }
 }

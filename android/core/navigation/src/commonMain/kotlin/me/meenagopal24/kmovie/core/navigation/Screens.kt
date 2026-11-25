@@ -17,6 +17,7 @@ sealed class Screens {
     @Serializable
     data class Player(
         val movieId: String,
+        val episodeId: String? = null,
         val title: String = "",
         val videoUrl: String = "",
         val startPositionMs: Long? = null

@@ -14,6 +14,7 @@ class PlayerNavigationGraph : KMovieNavigation {
             val args = backStackEntry.toRoute<Screens.Player>()
             PlayerScreen(
                 movieId = args.movieId,
+                episodeId = args.episodeId,
                 title = args.title,
                 videoUrl = args.videoUrl,
                 startPositionMs = args.startPositionMs,

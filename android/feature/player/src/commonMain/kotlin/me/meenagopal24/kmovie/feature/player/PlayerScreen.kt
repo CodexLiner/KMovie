@@ -18,6 +18,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun PlayerScreen(
     movieId: String,
+    episodeId: String? = null,
     title: String = "",
     videoUrl: String = "",
     startPositionMs: Long? = null,
@@ -28,9 +29,10 @@ fun PlayerScreen(
     val globalUiManager: GlobalUiManager = koinInject()
     val gestureController = rememberPlayerGestureController()
 
-    LaunchedEffect(movieId, videoUrl) {
+    LaunchedEffect(movieId, episodeId, videoUrl) {
         viewModel.initPlayer(
             movieId = movieId,
+            episodeId = episodeId,
             title = title,
             videoUrl = videoUrl,
             startPositionMs = startPositionMs
