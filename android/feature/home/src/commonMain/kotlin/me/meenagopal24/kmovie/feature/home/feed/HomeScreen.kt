@@ -39,10 +39,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.meenagopal24.kmovie.core.designsystem.components.ContinueWatchingSectionRow
+import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
 import me.meenagopal24.kmovie.core.designsystem.components.HeroFeaturedCarousel
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.Top10SectionRow
+import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.feature.home.feed.components.HomeSkeleton
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.failed_to_load_content
@@ -93,10 +95,13 @@ fun HomeScreenContent(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    val heroMovieSeed = uiState.homeData?.hero?.items?.firstOrNull()?.let {
+        it.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: it.id
+    } ?: ""
+
+    DynamicGradientContainer(
+        seedKey = heroMovieSeed,
+        modifier = modifier.fillMaxSize()
     ) {
         PullToRefreshBox(
             isRefreshing = uiState.isRefreshing,

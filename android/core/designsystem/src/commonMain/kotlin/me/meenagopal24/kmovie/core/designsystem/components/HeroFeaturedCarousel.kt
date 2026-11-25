@@ -111,13 +111,18 @@ fun HeroFeaturedCarousel(
                     )
                 }
 
+                val dynamicGradient = rememberDynamicGradientBrush(
+                    seedKey = movie.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: movie.id
+                )
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .background(dynamicGradient)
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.65f),
+                                    Color.Black.copy(alpha = 0.55f),
                                     Color.Transparent,
                                     MaterialTheme.colorScheme.background.copy(alpha = 0.35f),
                                     MaterialTheme.colorScheme.background.copy(alpha = 0.85f),

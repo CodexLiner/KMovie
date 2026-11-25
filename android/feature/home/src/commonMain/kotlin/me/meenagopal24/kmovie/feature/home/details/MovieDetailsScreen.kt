@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
+import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
@@ -119,10 +120,11 @@ fun MovieDetailsScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    val movieSeed = uiState.details?.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: uiState.details?.movie?.title ?: movieId
+
+    DynamicGradientContainer(
+        seedKey = movieSeed,
+        modifier = Modifier.fillMaxSize()
     ) {
         when {
             uiState.isLoading -> MovieDetailsSkeleton()
