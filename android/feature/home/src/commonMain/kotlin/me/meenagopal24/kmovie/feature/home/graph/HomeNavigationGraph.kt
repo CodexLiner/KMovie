@@ -36,6 +36,12 @@ class HomeNavigationGraph : KMovieNavigation {
                 onSeeAllClick = { sectionId, title ->
                     navController.navigate(Screens.SectionSeeAll(sectionId = sectionId, title = title))
                 },
+                onSearchClick = {
+                    navController.navigate(Screens.Search)
+                },
+                onWatchlistClick = {
+                    navController.navigate(Screens.Watchlist)
+                },
                 onProfileClick = {
                     navController.navigate(Screens.Profile)
                 }
@@ -44,6 +50,7 @@ class HomeNavigationGraph : KMovieNavigation {
 
         navGraphBuilder.composable<Screens.Search> {
             SearchScreen(
+                onBackClick = { navController.popBackStack() },
                 onMovieClick = { movieId ->
                     navController.navigate(Screens.MovieDetails(movieId))
                 }
@@ -52,13 +59,12 @@ class HomeNavigationGraph : KMovieNavigation {
 
         navGraphBuilder.composable<Screens.Watchlist> {
             WatchlistScreen(
+                onBackClick = { navController.popBackStack() },
                 onMovieClick = { movieId ->
                     navController.navigate(Screens.MovieDetails(movieId))
                 },
                 onExploreClick = {
-                    navController.navigate(Screens.Home) {
-                        popUpTo(Screens.Home) { inclusive = true }
-                    }
+                    navController.popBackStack(Screens.Home, inclusive = false)
                 }
             )
         }

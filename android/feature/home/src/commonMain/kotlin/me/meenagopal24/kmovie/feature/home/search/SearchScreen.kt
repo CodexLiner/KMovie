@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.meenagopal24.kmovie.core.designsystem.components.BackArrowIcon
 import me.meenagopal24.kmovie.core.designsystem.components.MovieCardItem
 import me.meenagopal24.kmovie.feature.home.seeall.components.SectionSeeAllCardSkeleton
 import me.meenagopal24.kmovie.feature.home.seeall.components.SectionSeeAllSkeleton
@@ -94,6 +95,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
+    onBackClick: () -> Unit,
     onMovieClick: (String) -> Unit,
     viewModel: SearchViewModel = koinViewModel()
 ) {
@@ -123,14 +125,21 @@ fun SearchScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        // Sleek Search Header with Pill Search Bar + Filter Button
+        // Sleek Search Header with Back Button, Pill Search Bar + Filter Button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                .padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            IconButton(onClick = onBackClick) {
+                BackArrowIcon(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+
             Row(
                 modifier = Modifier
                     .weight(1f)

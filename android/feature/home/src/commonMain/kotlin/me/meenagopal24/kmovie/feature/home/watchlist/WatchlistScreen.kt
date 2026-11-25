@@ -53,6 +53,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun WatchlistScreen(
+    onBackClick: () -> Unit,
     onMovieClick: (String) -> Unit,
     onExploreClick: () -> Unit,
     viewModel: WatchlistViewModel = koinViewModel()
@@ -85,6 +86,7 @@ fun WatchlistScreen(
     ) {
         KMovieTopBar(
             title = stringResource(Res.string.my_list_title),
+            onBackClick = onBackClick,
             backgroundBrush = null,
             backgroundColor = MaterialTheme.colorScheme.background,
             contentColor = MaterialTheme.colorScheme.onBackground

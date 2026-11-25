@@ -22,6 +22,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -42,6 +43,9 @@ import me.meenagopal24.kmovie.core.designsystem.components.CollectionSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.ContinueWatchingSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
 import me.meenagopal24.kmovie.core.designsystem.components.HeroFeaturedCarousel
+import me.meenagopal24.kmovie.core.designsystem.components.KMovieBottomBar
+import me.meenagopal24.kmovie.core.designsystem.components.KMovieBottomIcons
+import me.meenagopal24.kmovie.core.designsystem.components.KMovieBottomNavItem
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.Top10SectionRow
@@ -49,6 +53,9 @@ import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.feature.home.feed.components.HomeSkeleton
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.failed_to_load_content
+import me.meenagopal24.kmovie.resources.nav_home
+import me.meenagopal24.kmovie.resources.nav_my_list
+import me.meenagopal24.kmovie.resources.nav_search
 import me.meenagopal24.kmovie.resources.oops
 import me.meenagopal24.kmovie.resources.retry
 import org.jetbrains.compose.resources.stringResource
@@ -60,6 +67,8 @@ fun HomeScreen(
     onCollectionClick: (collectionId: String, title: String) -> Unit = { _, _ -> },
     onPlayClick: (movieId: String, title: String, startPositionMs: Long?, episodeId: String?) -> Unit = { _, _, _, _ -> },
     onSeeAllClick: (sectionId: String, title: String) -> Unit = { _, _ -> },
+    onSearchClick: () -> Unit = {},
+    onWatchlistClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
@@ -80,6 +89,8 @@ fun HomeScreen(
     HomeScreenContent(
         uiState = uiState,
         onEvent = viewModel::onEvent,
+        onSearchClick = onSearchClick,
+        onWatchlistClick = onWatchlistClick,
         onProfileClick = onProfileClick
     )
 }
@@ -88,6 +99,8 @@ fun HomeScreen(
 fun HomeScreenContent(
     uiState: HomeUiState,
     onEvent: (HomeUiEvent) -> Unit,
+    onSearchClick: () -> Unit = {},
+    onWatchlistClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -98,11 +111,44 @@ fun HomeScreenContent(
         )
     }
 
-    DynamicGradientContainer(
-        seedKey = activeHeroSeed,
-        enabled = !(uiState.isLoading && uiState.homeData == null),
-        modifier = modifier.fillMaxSize()
-    ) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            KMovieBottomBar(
+                items = listOf(
+                    KMovieBottomNavItem(
+                        label = stringResource(Res.string.nav_home),
+                        icon = KMovieBottomIcons.Home,
+                        unselectedIcon = KMovieBottomIcons.HomeOutlined,
+                        selected = true,
+                        onClick = { }
+                    ),
+                    KMovieBottomNavItem(
+                        label = stringResource(Res.string.nav_search),
+                        icon = KMovieBottomIcons.Search,
+                        unselectedIcon = KMovieBottomIcons.SearchOutlined,
+                        selected = false,
+                        onClick = onSearchClick
+                    ),
+                    KMovieBottomNavItem(
+                        label = stringResource(Res.string.nav_my_list),
+                        icon = KMovieBottomIcons.MyList,
+                        unselectedIcon = KMovieBottomIcons.MyListOutlined,
+                        selected = false,
+                        onClick = onWatchlistClick
+                    )
+                )
+            )
+        }
+    ) { innerPadding ->
+        DynamicGradientContainer(
+            seedKey = activeHeroSeed,
+            enabled = !(uiState.isLoading && uiState.homeData == null),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = innerPadding.calculateBottomPadding())
+        ) {
         PullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
             onRefresh = { onEvent(HomeUiEvent.RefreshFeed) },
@@ -127,7 +173,7 @@ fun HomeScreenContent(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 92.dp)
+                        contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
                         if (heroItems.isNotEmpty()) {
                             item(key = "hero_carousel") {
@@ -243,6 +289,7 @@ fun HomeScreenContent(
                 }
             }
         )
+        }
     }
 }
 
