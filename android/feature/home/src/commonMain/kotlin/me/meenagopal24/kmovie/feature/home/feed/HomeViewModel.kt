@@ -54,7 +54,13 @@ class HomeViewModel(
             }
             is HomeUiEvent.OnPlayClick -> {
                 viewModelScope.launch {
-                    _uiEffect.send(HomeUiEffect.NavigateToPlayer(event.movieId, event.title))
+                    _uiEffect.send(
+                        HomeUiEffect.NavigateToPlayer(
+                            movieId = event.movieId,
+                            title = event.title,
+                            startPositionMs = event.startPositionMs
+                        )
+                    )
                 }
             }
         }

@@ -95,7 +95,7 @@ fun MovieSectionRow(
 fun ContinueWatchingSectionRow(
     title: String,
     movies: List<Movie>,
-    onPlayClick: (movieId: String, title: String) -> Unit,
+    onPlayClick: (movieId: String, title: String, startPositionMs: Long?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (movies.isEmpty()) return
@@ -115,9 +115,10 @@ fun ContinueWatchingSectionRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             items(movies, key = { it.id }) { movie ->
+                val startPosMs = movie.watchProgress?.positionSeconds?.let { it * 1000L }
                 ContinueWatchingCardItem(
                     movie = movie,
-                    onMovieClick = { onPlayClick(movie.id, movie.title) }
+                    onMovieClick = { onPlayClick(movie.id, movie.title, startPosMs) }
                 )
             }
         }
