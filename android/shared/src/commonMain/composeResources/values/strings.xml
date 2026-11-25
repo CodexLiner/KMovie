@@ -168,7 +168,14 @@
     <string name="no_movies_in_genre">No titles found in this genre</string>
     <string name="browse_by_genre">Browse by Genre</string>
     <string name="active_devices_title">Active Devices</string>
+    <string name="active_devices_subtitle">Manage devices currently signed into your account</string>
+    <string name="current_device_section">Current Device</string>
+    <string name="other_devices_section">Other Signed-In Devices</string>
+    <string name="active_devices_count">%1$d Active</string>
+    <string name="last_active_prefix">Last active %1$s</string>
     <string name="this_device_badge">This Device</string>
     <string name="revoke_device">Revoke</string>
+    <string name="revoke_device_confirm_title">Revoke device access?</string>
+    <string name="revoke_device_confirm_message">This will sign out and stop active playback on %1$s.</string>
     <string name="no_devices_found">No active devices found</string>
 </resources>
