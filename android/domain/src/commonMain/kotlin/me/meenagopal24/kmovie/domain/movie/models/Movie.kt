@@ -6,7 +6,11 @@ import kotlinx.serialization.Serializable
 data class WatchProgressData(
     val positionSeconds: Long? = null,
     val totalDurationSeconds: Long? = null,
-    val progressPercentage: Double? = null
+    val progressPercentage: Double? = null,
+    val episodeId: String? = null,
+    val episodeNumber: Int? = null,
+    val seasonNumber: Int? = null,
+    val episodeTitle: String? = null
 )
 
 @Serializable

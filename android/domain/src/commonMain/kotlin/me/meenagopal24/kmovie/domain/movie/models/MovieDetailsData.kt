@@ -112,7 +112,7 @@ data class MovieDetailsRaw(
     val contentLabels: List<String> = emptyList()
 ) {
     val isSeries: Boolean
-        get() = contentType?.equals("SERIES", ignoreCase = true) == true || (totalSeasons ?: 0) > 0
+        get() = contentType?.equals("SERIES", ignoreCase = true) == true
 }
 
 @Serializable

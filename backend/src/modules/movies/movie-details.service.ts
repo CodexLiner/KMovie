@@ -58,6 +58,10 @@ export interface MovieFullDetailsResponse {
       positionSeconds: number;
       totalDurationSeconds: number;
       progressPercentage: number;
+      episodeId?: string | null;
+      episodeNumber?: number | null;
+      seasonNumber?: number | null;
+      episodeTitle?: string | null;
     } | null;
     isCompleted: boolean;
   };
@@ -212,8 +216,12 @@ export class MovieDetailsService {
       isInWatchlist = wlRes.rowCount ? wlRes.rowCount > 0 : false;
 
       const whRes = await Database.query(
-        `SELECT last_position_seconds, total_duration_seconds, completed 
-         FROM watch_history WHERE user_id = $1 AND movie_id = $2`,
+        `SELECT wh.last_position_seconds, wh.total_duration_seconds, wh.completed, wh.episode_id,
+                e.episode_number, e.title as episode_title, s.season_number
+         FROM watch_history wh
+         LEFT JOIN episodes e ON wh.episode_id = e.id
+         LEFT JOIN seasons s ON e.season_id = s.id
+         WHERE wh.user_id = $1 AND wh.movie_id = $2`,
         [userId, movieId]
       );
       if (whRes.rowCount && whRes.rowCount > 0) {
@@ -227,6 +235,10 @@ export class MovieDetailsService {
           positionSeconds: pos,
           totalDurationSeconds: total,
           progressPercentage: pct,
+          episodeId: wh.episode_id || null,
+          episodeNumber: wh.episode_number != null ? Number(wh.episode_number) : null,
+          seasonNumber: wh.season_number != null ? Number(wh.season_number) : null,
+          episodeTitle: wh.episode_title || null,
         };
       }
     }
@@ -367,6 +379,10 @@ export class MovieDetailsService {
     const releaseDate = movie.release_date ? new Date(movie.release_date).toISOString().split('T')[0] : null;
     const releaseYear = releaseDate ? parseInt(releaseDate.split('-')[0], 10) : null;
 
+    const hasPlayableEpisode = seasons.some((s) => s.episodes.some((e) => e.playbackAvailable));
+    const playbackAvailable = streamingQualities.length > 0 || (movie.content_type === 'SERIES' && hasPlayableEpisode);
+    const effectiveCanPlay = (!movie.is_premium || userIsPremium) && playbackAvailable;
+
     return {
       movie: {
         id: movie.id,
@@ -385,8 +401,8 @@ export class MovieDetailsService {
         isFeatured: movie.is_featured === true,
         isPremium: movie.is_premium === true,
         contentType: movie.content_type === 'SERIES' ? 'SERIES' : 'MOVIE',
-        totalSeasons: Number(movie.total_seasons || seasons.length || 1),
-        totalEpisodes: Number(movie.total_episodes || 1),
+        totalSeasons: movie.content_type === 'SERIES' ? Number(movie.total_seasons || seasons.length || 1) : 0,
+        totalEpisodes: movie.content_type === 'SERIES' ? Number(movie.total_episodes || 0) : 0,
         imdbId: movie.imdb_id,
         tmdbId: movie.external_id,
         genres: genresRes.rows,
@@ -400,7 +416,7 @@ export class MovieDetailsService {
       },
       cast,
       media: {
-        playbackAvailable: streamingQualities.length > 0,
+        playbackAvailable,
         streamingQualities,
         audioLanguages: audioRes.rows.map((a) => ({
           code: a.language_code,
@@ -417,7 +433,7 @@ export class MovieDetailsService {
         })),
         trailers,
         requiresSubscription,
-        canPlay,
+        canPlay: effectiveCanPlay,
       },
       userState: {
         isInWatchlist,

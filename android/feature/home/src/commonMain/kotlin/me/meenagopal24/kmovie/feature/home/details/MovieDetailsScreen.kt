@@ -121,12 +121,40 @@ fun MovieDetailsScreen(
                 is MovieDetailsUiEffect.NavigateToMovie -> onMovieClick(effect.movieId)
                 is MovieDetailsUiEffect.ShowToast -> globalUiManager.showToast(effect.message)
                 is MovieDetailsUiEffect.PlayMedia -> {
-                    val title = uiState.details?.movie?.title ?: "Movie"
-                    onPlayClick(effect.movieId, title, null)
+                    val details = uiState.details
+                    val movieTitle = details?.movie?.title ?: "Movie"
+                    val isSeries = details?.movie?.isSeries == true || details?.hasSeasons == true
+                    if (isSeries) {
+                        val wp = details?.userState?.watchProgress
+                        val resumeEpId = wp?.episodeId?.takeIf { it.isNotBlank() }
+                        val allEpisodes = details?.seasons.orEmpty().flatMap { it.episodes }
+                        val targetEp = if (resumeEpId != null) {
+                            allEpisodes.firstOrNull { it.id == resumeEpId }
+                        } else {
+                            allEpisodes.firstOrNull { it.playbackAvailable } ?: allEpisodes.firstOrNull()
+                        }
+                        val epId = resumeEpId ?: targetEp?.id
+                        val epTitle = targetEp?.title ?: wp?.episodeTitle
+                        val displayTitle = if (!epTitle.isNullOrBlank()) "$movieTitle — $epTitle" else movieTitle
+                        onPlayClick(effect.movieId, displayTitle, epId)
+                    } else {
+                        onPlayClick(effect.movieId, movieTitle, null)
+                    }
                 }
                 is MovieDetailsUiEffect.PlayMediaFromStart -> {
-                    val title = uiState.details?.movie?.title ?: "Movie"
-                    onPlayClick(effect.movieId, title, null)
+                    val details = uiState.details
+                    val movieTitle = details?.movie?.title ?: "Movie"
+                    val isSeries = details?.movie?.isSeries == true || details?.hasSeasons == true
+                    if (isSeries) {
+                        val allEpisodes = details?.seasons.orEmpty().flatMap { it.episodes }
+                        val firstEp = allEpisodes.firstOrNull { it.playbackAvailable } ?: allEpisodes.firstOrNull()
+                        val displayTitle = if (firstEp != null && firstEp.title.isNotBlank()) {
+                            "$movieTitle — ${firstEp.title}"
+                        } else movieTitle
+                        onPlayClick(effect.movieId, displayTitle, firstEp?.id)
+                    } else {
+                        onPlayClick(effect.movieId, movieTitle, null)
+                    }
                 }
             }
         }
@@ -209,7 +237,13 @@ fun MovieDetailsContent(
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
+                val resumeEpLabel = watchProgress?.let { wp ->
+                    if (wp.seasonNumber != null && wp.episodeNumber != null) {
+                        "S${wp.seasonNumber} E${wp.episodeNumber}"
+                    } else null
+                }
                 val playButtonText = when {
+                    isResumable && resumeEpLabel != null -> "Resume $resumeEpLabel"
                     isResumable -> stringResource(Res.string.resume_playback)
                     movie.isSeries || details.hasSeasons -> stringResource(Res.string.play_series)
                     else -> stringResource(Res.string.play_movie)
