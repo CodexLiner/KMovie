@@ -446,17 +446,43 @@ export class PlaybackService {
     const isPreview = sessionToken.startsWith('pst_adm_') || session.admin_id != null;
 
     // Synchronize user watch history ("Continue Watching") only for real consumer sessions
+    let totalDurationSeconds = 0;
+    let isCompleted = false;
     if (!isPreview && session.user_id) {
+      const durRes = await Database.query(
+        `SELECT COALESCE(
+           (SELECT MAX(duration_seconds) FROM video_files WHERE movie_id = $1 AND duration_seconds > 0),
+           m.runtime_minutes * 60,
+           0
+         ) as total_duration_seconds
+         FROM movies m
+         WHERE m.id = $1`,
+        [session.movie_id]
+      );
+      totalDurationSeconds = Number(durRes.rows[0]?.total_duration_seconds || 0);
+      const ratio = totalDurationSeconds > 0 ? currentPositionSeconds / totalDurationSeconds : 0;
+      isCompleted = totalDurationSeconds > 0 && ratio >= 0.90;
+
       await Database.query(
-        `INSERT INTO watch_history (user_id, movie_id, last_position_seconds, total_duration_seconds, updated_at)
-         VALUES ($1, $2, $3, 0, CURRENT_TIMESTAMP)
+        `INSERT INTO watch_history (user_id, movie_id, last_position_seconds, total_duration_seconds, completed, updated_at)
+         VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
          ON CONFLICT (user_id, movie_id) 
-         DO UPDATE SET last_position_seconds = $3, updated_at = CURRENT_TIMESTAMP`,
-        [session.user_id, session.movie_id, currentPositionSeconds]
+         DO UPDATE SET
+           last_position_seconds = $3,
+           total_duration_seconds = GREATEST(watch_history.total_duration_seconds, $4),
+           completed = $5,
+           updated_at = CURRENT_TIMESTAMP`,
+        [session.user_id, session.movie_id, currentPositionSeconds, totalDurationSeconds, isCompleted]
       );
     }
 
-    return { sessionToken, status: 'HEARTBEAT_ACK', position: currentPositionSeconds };
+    return {
+      sessionToken,
+      status: 'HEARTBEAT_ACK',
+      position: currentPositionSeconds,
+      totalDurationSeconds,
+      completed: isCompleted,
+    };
   }
 
   // Terminate Playback Session

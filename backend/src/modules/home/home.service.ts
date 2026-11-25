@@ -159,7 +159,14 @@ export class HomeService {
                   (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
            FROM watch_history wh
            JOIN movies m ON wh.movie_id = m.id
-           WHERE wh.user_id = $1 AND m.status = 'LIVE' AND wh.completed = FALSE AND wh.last_position_seconds > 0
+           WHERE wh.user_id = $1
+             AND m.status = 'LIVE'
+             AND wh.completed = FALSE
+             AND wh.last_position_seconds > 0
+             AND (
+               COALESCE(NULLIF(wh.total_duration_seconds, 0), m.runtime_minutes * 60, 0) = 0
+               OR (wh.last_position_seconds::float / GREATEST(COALESCE(NULLIF(wh.total_duration_seconds, 0), m.runtime_minutes * 60, 1), 1)::float) < 0.90
+             )
            ORDER BY wh.updated_at DESC
            LIMIT $2 OFFSET $3`,
           [userId, limit, offset]

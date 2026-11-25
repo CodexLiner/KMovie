@@ -20,13 +20,13 @@ export class UserMobileService {
       `SELECT COUNT(*)
        FROM watch_history wh
        JOIN movies m ON wh.movie_id = m.id
-       WHERE wh.user_id = $1
+        WHERE wh.user_id = $1
          AND m.status = 'LIVE'
          AND wh.completed = FALSE
          AND wh.last_position_seconds > 10
          AND (
-           wh.total_duration_seconds = 0 
-           OR (wh.last_position_seconds::float / GREATEST(wh.total_duration_seconds, 1)::float) < 0.92
+           COALESCE(NULLIF(wh.total_duration_seconds, 0), m.runtime_minutes * 60, 0) = 0 
+           OR (wh.last_position_seconds::float / GREATEST(COALESCE(NULLIF(wh.total_duration_seconds, 0), m.runtime_minutes * 60, 1), 1)::float) < 0.90
          )`,
       [userId]
     );
@@ -48,8 +48,8 @@ export class UserMobileService {
          AND wh.completed = FALSE
          AND wh.last_position_seconds > 10
          AND (
-           wh.total_duration_seconds = 0 
-           OR (wh.last_position_seconds::float / GREATEST(wh.total_duration_seconds, 1)::float) < 0.92
+           COALESCE(NULLIF(wh.total_duration_seconds, 0), m.runtime_minutes * 60, 0) = 0 
+           OR (wh.last_position_seconds::float / GREATEST(COALESCE(NULLIF(wh.total_duration_seconds, 0), m.runtime_minutes * 60, 1), 1)::float) < 0.90
          )
        ORDER BY wh.updated_at DESC
        LIMIT $2 OFFSET $3`,
