@@ -1,5 +1,6 @@
 package me.meenagopal24.kmovie.core.designsystem.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,15 +25,22 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,7 +110,8 @@ fun ContinueWatchingSectionRow(
     movies: List<Movie>,
     onPlayClick: (movieId: String, title: String, startPositionMs: Long?, episodeId: String?) -> Unit,
     modifier: Modifier = Modifier,
-    onRemoveClick: ((String) -> Unit)? = null
+    onRemoveClick: ((String) -> Unit)? = null,
+    removeLabel: String = "Remove from Continue Watching"
 ) {
     if (movies.isEmpty()) return
 
@@ -126,7 +135,8 @@ fun ContinueWatchingSectionRow(
                 ContinueWatchingCardItem(
                     movie = movie,
                     onMovieClick = { onPlayClick(movie.id, movie.title, startPosMs, episodeId) },
-                    onRemoveClick = onRemoveClick?.let { callback -> { callback(movie.id) } }
+                    onRemoveClick = onRemoveClick?.let { callback -> { callback(movie.id) } },
+                    removeLabel = removeLabel
                 )
             }
         }
@@ -292,7 +302,8 @@ private fun Top10CardItem(
 private fun ContinueWatchingCardItem(
     movie: Movie,
     onMovieClick: (String) -> Unit,
-    onRemoveClick: (() -> Unit)? = null
+    onRemoveClick: (() -> Unit)? = null,
+    removeLabel: String = "Remove from Continue Watching"
 ) {
     val backdropUrl = movie.fullBackdropUrl(NetworkClientConfig.baseUrl)
         ?: movie.fullPosterUrl(NetworkClientConfig.baseUrl)
@@ -434,21 +445,53 @@ private fun ContinueWatchingCardItem(
             }
 
             if (onRemoveClick != null) {
-                IconButton(
-                    onClick = onRemoveClick,
+                var menuExpanded by remember { mutableStateOf(false) }
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.65f))
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Remove",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = removeLabel,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = removeLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onRemoveClick()
+                            }
+                        )
+                    }
                 }
             }
 

@@ -38,6 +38,7 @@ class MovieDetailsViewModel(
     fun onEvent(event: MovieDetailsUiEvent) {
         when (event) {
             is MovieDetailsUiEvent.LoadDetails -> loadMovieDetails(event.movieId)
+            is MovieDetailsUiEvent.RefreshDetails -> loadMovieDetails(event.movieId, isRefresh = true)
             MovieDetailsUiEvent.PlayMovie -> {
                 currentMovieId?.let { id ->
                     viewModelScope.launch {
@@ -132,13 +133,17 @@ class MovieDetailsViewModel(
         }
     }
 
-    fun loadMovieDetails(movieId: String) {
-        if (currentMovieId == movieId && _uiState.value.details != null && !_uiState.value.isError) return
+    fun loadMovieDetails(movieId: String, isRefresh: Boolean = false) {
+        if (!isRefresh && currentMovieId == movieId && _uiState.value.details != null && !_uiState.value.isError) return
         currentMovieId = movieId
 
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, isNetworkError = false) }
+            if (isRefresh && _uiState.value.details != null) {
+                _uiState.update { it.copy(isRefreshing = true, errorMessage = null, isNetworkError = false) }
+            } else {
+                _uiState.update { it.copy(isLoading = true, errorMessage = null, isNetworkError = false) }
+            }
 
             getMovieDetailsUseCase(movieId).collect { result ->
                 when (result) {
@@ -153,6 +158,7 @@ class MovieDetailsViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 details = details,
                                 isInWatchlist = details.userState?.isInWatchlist ?: false,
                                 isLiked = details.userState?.isLiked ?: false,
@@ -167,6 +173,7 @@ class MovieDetailsViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 errorMessage = result.message.ifEmpty { "Failed to load movie details" },
                                 isNetworkError = false
                             )
@@ -177,6 +184,7 @@ class MovieDetailsViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 errorMessage = "Network connection failed. Please check your internet connection.",
                                 isNetworkError = true
                             )

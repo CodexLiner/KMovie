@@ -48,6 +48,9 @@ class HomeViewModel(
                 loadAppConfig(forceRefresh = true)
                 loadHomeFeed(isRefreshing = true)
             }
+            HomeUiEvent.SilentRefresh -> {
+                loadHomeFeed(isRefreshing = false, silent = true)
+            }
             HomeUiEvent.Retry -> {
                 loadAppConfig(forceRefresh = false)
                 loadHomeFeed(isRefreshing = false)
@@ -134,12 +137,12 @@ class HomeViewModel(
         }
     }
 
-    private fun loadHomeFeed(isRefreshing: Boolean) {
+    private fun loadHomeFeed(isRefreshing: Boolean, silent: Boolean = false) {
         fetchJob?.cancel()
         fetchJob = viewModelScope.launch {
             if (isRefreshing) {
                 _uiState.update { it.copy(isRefreshing = true) }
-            } else {
+            } else if (!silent) {
                 _uiState.update { it.copy(isLoading = true, errorMessage = null, isNetworkError = false) }
             }
 

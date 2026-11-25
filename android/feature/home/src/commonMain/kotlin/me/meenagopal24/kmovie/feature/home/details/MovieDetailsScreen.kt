@@ -45,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -176,24 +177,30 @@ fun MovieDetailsScreen(
         enabled = !uiState.isLoading && uiState.details != null,
         modifier = Modifier.fillMaxSize()
     ) {
-        when {
-            uiState.isLoading -> MovieDetailsSkeleton()
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = { viewModel.onEvent(MovieDetailsUiEvent.RefreshDetails(movieId)) },
+            modifier = Modifier.fillMaxSize()
+        ) {
+            when {
+                uiState.isLoading -> MovieDetailsSkeleton()
 
-            uiState.isError -> MovieDetailsErrorView(
-                message = uiState.errorMessage ?: stringResource(Res.string.failed_to_load_details),
-                onRetry = { viewModel.onEvent(MovieDetailsUiEvent.LoadDetails(movieId)) }
-            )
+                uiState.isError -> MovieDetailsErrorView(
+                    message = uiState.errorMessage ?: stringResource(Res.string.failed_to_load_details),
+                    onRetry = { viewModel.onEvent(MovieDetailsUiEvent.LoadDetails(movieId)) }
+                )
 
-            uiState.details != null -> MovieDetailsContent(
-                details = uiState.details!!,
-                isInWatchlist = uiState.isInWatchlist,
-                isLiked = uiState.isLiked,
-                onEvent = viewModel::onEvent,
-                onPersonClick = onPersonClick,
-                onGenreClick = onGenreClick,
-                onPlayClick = onPlayClick,
-                onTrailerClick = onTrailerClick
-            )
+                uiState.details != null -> MovieDetailsContent(
+                    details = uiState.details!!,
+                    isInWatchlist = uiState.isInWatchlist,
+                    isLiked = uiState.isLiked,
+                    onEvent = viewModel::onEvent,
+                    onPersonClick = onPersonClick,
+                    onGenreClick = onGenreClick,
+                    onPlayClick = onPlayClick,
+                    onTrailerClick = onTrailerClick
+                )
+            }
         }
 
         KMovieTopBar(

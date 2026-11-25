@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.meenagopal24.kmovie.core.designsystem.components.CollectionSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.ContinueWatchingSectionRow
@@ -56,6 +60,7 @@ import me.meenagopal24.kmovie.resources.nav_home
 import me.meenagopal24.kmovie.resources.nav_my_list
 import me.meenagopal24.kmovie.resources.nav_search
 import me.meenagopal24.kmovie.resources.oops
+import me.meenagopal24.kmovie.resources.remove_from_continue_watching
 import me.meenagopal24.kmovie.resources.retry
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -72,6 +77,24 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var skipInitialResume by remember { mutableStateOf(true) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (skipInitialResume) {
+                    skipInitialResume = false
+                } else {
+                    viewModel.onEvent(HomeUiEvent.SilentRefresh)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.uiEffect.collect { effect ->
@@ -192,7 +215,8 @@ fun HomeScreenContent(
                                         },
                                         onRemoveClick = { movieId ->
                                             onEvent(HomeUiEvent.RemoveFromContinueWatching(movieId))
-                                        }
+                                        },
+                                        removeLabel = stringResource(Res.string.remove_from_continue_watching)
                                     )
                                 }
 

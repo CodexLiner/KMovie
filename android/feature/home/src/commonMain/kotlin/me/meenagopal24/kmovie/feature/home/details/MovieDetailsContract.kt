@@ -9,6 +9,7 @@ import me.meenagopal24.kmovie.domain.movie.models.MovieDetailsData
 @Immutable
 data class MovieDetailsUiState(
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val details: MovieDetailsData? = null,
     val errorMessage: String? = null,
     val isNetworkError: Boolean = false,
@@ -25,6 +26,7 @@ data class MovieDetailsUiState(
  */
 sealed interface MovieDetailsUiEvent {
     data class LoadDetails(val movieId: String) : MovieDetailsUiEvent
+    data class RefreshDetails(val movieId: String) : MovieDetailsUiEvent
     data object PlayMovie : MovieDetailsUiEvent
     data object PlayMovieFromStart : MovieDetailsUiEvent
     data object ToggleWatchlist : MovieDetailsUiEvent

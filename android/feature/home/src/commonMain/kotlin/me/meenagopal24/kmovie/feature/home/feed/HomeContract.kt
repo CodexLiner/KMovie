@@ -30,6 +30,7 @@ data class HomeUiState(
 sealed interface HomeUiEvent {
     data object LoadFeed : HomeUiEvent
     data object RefreshFeed : HomeUiEvent
+    data object SilentRefresh : HomeUiEvent
     data object Retry : HomeUiEvent
     data class OnCategorySelected(val category: String) : HomeUiEvent
     data class OnMovieClick(val movieId: String) : HomeUiEvent
