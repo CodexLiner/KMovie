@@ -6,6 +6,7 @@ import io.ktor.client.plugins.RedirectResponseException
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -19,8 +20,26 @@ import me.meenagopal24.kmovie.core.network.KMovieNetwork
 import me.meenagopal24.kmovie.core.network.models.BaseResponse
 
 suspend inline fun <reified T> HttpResponse.toResponseResult(): ResponseResult<T> {
-    val parsedResponse = runCatching { body<BaseResponse<T>>() }.getOrNull()
+    var parseError: Throwable? = null
+    val parsedResponse = try {
+        body<BaseResponse<T>>()
+    } catch (e: Throwable) {
+        parseError = e
+        null
+    }
+
     val apiErrorMessage = parsedResponse?.errorMessage
+
+    if (parseError != null) {
+        val rawBody = runCatching { bodyAsText() }.getOrDefault("<unable to read response body>")
+        println("--------------------------------------------------")
+        println("❌ [KMovieNetwork] JSON Parsing Error on URL: ${call.request.url}")
+        println("❌ [KMovieNetwork] Exception: ${parseError.message}")
+        parseError.printStackTrace()
+        println("❌ [KMovieNetwork] Raw Response Body:")
+        println(rawBody)
+        println("--------------------------------------------------")
+    }
 
     return try {
         if (status.isSuccess()) {
@@ -79,6 +98,8 @@ inline fun <reified T> executeNetworkCall(
     val response = call()
     emit(response.toResponseResult<T>())
 }.catch { e ->
+    println("❌ [KMovieNetwork] Network Call Failed: ${e.message}")
+    e.printStackTrace()
     val errorMsg = if (e is ResponseException) {
         runCatching { e.response.body<BaseResponse<Unit>>().errorMessage }.getOrNull()
     } else null
