@@ -19,6 +19,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -55,6 +58,7 @@ actual fun VideoPlayerSurface(
 ) {
     val context = LocalContext.current
     val applicationContext = context.applicationContext
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val exoPlayer = remember(applicationContext) {
         val mediaCodecAdapterFactory = DefaultMediaCodecAdapterFactory(applicationContext).apply {
@@ -66,6 +70,26 @@ actual fun VideoPlayerSurface(
         ExoPlayer.Builder(applicationContext, renderersFactory).build().apply {
             repeatMode = Player.REPEAT_MODE_OFF
             playWhenReady = true
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, exoPlayer) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                    exoPlayer.pause()
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    if (isPlaying) {
+                        exoPlayer.play()
+                    }
+                }
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
@@ -229,11 +253,13 @@ actual fun VideoPlayerSurface(
                 PlayerView(ctx).apply {
                     player = exoPlayer
                     useController = false
+                    keepScreenOn = true
                     resizeMode = aspectRatioMode.toResizeMode()
                 }
             },
             update = { playerView ->
                 playerView.resizeMode = aspectRatioMode.toResizeMode()
+                playerView.keepScreenOn = true
             },
             modifier = Modifier.fillMaxSize()
         )
