@@ -12,10 +12,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.domain.movie.usecase.AddToWatchlistUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.GetMovieDetailsUseCase
+import me.meenagopal24.kmovie.domain.movie.usecase.RemoveFromWatchlistUseCase
 
 class MovieDetailsViewModel(
-    private val getMovieDetailsUseCase: GetMovieDetailsUseCase
+    private val getMovieDetailsUseCase: GetMovieDetailsUseCase,
+    private val addToWatchlistUseCase: AddToWatchlistUseCase,
+    private val removeFromWatchlistUseCase: RemoveFromWatchlistUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MovieDetailsUiState())
@@ -37,16 +41,45 @@ class MovieDetailsViewModel(
                     }
                 }
             }
-            MovieDetailsUiEvent.ToggleWatchlist -> {
-                _uiState.update { it.copy(isInWatchlist = !it.isInWatchlist) }
-                viewModelScope.launch {
-                    val status = if (_uiState.value.isInWatchlist) "Added to Watchlist" else "Removed from Watchlist"
-                    _uiEffect.send(MovieDetailsUiEffect.ShowToast(status))
-                }
-            }
+            MovieDetailsUiEvent.ToggleWatchlist -> toggleWatchlist()
             is MovieDetailsUiEvent.OnMovieClick -> {
                 viewModelScope.launch {
                     _uiEffect.send(MovieDetailsUiEffect.NavigateToMovie(event.movieId))
+                }
+            }
+        }
+    }
+
+    private fun toggleWatchlist() {
+        val movieId = currentMovieId ?: return
+        val currentlyInWatchlist = _uiState.value.isInWatchlist
+
+        viewModelScope.launch {
+            if (currentlyInWatchlist) {
+                removeFromWatchlistUseCase(movieId).collect { result ->
+                    when (result) {
+                        is ResponseResult.Success -> {
+                            _uiState.update { it.copy(isInWatchlist = false) }
+                            _uiEffect.send(MovieDetailsUiEffect.ShowToast("Removed from Watchlist"))
+                        }
+                        is ResponseResult.Error -> {
+                            _uiEffect.send(MovieDetailsUiEffect.ShowToast(result.message.ifEmpty { "Failed to update watchlist" }))
+                        }
+                        else -> {}
+                    }
+                }
+            } else {
+                addToWatchlistUseCase(movieId).collect { result ->
+                    when (result) {
+                        is ResponseResult.Success -> {
+                            _uiState.update { it.copy(isInWatchlist = true) }
+                            _uiEffect.send(MovieDetailsUiEffect.ShowToast("Added to Watchlist"))
+                        }
+                        is ResponseResult.Error -> {
+                            _uiEffect.send(MovieDetailsUiEffect.ShowToast(result.message.ifEmpty { "Failed to update watchlist" }))
+                        }
+                        else -> {}
+                    }
                 }
             }
         }
