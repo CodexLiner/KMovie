@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.Button
@@ -36,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,7 +77,6 @@ import me.meenagopal24.kmovie.resources.more_like_this
 import me.meenagopal24.kmovie.resources.oops
 import me.meenagopal24.kmovie.resources.play_movie
 import me.meenagopal24.kmovie.resources.qualities_label
-import me.meenagopal24.kmovie.resources.resume_percent_left
 import me.meenagopal24.kmovie.resources.resume_playback
 import me.meenagopal24.kmovie.resources.retry
 import me.meenagopal24.kmovie.resources.share
@@ -107,7 +108,11 @@ fun MovieDetailsScreen(
                 is MovieDetailsUiEffect.NavigateToMovie -> onMovieClick(effect.movieId)
                 is MovieDetailsUiEffect.ShowToast -> globalUiManager.showToast(effect.message)
                 is MovieDetailsUiEffect.PlayMedia -> {
-                    val title = uiState.details?.movie?.title ?: ""
+                    val title = uiState.details?.movie?.title ?: "Movie"
+                    onPlayClick(effect.movieId, title)
+                }
+                is MovieDetailsUiEffect.PlayMediaFromStart -> {
+                    val title = uiState.details?.movie?.title ?: "Movie"
                     onPlayClick(effect.movieId, title)
                 }
             }
@@ -150,6 +155,8 @@ fun MovieDetailsContent(
 ) {
     val movie = details.movie
     val userState = details.userState
+    val watchProgress = userState?.watchProgress
+    val isResumable = userState?.isCurrentlyWatching == true || (watchProgress?.positionSeconds ?: 0L) > 0L
 
     Column(
         modifier = modifier
@@ -161,15 +168,17 @@ fun MovieDetailsContent(
             modifier = Modifier.fillMaxWidth()
         )
 
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Button(
                 onClick = { onEvent(MovieDetailsUiEvent.PlayMovie) },
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .height(48.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -184,18 +193,28 @@ fun MovieDetailsContent(
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                val watchProgress = userState?.watchProgress
-                val playText = if (userState?.isCurrentlyWatching == true && watchProgress != null) {
-                    val pct = watchProgress.progressPercentage?.toInt()
-                    if (pct != null && pct > 0) stringResource(Res.string.resume_percent_left, pct) else stringResource(Res.string.resume_playback)
-                } else {
-                    stringResource(Res.string.play_movie)
-                }
                 Text(
-                    text = playText,
+                    text = if (isResumable) stringResource(Res.string.resume_playback) else stringResource(Res.string.play_movie),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = Color.Black
                 )
+            }
+
+            if (isResumable) {
+                IconButton(
+                    onClick = { onEvent(MovieDetailsUiEvent.PlayMovieFromStart) },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Replay,
+                        contentDescription = "Restart",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         }
 

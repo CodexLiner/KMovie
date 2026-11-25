@@ -41,6 +41,13 @@ class MovieDetailsViewModel(
                     }
                 }
             }
+            MovieDetailsUiEvent.PlayMovieFromStart -> {
+                currentMovieId?.let { id ->
+                    viewModelScope.launch {
+                        _uiEffect.send(MovieDetailsUiEffect.PlayMediaFromStart(id))
+                    }
+                }
+            }
             MovieDetailsUiEvent.ToggleWatchlist -> toggleWatchlist()
             is MovieDetailsUiEvent.OnMovieClick -> {
                 viewModelScope.launch {

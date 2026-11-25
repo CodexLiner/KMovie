@@ -24,6 +24,7 @@ data class MovieDetailsUiState(
 sealed interface MovieDetailsUiEvent {
     data class LoadDetails(val movieId: String) : MovieDetailsUiEvent
     data object PlayMovie : MovieDetailsUiEvent
+    data object PlayMovieFromStart : MovieDetailsUiEvent
     data object ToggleWatchlist : MovieDetailsUiEvent
     data class OnMovieClick(val movieId: String) : MovieDetailsUiEvent
 }
@@ -33,6 +34,7 @@ sealed interface MovieDetailsUiEvent {
  */
 sealed interface MovieDetailsUiEffect {
     data class PlayMedia(val movieId: String) : MovieDetailsUiEffect
+    data class PlayMediaFromStart(val movieId: String) : MovieDetailsUiEffect
     data class ShowToast(val message: String) : MovieDetailsUiEffect
     data class NavigateToMovie(val movieId: String) : MovieDetailsUiEffect
 }
