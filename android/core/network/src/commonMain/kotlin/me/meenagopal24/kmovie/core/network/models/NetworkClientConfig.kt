@@ -14,6 +14,7 @@ object NetworkClientConfig {
         coerceInputValues = true
         isLenient = true
         encodeDefaults = true
+        explicitNulls = false
         ignoreUnknownKeys = true
     }
 

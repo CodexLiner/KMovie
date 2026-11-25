@@ -82,7 +82,7 @@ class MovieRemoteDataSourceImpl(
             setBody(
                 CreatePlaybackSessionRequest(
                     movieId = movieId,
-                    episodeId = episodeId,
+                    episodeId = episodeId?.takeIf { it.isNotBlank() },
                     deviceId = DeviceManager.getDeviceId()
                 )
             )
