@@ -12,6 +12,12 @@ sealed class Screens {
     data object Home : Screens()
 
     @Serializable
+    data object Search : Screens()
+
+    @Serializable
+    data object Watchlist : Screens()
+
+    @Serializable
     data class MovieDetails(val movieId: String) : Screens()
 
     @Serializable
@@ -37,6 +43,9 @@ sealed class Screens {
 
     @Serializable
     data object Login : Screens()
+
+    @Serializable
+    data object Register : Screens()
 
     @Serializable
     data object Profile : Screens()

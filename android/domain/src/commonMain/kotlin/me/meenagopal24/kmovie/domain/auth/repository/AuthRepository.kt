@@ -7,10 +7,15 @@ import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
 import me.meenagopal24.kmovie.domain.auth.models.ProfileData
 import me.meenagopal24.kmovie.domain.auth.models.RefreshTokenData
 import me.meenagopal24.kmovie.domain.auth.models.RefreshTokenRequest
+import me.meenagopal24.kmovie.domain.auth.models.RegisterRequest
+import me.meenagopal24.kmovie.domain.auth.models.UpdateProfileRequest
 
 interface AuthRepository {
     fun login(request: LoginRequest): Flow<ResponseResult<LoginData>>
+    fun register(request: RegisterRequest): Flow<ResponseResult<LoginData>>
+    fun logout(): Flow<ResponseResult<Unit>>
     fun getUserProfile(): Flow<ResponseResult<ProfileData>>
+    fun updateProfile(request: UpdateProfileRequest): Flow<ResponseResult<ProfileData>>
     fun refreshToken(request: RefreshTokenRequest): Flow<ResponseResult<RefreshTokenData>>
     suspend fun performTokenRefresh(failedToken: String? = null): Boolean
 }

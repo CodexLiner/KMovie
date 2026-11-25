@@ -13,16 +13,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,9 +46,16 @@ import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.navigation.Screens
 import me.meenagopal24.kmovie.resources.Res
+import me.meenagopal24.kmovie.resources.cancel
+import me.meenagopal24.kmovie.resources.edit_profile
+import me.meenagopal24.kmovie.resources.full_name
+import me.meenagopal24.kmovie.resources.logged_out
 import me.meenagopal24.kmovie.resources.max_streams
 import me.meenagopal24.kmovie.resources.my_profile
 import me.meenagopal24.kmovie.resources.premium_member
+import me.meenagopal24.kmovie.resources.profile_update_failed
+import me.meenagopal24.kmovie.resources.profile_updated
+import me.meenagopal24.kmovie.resources.save
 import me.meenagopal24.kmovie.resources.sign_out
 import me.meenagopal24.kmovie.resources.status
 import org.jetbrains.compose.resources.stringResource
@@ -49,6 +66,12 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ProfileScreen(navController: NavHostController) {
     val viewModel: ProfileViewModel = koinViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showEditDialog by remember { mutableStateOf(false) }
+    var editedName by remember { mutableStateOf("") }
+
+    val loggedOutMessage = stringResource(Res.string.logged_out)
+    val profileUpdatedMsg = stringResource(Res.string.profile_updated)
+    val profileUpdateFailedMsg = stringResource(Res.string.profile_update_failed)
 
     Column(
         modifier = Modifier
@@ -57,7 +80,23 @@ fun ProfileScreen(navController: NavHostController) {
     ) {
         KMovieTopBar(
             title = stringResource(Res.string.my_profile),
-            onBackClick = { navController.popBackStack() }
+            onBackClick = { navController.popBackStack() },
+            actions = {
+                if (uiState.profile != null) {
+                    IconButton(
+                        onClick = {
+                            editedName = uiState.profile?.fullName.orEmpty()
+                            showEditDialog = true
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = stringResource(Res.string.edit_profile),
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
         )
 
         if (uiState.isLoading) {
@@ -72,7 +111,7 @@ fun ProfileScreen(navController: NavHostController) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 88.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
@@ -133,7 +172,7 @@ fun ProfileScreen(navController: NavHostController) {
 
                 Button(
                     onClick = {
-                        viewModel.logout {
+                        viewModel.logout(loggedOutMessage) {
                             navController.navigate(Screens.Login) {
                                 popUpTo(Screens.Home) { inclusive = true }
                             }
@@ -155,6 +194,45 @@ fun ProfileScreen(navController: NavHostController) {
                 }
             }
         }
+    }
+
+    if (showEditDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!uiState.isUpdating) showEditDialog = false },
+            title = { Text(stringResource(Res.string.edit_profile)) },
+            text = {
+                OutlinedTextField(
+                    value = editedName,
+                    onValueChange = { editedName = it },
+                    label = { Text(stringResource(Res.string.full_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !uiState.isUpdating && editedName.trim().length >= 2,
+                    onClick = {
+                        viewModel.updateProfile(
+                            fullName = editedName,
+                            successMessage = profileUpdatedMsg,
+                            errorMessage = profileUpdateFailedMsg,
+                            onComplete = { showEditDialog = false }
+                        )
+                    }
+                ) {
+                    Text(stringResource(Res.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !uiState.isUpdating,
+                    onClick = { showEditDialog = false }
+                ) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            }
+        )
     }
 }
 

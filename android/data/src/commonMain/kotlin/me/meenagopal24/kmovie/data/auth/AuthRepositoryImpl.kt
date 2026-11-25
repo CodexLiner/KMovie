@@ -9,6 +9,8 @@ import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
 import me.meenagopal24.kmovie.domain.auth.models.ProfileData
 import me.meenagopal24.kmovie.domain.auth.models.RefreshTokenData
 import me.meenagopal24.kmovie.domain.auth.models.RefreshTokenRequest
+import me.meenagopal24.kmovie.domain.auth.models.RegisterRequest
+import me.meenagopal24.kmovie.domain.auth.models.UpdateProfileRequest
 import me.meenagopal24.kmovie.domain.auth.repository.AuthRepository
 import me.meenagopal24.kmovie.domain.store.SessionManager
 import me.meenagopal24.kmovie.domain.store.models.UserSession
@@ -32,8 +34,30 @@ class AuthRepositoryImpl(
         }
     }
 
+    override fun register(request: RegisterRequest): Flow<ResponseResult<LoginData>> {
+        return remoteDataSource.register(request).onEach { result ->
+            if (result is ResponseResult.Success) {
+                val data = result.data
+                val session = UserSession(
+                    accessToken = data.accessToken,
+                    refreshToken = data.refreshToken,
+                    user = data.user
+                )
+                sessionManager.saveUser(session)
+            }
+        }
+    }
+
+    override fun logout(): Flow<ResponseResult<Unit>> {
+        return remoteDataSource.logout()
+    }
+
     override fun getUserProfile(): Flow<ResponseResult<ProfileData>> {
         return remoteDataSource.getUserProfile()
+    }
+
+    override fun updateProfile(request: UpdateProfileRequest): Flow<ResponseResult<ProfileData>> {
+        return remoteDataSource.updateProfile(request)
     }
 
     override fun refreshToken(request: RefreshTokenRequest): Flow<ResponseResult<RefreshTokenData>> {

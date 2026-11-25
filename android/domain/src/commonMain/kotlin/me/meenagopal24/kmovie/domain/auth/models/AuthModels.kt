@@ -44,3 +44,19 @@ data class RefreshTokenData(
     val accessToken: String = "",
     val refreshToken: String = ""
 )
+
+@Serializable
+data class RegisterRequest(
+    val email: String,
+    val password: String,
+    val fullName: String,
+    val deviceId: String = DeviceManager.getDeviceId(),
+    val deviceName: String = DeviceManager.getDeviceName(),
+    val deviceType: String = DeviceManager.getDeviceType()
+)
+
+@Serializable
+data class UpdateProfileRequest(
+    val fullName: String? = null,
+    val avatarUrl: String? = null
+)

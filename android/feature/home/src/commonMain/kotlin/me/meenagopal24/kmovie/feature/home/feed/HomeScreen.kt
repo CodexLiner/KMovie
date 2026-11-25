@@ -127,7 +127,7 @@ fun HomeScreenContent(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 32.dp)
+                        contentPadding = PaddingValues(bottom = 92.dp)
                     ) {
                         if (heroItems.isNotEmpty()) {
                             item(key = "hero_carousel") {

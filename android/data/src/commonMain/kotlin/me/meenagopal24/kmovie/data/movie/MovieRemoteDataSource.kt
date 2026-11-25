@@ -19,12 +19,26 @@ import me.meenagopal24.kmovie.domain.movie.models.MovieLikeStatusData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackStopRequest
+import me.meenagopal24.kmovie.domain.movie.models.SearchFiltersData
+import me.meenagopal24.kmovie.domain.movie.models.SearchResultData
+import me.meenagopal24.kmovie.domain.movie.models.SearchSuggestionsData
 import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 
 interface MovieRemoteDataSource {
     fun fetchHomeData(): Flow<ResponseResult<HomeData>>
     fun fetchSectionItems(sectionId: String, page: Int, limit: Int): Flow<ResponseResult<HomeSection>>
     fun fetchCollectionMovies(collectionId: String, page: Int, limit: Int): Flow<ResponseResult<List<Movie>>>
+    fun searchMovies(
+        query: String? = null,
+        genre: String? = null,
+        isPremium: Boolean? = null,
+        sortBy: String? = null,
+        page: Int = 1,
+        limit: Int = 20
+    ): Flow<ResponseResult<SearchResultData>>
+    fun getSearchSuggestions(query: String): Flow<ResponseResult<SearchSuggestionsData>>
+    fun getSearchFilters(): Flow<ResponseResult<SearchFiltersData>>
+    fun fetchWatchlist(page: Int = 1, limit: Int = 20): Flow<ResponseResult<List<Movie>>>
     fun fetchMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
     fun createPlaybackSession(movieId: String, episodeId: String? = null): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>
@@ -101,6 +115,41 @@ class MovieRemoteDataSourceImpl(
 
     override fun fetchCollectionMovies(collectionId: String, page: Int, limit: Int): Flow<ResponseResult<List<Movie>>> = executeNetworkCall {
         httpClient.get("collections/$collectionId/movies") {
+            parameter("page", page)
+            parameter("limit", limit)
+        }
+    }
+
+    override fun searchMovies(
+        query: String?,
+        genre: String?,
+        isPremium: Boolean?,
+        sortBy: String?,
+        page: Int,
+        limit: Int
+    ): Flow<ResponseResult<SearchResultData>> = executeNetworkCall {
+        httpClient.get("search") {
+            if (!query.isNullOrBlank()) parameter("q", query)
+            if (!genre.isNullOrBlank()) parameter("genre", genre)
+            if (isPremium != null) parameter("isPremium", isPremium)
+            if (!sortBy.isNullOrBlank()) parameter("sortBy", sortBy)
+            parameter("page", page)
+            parameter("limit", limit)
+        }
+    }
+
+    override fun getSearchSuggestions(query: String): Flow<ResponseResult<SearchSuggestionsData>> = executeNetworkCall {
+        httpClient.get("search/suggestions") {
+            parameter("q", query)
+        }
+    }
+
+    override fun getSearchFilters(): Flow<ResponseResult<SearchFiltersData>> = executeNetworkCall {
+        httpClient.get("search/filters")
+    }
+
+    override fun fetchWatchlist(page: Int, limit: Int): Flow<ResponseResult<List<Movie>>> = executeNetworkCall {
+        httpClient.get("users/me/watchlist") {
             parameter("page", page)
             parameter("limit", limit)
         }

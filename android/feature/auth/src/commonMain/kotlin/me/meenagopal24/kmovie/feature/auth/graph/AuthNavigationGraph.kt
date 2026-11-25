@@ -7,6 +7,7 @@ import me.meenagopal24.kmovie.core.navigation.KMovieNavigation
 import me.meenagopal24.kmovie.core.navigation.Screens
 import me.meenagopal24.kmovie.feature.auth.LoginScreen
 import me.meenagopal24.kmovie.feature.auth.ProfileScreen
+import me.meenagopal24.kmovie.feature.auth.RegisterScreen
 import me.meenagopal24.kmovie.feature.auth.SplashScreen
 
 class AuthNavigationGraph : KMovieNavigation {
@@ -17,6 +18,9 @@ class AuthNavigationGraph : KMovieNavigation {
             }
             composable<Screens.Login> {
                 LoginScreen(navController)
+            }
+            composable<Screens.Register> {
+                RegisterScreen(navController)
             }
             composable<Screens.Profile> {
                 ProfileScreen(navController)

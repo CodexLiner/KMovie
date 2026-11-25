@@ -9,7 +9,9 @@ import me.meenagopal24.kmovie.core.navigation.Screens
 import me.meenagopal24.kmovie.feature.home.collection.CollectionDetailsScreen
 import me.meenagopal24.kmovie.feature.home.details.MovieDetailsScreen
 import me.meenagopal24.kmovie.feature.home.feed.HomeScreen
+import me.meenagopal24.kmovie.feature.home.search.SearchScreen
 import me.meenagopal24.kmovie.feature.home.seeall.SectionSeeAllScreen
+import me.meenagopal24.kmovie.feature.home.watchlist.WatchlistScreen
 
 class HomeNavigationGraph : KMovieNavigation {
     override fun registerGraph(navGraphBuilder: NavGraphBuilder, navController: NavHostController) {
@@ -36,6 +38,27 @@ class HomeNavigationGraph : KMovieNavigation {
                 },
                 onProfileClick = {
                     navController.navigate(Screens.Profile)
+                }
+            )
+        }
+
+        navGraphBuilder.composable<Screens.Search> {
+            SearchScreen(
+                onMovieClick = { movieId ->
+                    navController.navigate(Screens.MovieDetails(movieId))
+                }
+            )
+        }
+
+        navGraphBuilder.composable<Screens.Watchlist> {
+            WatchlistScreen(
+                onMovieClick = { movieId ->
+                    navController.navigate(Screens.MovieDetails(movieId))
+                },
+                onExploreClick = {
+                    navController.navigate(Screens.Home) {
+                        popUpTo(Screens.Home) { inclusive = true }
+                    }
                 }
             )
         }
@@ -81,6 +104,15 @@ class HomeNavigationGraph : KMovieNavigation {
                             movieId = movieId,
                             episodeId = episodeId,
                             title = title
+                        )
+                    )
+                },
+                onTrailerClick = { movieId, title, videoUrl ->
+                    navController.navigate(
+                        Screens.Player(
+                            movieId = movieId,
+                            title = title,
+                            videoUrl = videoUrl
                         )
                     )
                 }

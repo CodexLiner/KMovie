@@ -5,7 +5,9 @@ import me.meenagopal24.kmovie.feature.home.collection.CollectionDetailsViewModel
 import me.meenagopal24.kmovie.feature.home.details.MovieDetailsViewModel
 import me.meenagopal24.kmovie.feature.home.feed.HomeViewModel
 import me.meenagopal24.kmovie.feature.home.graph.HomeNavigationGraph
+import me.meenagopal24.kmovie.feature.home.search.SearchViewModel
 import me.meenagopal24.kmovie.feature.home.seeall.SectionSeeAllViewModel
+import me.meenagopal24.kmovie.feature.home.watchlist.WatchlistViewModel
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
@@ -16,5 +18,7 @@ val homeModule = module {
     viewModelOf(::MovieDetailsViewModel)
     viewModelOf(::SectionSeeAllViewModel)
     viewModelOf(::CollectionDetailsViewModel)
+    viewModelOf(::SearchViewModel)
+    viewModelOf(::WatchlistViewModel)
     singleOf(::HomeNavigationGraph) { bind<KMovieNavigation>() }
 }

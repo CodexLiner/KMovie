@@ -11,6 +11,7 @@ import org.koin.dsl.module
 val authModule = module {
     viewModelOf(::SplashViewModel)
     viewModelOf(::LoginViewModel)
+    viewModelOf(::RegisterViewModel)
     viewModelOf(::ProfileViewModel)
     viewModelOf(::GlobalAuthViewModel)
     singleOf(::AuthNavigationGraph) { bind<KMovieNavigation>() }

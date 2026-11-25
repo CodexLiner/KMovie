@@ -2,6 +2,7 @@ package me.meenagopal24.kmovie.data.auth
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import kotlinx.coroutines.flow.Flow
@@ -12,10 +13,15 @@ import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
 import me.meenagopal24.kmovie.domain.auth.models.ProfileData
 import me.meenagopal24.kmovie.domain.auth.models.RefreshTokenData
 import me.meenagopal24.kmovie.domain.auth.models.RefreshTokenRequest
+import me.meenagopal24.kmovie.domain.auth.models.RegisterRequest
+import me.meenagopal24.kmovie.domain.auth.models.UpdateProfileRequest
 
 interface AuthRemoteDataSource {
     fun login(request: LoginRequest): Flow<ResponseResult<LoginData>>
+    fun register(request: RegisterRequest): Flow<ResponseResult<LoginData>>
+    fun logout(): Flow<ResponseResult<Unit>>
     fun getUserProfile(): Flow<ResponseResult<ProfileData>>
+    fun updateProfile(request: UpdateProfileRequest): Flow<ResponseResult<ProfileData>>
     fun refreshToken(request: RefreshTokenRequest): Flow<ResponseResult<RefreshTokenData>>
 }
 
@@ -29,8 +35,24 @@ class AuthRemoteDataSourceImpl(
         }
     }
 
+    override fun register(request: RegisterRequest): Flow<ResponseResult<LoginData>> = executeNetworkCall {
+        httpClient.post("auth/user/register") {
+            setBody(request)
+        }
+    }
+
+    override fun logout(): Flow<ResponseResult<Unit>> = executeNetworkCall {
+        httpClient.post("auth/logout")
+    }
+
     override fun getUserProfile(): Flow<ResponseResult<ProfileData>> = executeNetworkCall {
         httpClient.get("users/me/profile")
+    }
+
+    override fun updateProfile(request: UpdateProfileRequest): Flow<ResponseResult<ProfileData>> = executeNetworkCall {
+        httpClient.patch("users/me/profile") {
+            setBody(request)
+        }
     }
 
     override fun refreshToken(request: RefreshTokenRequest): Flow<ResponseResult<RefreshTokenData>> = executeNetworkCall {

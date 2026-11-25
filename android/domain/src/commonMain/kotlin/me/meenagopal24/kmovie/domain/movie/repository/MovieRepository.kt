@@ -10,12 +10,26 @@ import me.meenagopal24.kmovie.domain.movie.models.MovieLikeStatusData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackStopRequest
+import me.meenagopal24.kmovie.domain.movie.models.SearchFiltersData
+import me.meenagopal24.kmovie.domain.movie.models.SearchResultData
+import me.meenagopal24.kmovie.domain.movie.models.SearchSuggestionsData
 import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 
 interface MovieRepository {
     fun getHomeFeed(): Flow<ResponseResult<HomeData>>
     fun getSectionItems(sectionId: String, page: Int, limit: Int = 20): Flow<ResponseResult<HomeSection>>
     fun getCollectionMovies(collectionId: String, page: Int, limit: Int = 20): Flow<ResponseResult<List<Movie>>>
+    fun searchMovies(
+        query: String? = null,
+        genre: String? = null,
+        isPremium: Boolean? = null,
+        sortBy: String? = null,
+        page: Int = 1,
+        limit: Int = 20
+    ): Flow<ResponseResult<SearchResultData>>
+    fun getSearchSuggestions(query: String): Flow<ResponseResult<SearchSuggestionsData>>
+    fun getSearchFilters(): Flow<ResponseResult<SearchFiltersData>>
+    fun getWatchlist(page: Int = 1, limit: Int = 20): Flow<ResponseResult<List<Movie>>>
     fun getMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>>
     fun createPlaybackSession(movieId: String, episodeId: String? = null): Flow<ResponseResult<PlaybackSessionData>>
     fun sendPlaybackHeartbeat(request: PlaybackHeartbeatRequest): Flow<ResponseResult<Unit>>

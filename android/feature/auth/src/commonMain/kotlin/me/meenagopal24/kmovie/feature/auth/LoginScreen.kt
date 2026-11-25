@@ -46,6 +46,7 @@ import me.meenagopal24.kmovie.feature.auth.presentation.LoginEffect
 import me.meenagopal24.kmovie.feature.auth.presentation.LoginUiState
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.continue_button
+import me.meenagopal24.kmovie.resources.dont_have_account
 import me.meenagopal24.kmovie.resources.email_address
 import me.meenagopal24.kmovie.resources.password
 import me.meenagopal24.kmovie.resources.sign_in_subtitle
@@ -128,7 +129,8 @@ fun LoginScreen(navController: NavHostController) {
                 LoginFooter(
                     isLoading = uiState.isLoading,
                     enabled = uiState.email.isNotEmpty() && uiState.password.isNotEmpty(),
-                    onContinue = viewModel::login
+                    onContinue = viewModel::login,
+                    onSignUpClick = { navController.navigate(Screens.Register) }
                 )
             }
         }
@@ -246,13 +248,14 @@ private fun LoginForm(
 private fun LoginFooter(
     isLoading: Boolean,
     enabled: Boolean,
-    onContinue: () -> Unit
+    onContinue: () -> Unit,
+    onSignUpClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Button(
@@ -284,6 +287,14 @@ private fun LoginFooter(
                     )
                 )
             }
+        }
+
+        TextButton(onClick = onSignUpClick) {
+            Text(
+                text = stringResource(Res.string.dont_have_account),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }

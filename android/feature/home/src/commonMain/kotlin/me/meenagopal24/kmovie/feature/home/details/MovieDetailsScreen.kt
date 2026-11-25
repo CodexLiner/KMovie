@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import me.meenagopal24.kmovie.common.utils.GlobalUiManager
+import me.meenagopal24.kmovie.common.utils.ShareHelper
 import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
 import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieDropdownMenu
@@ -95,7 +96,10 @@ import me.meenagopal24.kmovie.resources.restart
 import me.meenagopal24.kmovie.resources.resume_playback
 import me.meenagopal24.kmovie.resources.retry
 import me.meenagopal24.kmovie.resources.share
+import me.meenagopal24.kmovie.resources.share_chooser_title
+import me.meenagopal24.kmovie.resources.share_movie_text
 import me.meenagopal24.kmovie.resources.subtitles_label
+import me.meenagopal24.kmovie.resources.trailer_label
 import me.meenagopal24.kmovie.resources.writers_prefix
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -107,6 +111,7 @@ fun MovieDetailsScreen(
     onBackClick: () -> Unit,
     onMovieClick: (String) -> Unit = {},
     onPlayClick: (movieId: String, title: String, episodeId: String?) -> Unit = { _, _, _ -> },
+    onTrailerClick: (movieId: String, title: String, videoUrl: String) -> Unit = { _, _, _ -> },
     viewModel: MovieDetailsViewModel = koinViewModel()
 ) {
     val globalUiManager: GlobalUiManager = koinInject()
@@ -182,7 +187,8 @@ fun MovieDetailsScreen(
                 isInWatchlist = uiState.isInWatchlist,
                 isLiked = uiState.isLiked,
                 onEvent = viewModel::onEvent,
-                onPlayClick = onPlayClick
+                onPlayClick = onPlayClick,
+                onTrailerClick = onTrailerClick
             )
         }
 
@@ -200,6 +206,7 @@ fun MovieDetailsContent(
     isLiked: Boolean,
     onEvent: (MovieDetailsUiEvent) -> Unit,
     onPlayClick: (movieId: String, title: String, episodeId: String?) -> Unit = { _, _, _ -> },
+    onTrailerClick: (movieId: String, title: String, videoUrl: String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val movie = details.movie
@@ -304,10 +311,25 @@ fun MovieDetailsContent(
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
 
+            val trailer = details.media?.trailers?.firstOrNull { !it.fullStreamUrl(NetworkClientConfig.baseUrl).isNullOrBlank() }
+                ?: details.media?.trailers?.firstOrNull()
+            val trailerUrl = trailer?.fullStreamUrl(NetworkClientConfig.baseUrl)
+            if (!trailerUrl.isNullOrBlank()) {
+                val trailerTitle = "${movie.title} — ${trailer.title.ifBlank { stringResource(Res.string.trailer_label) }}"
+                ActionDockButton(
+                    icon = Icons.Default.PlayArrow,
+                    label = stringResource(Res.string.trailer_label),
+                    onClick = { onTrailerClick(movie.id, trailerTitle, trailerUrl) },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+            }
+
+            val shareText = stringResource(Res.string.share_movie_text, movie.title)
+            val shareChooserTitle = stringResource(Res.string.share_chooser_title)
             ActionDockButton(
                 icon = Icons.Default.Share,
                 label = stringResource(Res.string.share),
-                onClick = { },
+                onClick = { ShareHelper.shareText(shareText, shareChooserTitle) },
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
 

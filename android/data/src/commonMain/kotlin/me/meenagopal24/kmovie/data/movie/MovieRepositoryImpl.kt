@@ -10,6 +10,9 @@ import me.meenagopal24.kmovie.domain.movie.models.MovieLikeStatusData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackHeartbeatRequest
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackSessionData
 import me.meenagopal24.kmovie.domain.movie.models.PlaybackStopRequest
+import me.meenagopal24.kmovie.domain.movie.models.SearchFiltersData
+import me.meenagopal24.kmovie.domain.movie.models.SearchResultData
+import me.meenagopal24.kmovie.domain.movie.models.SearchSuggestionsData
 import me.meenagopal24.kmovie.domain.movie.models.WatchlistStatusData
 import me.meenagopal24.kmovie.domain.movie.repository.MovieRepository
 
@@ -27,6 +30,29 @@ class MovieRepositoryImpl(
 
     override fun getCollectionMovies(collectionId: String, page: Int, limit: Int): Flow<ResponseResult<List<Movie>>> {
         return remoteDataSource.fetchCollectionMovies(collectionId, page, limit)
+    }
+
+    override fun searchMovies(
+        query: String?,
+        genre: String?,
+        isPremium: Boolean?,
+        sortBy: String?,
+        page: Int,
+        limit: Int
+    ): Flow<ResponseResult<SearchResultData>> {
+        return remoteDataSource.searchMovies(query, genre, isPremium, sortBy, page, limit)
+    }
+
+    override fun getSearchSuggestions(query: String): Flow<ResponseResult<SearchSuggestionsData>> {
+        return remoteDataSource.getSearchSuggestions(query)
+    }
+
+    override fun getSearchFilters(): Flow<ResponseResult<SearchFiltersData>> {
+        return remoteDataSource.getSearchFilters()
+    }
+
+    override fun getWatchlist(page: Int, limit: Int): Flow<ResponseResult<List<Movie>>> {
+        return remoteDataSource.fetchWatchlist(page, limit)
     }
 
     override fun getMovieDetails(movieId: String): Flow<ResponseResult<MovieDetailsData>> {
