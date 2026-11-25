@@ -59,11 +59,15 @@ fun PlayerScreen(
             currentPositionMs = uiState.currentPositionMs,
             seekToPositionMs = uiState.seekToPositionMs,
             adTagUrl = uiState.adTagUrl,
+            adConfig = uiState.adConfig,
             onSeekHandled = {
                 viewModel.onEvent(PlayerUiEvent.OnSeekHandled)
             },
             onBufferingChanged = { isBuffering ->
                 viewModel.onEvent(PlayerUiEvent.OnBufferingChanged(isBuffering))
+            },
+            onAdStateChanged = { isAd ->
+                viewModel.onEvent(PlayerUiEvent.OnAdStateChanged(isAd))
             },
             onProgressUpdate = { currentMs, totalMs ->
                 viewModel.onEvent(PlayerUiEvent.UpdateProgress(currentMs, totalMs))
@@ -74,14 +78,16 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        CustomOttPlayerControls(
-            uiState = uiState,
-            onEvent = viewModel::onEvent,
-            initialBrightness = gestureController.initialBrightness,
-            initialVolume = gestureController.initialVolume,
-            onBrightnessChange = gestureController.onBrightnessChange,
-            onVolumeChange = gestureController.onVolumeChange,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (!uiState.isAdPlaying) {
+            CustomOttPlayerControls(
+                uiState = uiState,
+                onEvent = viewModel::onEvent,
+                initialBrightness = gestureController.initialBrightness,
+                initialVolume = gestureController.initialVolume,
+                onBrightnessChange = gestureController.onBrightnessChange,
+                onVolumeChange = gestureController.onVolumeChange,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }

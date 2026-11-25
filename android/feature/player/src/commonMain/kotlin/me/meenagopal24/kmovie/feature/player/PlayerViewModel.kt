@@ -177,7 +177,7 @@ class PlayerViewModel(
             while (true) {
                 delay(15_000L.milliseconds)
                 val currentState = _uiState.value
-                if (currentState.isPlaying && !currentState.isBuffering && sessionToken.isNotBlank()) {
+                if (currentState.isPlaying && !currentState.isBuffering && !currentState.isAdPlaying && sessionToken.isNotBlank()) {
                     val currentPosSeconds = currentState.currentPositionMs / 1000
                     sendPlaybackHeartbeatUseCase(
                         PlaybackHeartbeatRequest(
@@ -400,7 +400,7 @@ class PlayerViewModel(
 
             is PlayerUiEvent.UpdateProgress -> {
                 _uiState.update {
-                    if (!it.isBuffering) {
+                    if (!it.isBuffering && !it.isAdPlaying) {
                         it.copy(
                             currentPositionMs = event.currentMs,
                             totalDurationMs = event.totalMs
@@ -413,6 +413,10 @@ class PlayerViewModel(
 
             is PlayerUiEvent.OnBufferingChanged -> {
                 _uiState.update { it.copy(isBuffering = event.isBuffering) }
+            }
+
+            is PlayerUiEvent.OnAdStateChanged -> {
+                _uiState.update { it.copy(isAdPlaying = event.isAdPlaying) }
             }
         }
     }

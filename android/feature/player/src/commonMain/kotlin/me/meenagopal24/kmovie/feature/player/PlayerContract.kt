@@ -28,6 +28,7 @@ data class PlayerUiState(
     val videoUrl: String = "",
     val adTagUrl: String? = null,
     val adConfig: AdConfigData? = null,
+    val isAdPlaying: Boolean = false,
     val isSeries: Boolean = false,
     val isLoading: Boolean = true,
     val isBuffering: Boolean = false,
@@ -91,6 +92,7 @@ sealed interface PlayerUiEvent {
     data class UpdateProgress(val currentMs: Long, val totalMs: Long) : PlayerUiEvent
     data object OnSeekHandled : PlayerUiEvent
     data class OnBufferingChanged(val isBuffering: Boolean) : PlayerUiEvent
+    data class OnAdStateChanged(val isAdPlaying: Boolean) : PlayerUiEvent
     data object Retry : PlayerUiEvent
     data object OnSignInClick : PlayerUiEvent
 }

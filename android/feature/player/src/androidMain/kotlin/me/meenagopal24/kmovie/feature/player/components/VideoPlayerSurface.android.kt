@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +41,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
+import me.meenagopal24.kmovie.domain.movie.models.AdConfigData
 import me.meenagopal24.kmovie.feature.player.AspectRatioMode
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -54,8 +58,10 @@ actual fun VideoPlayerSurface(
     currentPositionMs: Long,
     seekToPositionMs: Long?,
     adTagUrl: String?,
+    adConfig: AdConfigData?,
     onSeekHandled: (() -> Unit)?,
     onBufferingChanged: ((Boolean) -> Unit)?,
+    onAdStateChanged: ((Boolean) -> Unit)?,
     onProgressUpdate: ((currentMs: Long, totalMs: Long) -> Unit)?,
     onTracksDiscovered: ((audio: List<String>, subs: List<String>) -> Unit)?,
     modifier: Modifier
@@ -63,6 +69,8 @@ actual fun VideoPlayerSurface(
     val context = LocalContext.current
     val applicationContext = context.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
 
     val imaAdsLoader = remember(applicationContext) {
         ImaAdsLoader.Builder(applicationContext).build()
@@ -75,9 +83,11 @@ actual fun VideoPlayerSurface(
         val renderersFactory = DefaultRenderersFactory(applicationContext).apply {
             setEnableDecoderFallback(true)
         }
-
         val mediaSourceFactory = DefaultMediaSourceFactory(applicationContext).apply {
-            setLocalAdInsertionComponents({ imaAdsLoader }, { null })
+            setLocalAdInsertionComponents(
+                { imaAdsLoader },
+                { playerViewRef }
+            )
         }
 
         ExoPlayer.Builder(applicationContext, renderersFactory)
@@ -145,10 +155,21 @@ actual fun VideoPlayerSurface(
                 }
             }
 
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                onAdStateChanged?.invoke(exoPlayer.isPlayingAd)
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
-                val isBuffering = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
+                val isAd = exoPlayer.isPlayingAd
+                onAdStateChanged?.invoke(isAd)
+
+                val isBuffering = (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE) && !isAd
                 onBufferingChanged?.invoke(isBuffering)
-                if (playbackState == Player.STATE_READY && exoPlayer.duration > 0) {
+                if (playbackState == Player.STATE_READY && exoPlayer.duration > 0 && !isAd) {
                     onProgressUpdate?.invoke(exoPlayer.currentPosition, exoPlayer.duration)
                 }
             }
@@ -183,7 +204,7 @@ actual fun VideoPlayerSurface(
         }
     }
 
-    LaunchedEffect(videoUrl, adTagUrl) {
+    LaunchedEffect(videoUrl, adTagUrl, adConfig) {
         if (videoUrl.isNotBlank()) {
             val currentUri = exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString()
             if (currentUri != videoUrl || exoPlayer.playbackState == Player.STATE_IDLE) {
@@ -195,9 +216,12 @@ actual fun VideoPlayerSurface(
                     MediaItem.Builder().setUri(videoUrl)
                 }
 
-                if (!adTagUrl.isNullOrBlank()) {
+                val resolvedAdTagUrl = adConfig?.adTagUrl?.takeIf { it.isNotBlank() } ?: adTagUrl?.takeIf { it.isNotBlank() }
+                val isAdEnabled = (adConfig == null || adConfig.enabled) && !resolvedAdTagUrl.isNullOrBlank()
+
+                if (isAdEnabled && !resolvedAdTagUrl.isNullOrBlank()) {
                     mediaItemBuilder.setAdsConfiguration(
-                        MediaItem.AdsConfiguration.Builder(Uri.parse(adTagUrl)).build()
+                        MediaItem.AdsConfiguration.Builder(Uri.parse(resolvedAdTagUrl)).build()
                     )
                 }
 
@@ -226,7 +250,7 @@ actual fun VideoPlayerSurface(
 
     LaunchedEffect(isPlaying) {
         while (isPlaying) {
-            if (exoPlayer.playbackState == Player.STATE_READY && exoPlayer.duration > 0) {
+            if (exoPlayer.playbackState == Player.STATE_READY && exoPlayer.duration > 0 && !exoPlayer.isPlayingAd) {
                 onProgressUpdate?.invoke(exoPlayer.currentPosition, exoPlayer.duration)
             }
             delay(500.milliseconds)
@@ -235,7 +259,9 @@ actual fun VideoPlayerSurface(
 
     LaunchedEffect(seekToPositionMs) {
         seekToPositionMs?.let { targetMs ->
-            exoPlayer.seekTo(targetMs)
+            if (!exoPlayer.isPlayingAd) {
+                exoPlayer.seekTo(targetMs)
+            }
             onSeekHandled?.invoke()
         }
     }
@@ -285,11 +311,13 @@ actual fun VideoPlayerSurface(
                     useController = false
                     keepScreenOn = true
                     resizeMode = aspectRatioMode.toResizeMode()
+                    playerViewRef = this
                 }
             },
             update = { playerView ->
                 playerView.resizeMode = aspectRatioMode.toResizeMode()
                 playerView.keepScreenOn = true
+                playerViewRef = playerView
             },
             modifier = Modifier.fillMaxSize()
         )
