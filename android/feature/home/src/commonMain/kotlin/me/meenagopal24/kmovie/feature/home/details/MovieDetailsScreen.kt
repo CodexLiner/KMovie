@@ -180,7 +180,6 @@ fun MovieDetailsScreen(
                 details = uiState.details!!,
                 isInWatchlist = uiState.isInWatchlist,
                 isLiked = uiState.isLiked,
-                likeCount = uiState.likeCount,
                 onEvent = viewModel::onEvent,
                 onPlayClick = onPlayClick
             )
@@ -198,7 +197,6 @@ fun MovieDetailsContent(
     details: MovieDetailsData,
     isInWatchlist: Boolean,
     isLiked: Boolean,
-    likeCount: Int,
     onEvent: (MovieDetailsUiEvent) -> Unit,
     onPlayClick: (movieId: String, title: String, episodeId: String?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
@@ -299,11 +297,7 @@ fun MovieDetailsContent(
 
             ActionDockButton(
                 icon = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                label = when {
-                    likeCount > 0 -> "Like ($likeCount)"
-                    isLiked -> "Liked"
-                    else -> "Like"
-                },
+                label = if (isLiked) "Liked" else "Like",
                 isHighlighted = isLiked,
                 onClick = { onEvent(MovieDetailsUiEvent.ToggleLike) },
                 modifier = Modifier.padding(horizontal = 12.dp)
