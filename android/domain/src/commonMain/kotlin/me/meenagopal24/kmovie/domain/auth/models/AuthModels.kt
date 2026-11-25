@@ -60,3 +60,13 @@ data class UpdateProfileRequest(
     val fullName: String? = null,
     val avatarUrl: String? = null
 )
+
+@Serializable
+data class DeviceInfo(
+    val id: String = "",
+    @SerialName("device_id") val deviceId: String = "",
+    @SerialName("device_name") val deviceName: String = "",
+    @SerialName("device_type") val deviceType: String = "",
+    @SerialName("last_active_at") val lastActiveAt: String? = null,
+    @SerialName("created_at") val createdAt: String? = null
+)

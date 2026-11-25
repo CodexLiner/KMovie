@@ -61,6 +61,7 @@ import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.navigation.Screens
 import me.meenagopal24.kmovie.resources.Res
+import me.meenagopal24.kmovie.resources.active_devices_title
 import me.meenagopal24.kmovie.resources.cancel
 import me.meenagopal24.kmovie.resources.edit_profile
 import me.meenagopal24.kmovie.resources.full_name
@@ -250,6 +251,38 @@ fun ProfileScreen(navController: NavHostController) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = stringResource(Res.string.watch_history_title),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                        .clickable { navController.navigate(Screens.ActiveDevices) }
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Devices,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(Res.string.active_devices_title),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.weight(1f)

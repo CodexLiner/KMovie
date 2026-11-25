@@ -167,4 +167,8 @@
     <string name="history_cleared">Watch history cleared</string>
     <string name="no_movies_in_genre">No titles found in this genre</string>
     <string name="browse_by_genre">Browse by Genre</string>
+    <string name="active_devices_title">Active Devices</string>
+    <string name="this_device_badge">This Device</string>
+    <string name="revoke_device">Revoke</string>
+    <string name="no_devices_found">No active devices found</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import me.meenagopal24.kmovie.core.navigation.KMovieNavigation
 import me.meenagopal24.kmovie.core.navigation.Screens
+import me.meenagopal24.kmovie.feature.auth.ActiveDevicesScreen
 import me.meenagopal24.kmovie.feature.auth.LoginScreen
 import me.meenagopal24.kmovie.feature.auth.ProfileScreen
 import me.meenagopal24.kmovie.feature.auth.RegisterScreen
@@ -24,6 +25,11 @@ class AuthNavigationGraph : KMovieNavigation {
             }
             composable<Screens.Profile> {
                 ProfileScreen(navController)
+            }
+            composable<Screens.ActiveDevices> {
+                ActiveDevicesScreen(
+                    onBackClick = { navController.popBackStack() }
+                )
             }
         }
     }

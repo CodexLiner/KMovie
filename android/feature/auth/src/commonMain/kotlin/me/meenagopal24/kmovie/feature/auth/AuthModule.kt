@@ -13,6 +13,7 @@ val authModule = module {
     viewModelOf(::LoginViewModel)
     viewModelOf(::RegisterViewModel)
     viewModelOf(::ProfileViewModel)
+    viewModelOf(::ActiveDevicesViewModel)
     viewModelOf(::GlobalAuthViewModel)
     singleOf(::AuthNavigationGraph) { bind<KMovieNavigation>() }
 }

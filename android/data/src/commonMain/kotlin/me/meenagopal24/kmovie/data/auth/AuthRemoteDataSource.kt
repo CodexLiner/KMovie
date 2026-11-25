@@ -1,6 +1,7 @@
 package me.meenagopal24.kmovie.data.auth
 
 import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
@@ -8,6 +9,7 @@ import io.ktor.client.request.setBody
 import kotlinx.coroutines.flow.Flow
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.core.network.utils.executeNetworkCall
+import me.meenagopal24.kmovie.domain.auth.models.DeviceInfo
 import me.meenagopal24.kmovie.domain.auth.models.LoginData
 import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
 import me.meenagopal24.kmovie.domain.auth.models.ProfileData
@@ -22,6 +24,8 @@ interface AuthRemoteDataSource {
     fun logout(): Flow<ResponseResult<Unit>>
     fun getUserProfile(): Flow<ResponseResult<ProfileData>>
     fun updateProfile(request: UpdateProfileRequest): Flow<ResponseResult<ProfileData>>
+    fun getDevices(): Flow<ResponseResult<List<DeviceInfo>>>
+    fun removeDevice(deviceId: String): Flow<ResponseResult<Unit>>
     fun refreshToken(request: RefreshTokenRequest): Flow<ResponseResult<RefreshTokenData>>
 }
 
@@ -53,6 +57,14 @@ class AuthRemoteDataSourceImpl(
         httpClient.patch("users/me/profile") {
             setBody(request)
         }
+    }
+
+    override fun getDevices(): Flow<ResponseResult<List<DeviceInfo>>> = executeNetworkCall {
+        httpClient.get("users/me/devices")
+    }
+
+    override fun removeDevice(deviceId: String): Flow<ResponseResult<Unit>> = executeNetworkCall {
+        httpClient.delete("users/me/devices/$deviceId")
     }
 
     override fun refreshToken(request: RefreshTokenRequest): Flow<ResponseResult<RefreshTokenData>> = executeNetworkCall {
