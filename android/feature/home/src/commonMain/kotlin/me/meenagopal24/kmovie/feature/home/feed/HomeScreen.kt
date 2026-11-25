@@ -22,7 +22,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -111,44 +110,11 @@ fun HomeScreenContent(
         )
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            KMovieBottomBar(
-                items = listOf(
-                    KMovieBottomNavItem(
-                        label = stringResource(Res.string.nav_home),
-                        icon = KMovieBottomIcons.Home,
-                        unselectedIcon = KMovieBottomIcons.HomeOutlined,
-                        selected = true,
-                        onClick = { }
-                    ),
-                    KMovieBottomNavItem(
-                        label = stringResource(Res.string.nav_search),
-                        icon = KMovieBottomIcons.Search,
-                        unselectedIcon = KMovieBottomIcons.SearchOutlined,
-                        selected = false,
-                        onClick = onSearchClick
-                    ),
-                    KMovieBottomNavItem(
-                        label = stringResource(Res.string.nav_my_list),
-                        icon = KMovieBottomIcons.MyList,
-                        unselectedIcon = KMovieBottomIcons.MyListOutlined,
-                        selected = false,
-                        onClick = onWatchlistClick
-                    )
-                )
-            )
-        }
-    ) { innerPadding ->
-        DynamicGradientContainer(
-            seedKey = activeHeroSeed,
-            enabled = !(uiState.isLoading && uiState.homeData == null),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
-        ) {
+    DynamicGradientContainer(
+        seedKey = activeHeroSeed,
+        enabled = !(uiState.isLoading && uiState.homeData == null),
+        modifier = modifier.fillMaxSize()
+    ) {
         PullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
             onRefresh = { onEvent(HomeUiEvent.RefreshFeed) },
@@ -173,7 +139,7 @@ fun HomeScreenContent(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 24.dp)
+                        contentPadding = PaddingValues(bottom = 104.dp)
                     ) {
                         if (heroItems.isNotEmpty()) {
                             item(key = "hero_carousel") {
@@ -289,7 +255,33 @@ fun HomeScreenContent(
                 }
             }
         )
-        }
+
+        KMovieBottomBar(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            items = listOf(
+                KMovieBottomNavItem(
+                    label = stringResource(Res.string.nav_home),
+                    icon = KMovieBottomIcons.Home,
+                    unselectedIcon = KMovieBottomIcons.HomeOutlined,
+                    selected = true,
+                    onClick = { }
+                ),
+                KMovieBottomNavItem(
+                    label = stringResource(Res.string.nav_search),
+                    icon = KMovieBottomIcons.Search,
+                    unselectedIcon = KMovieBottomIcons.SearchOutlined,
+                    selected = false,
+                    onClick = onSearchClick
+                ),
+                KMovieBottomNavItem(
+                    label = stringResource(Res.string.nav_my_list),
+                    icon = KMovieBottomIcons.MyList,
+                    unselectedIcon = KMovieBottomIcons.MyListOutlined,
+                    selected = false,
+                    onClick = onWatchlistClick
+                )
+            )
+        )
     }
 }
 

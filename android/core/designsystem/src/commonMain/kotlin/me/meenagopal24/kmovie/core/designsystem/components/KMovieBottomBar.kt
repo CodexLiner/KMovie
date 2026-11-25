@@ -3,20 +3,20 @@ package me.meenagopal24.kmovie.core.designsystem.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
@@ -26,22 +26,19 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 data class KMovieBottomNavItem(
     val label: String,
@@ -56,79 +53,89 @@ fun KMovieBottomBar(
     items: List<KMovieBottomNavItem>,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    val pillShape = RoundedCornerShape(32.dp)
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
-                        MaterialTheme.colorScheme.background.copy(alpha = 0.98f),
-                        MaterialTheme.colorScheme.background
-                    )
-                )
-            )
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center
     ) {
-        HorizontalDivider(
-            thickness = 0.5.dp,
-            color = Color.White.copy(alpha = 0.08f)
-        )
-
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(60.dp)
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
+                .width(240.dp)
+                .height(58.dp)
+                .shadow(
+                    elevation = 20.dp,
+                    shape = pillShape,
+                    ambientColor = Color.Black.copy(alpha = 0.7f),
+                    spotColor = Color.Black.copy(alpha = 0.8f)
+                )
+                .clip(pillShape)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF22222B).copy(alpha = 0.80f),
+                            Color(0xFF141419).copy(alpha = 0.90f)
+                        )
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.24f),
+                            Color.White.copy(alpha = 0.06f)
+                        )
+                    ),
+                    shape = pillShape
+                )
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
                 val activeColor = MaterialTheme.colorScheme.primary
-                val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                val inactiveColor = Color.White.copy(alpha = 0.65f)
                 val tint by animateColorAsState(
                     targetValue = if (item.selected) activeColor else inactiveColor,
-                    animationSpec = tween(200),
-                    label = "bottom_nav_tint"
+                    animationSpec = tween(220),
+                    label = "floating_nav_tint"
+                )
+                val pillBg by animateColorAsState(
+                    targetValue = if (item.selected) activeColor.copy(alpha = 0.16f) else Color.Transparent,
+                    animationSpec = tween(220),
+                    label = "floating_nav_bg"
                 )
 
-                Column(
+                Box(
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(pillBg)
+                        .then(
+                            if (item.selected) {
+                                Modifier.border(
+                                    width = 0.5.dp,
+                                    color = activeColor.copy(alpha = 0.35f),
+                                    shape = RoundedCornerShape(24.dp)
+                                )
+                            } else Modifier
+                        )
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = item.onClick
-                        )
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (item.selected) item.icon else item.unselectedIcon,
                         contentDescription = item.label,
                         tint = tint,
-                        modifier = Modifier.size(22.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(3.dp))
-
-                    Text(
-                        text = item.label,
-                        fontSize = 11.sp,
-                        fontWeight = if (item.selected) FontWeight.Bold else FontWeight.Medium,
-                        color = tint,
-                        maxLines = 1
-                    )
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .width(if (item.selected) 16.dp else 0.dp)
-                            .height(2.dp)
-                            .clip(CircleShape)
-                            .background(if (item.selected) activeColor else Color.Transparent)
+                        modifier = Modifier.size(23.dp)
                     )
                 }
             }
