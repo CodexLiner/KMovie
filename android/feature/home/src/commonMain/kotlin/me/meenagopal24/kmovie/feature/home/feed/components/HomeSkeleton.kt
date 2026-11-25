@@ -24,7 +24,7 @@ fun HomeSkeleton() {
         SkeletonBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(420.dp),
+                .height(540.dp),
             shape = RoundedCornerShape(0.dp)
         )
 

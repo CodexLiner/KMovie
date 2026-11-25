@@ -8,24 +8,32 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -34,6 +42,7 @@ import me.meenagopal24.kmovie.core.designsystem.components.ContinueWatchingSecti
 import me.meenagopal24.kmovie.core.designsystem.components.HeroFeaturedCarousel
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
+import me.meenagopal24.kmovie.core.designsystem.components.Top10SectionRow
 import me.meenagopal24.kmovie.feature.home.feed.components.HomeSkeleton
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.failed_to_load_content
@@ -73,6 +82,15 @@ fun HomeScreenContent(
     onProfileClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var selectedCategory by remember { mutableStateOf("All") }
+    val categories = remember(uiState.categories) {
+        if (uiState.categories.isNotEmpty()) {
+            uiState.categories
+        } else {
+            listOf("All", "Movies", "Series", "Action", "Drama", "Sci-Fi", "Comedy", "Thriller")
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -98,7 +116,22 @@ fun HomeScreenContent(
                 uiState.homeData != null -> {
                     val homeData = uiState.homeData
                     val heroItems = homeData.hero?.items.orEmpty()
-                    val sections = homeData.sections.filter { it.items.isNotEmpty() }
+                    val rawSections = homeData.sections.filter { it.items.isNotEmpty() }
+
+                    val sections = if (selectedCategory == "All") {
+                        rawSections
+                    } else {
+                        rawSections.mapNotNull { section ->
+                            val isSectionMatch = section.title.contains(selectedCategory, ignoreCase = true)
+                            val filteredItems = section.items.filter { movie ->
+                                isSectionMatch ||
+                                        movie.genres.any { it.contains(selectedCategory, ignoreCase = true) || selectedCategory.contains(it, ignoreCase = true) } ||
+                                        (selectedCategory == "Movies" && !movie.isContinueWatching) ||
+                                        (selectedCategory == "Series" && movie.isContinueWatching)
+                            }
+                            if (filteredItems.isNotEmpty()) section.copy(items = filteredItems) else null
+                        }
+                    }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -112,30 +145,54 @@ fun HomeScreenContent(
                                         onEvent(HomeUiEvent.OnMovieClick(movieId))
                                     }
                                 )
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
                             }
+                        }
+
+                        item(key = "category_chips") {
+                            CategoryFilterRow(
+                                categories = categories,
+                                selectedCategory = selectedCategory,
+                                onSelectCategory = { category -> selectedCategory = category },
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
 
                         items(
                             items = sections,
                             key = { section -> section.id.ifEmpty { section.title } }
                         ) { section ->
-                            if (section.type == "continue_watching" || section.id == "continue_watching") {
-                                ContinueWatchingSectionRow(
-                                    title = section.title,
-                                    movies = section.items,
-                                    onMovieClick = { movieId ->
-                                        onEvent(HomeUiEvent.OnMovieClick(movieId))
-                                    }
-                                )
-                            } else {
-                                MovieSectionRow(
-                                    title = section.title,
-                                    movies = section.items,
-                                    onMovieClick = { movieId ->
-                                        onEvent(HomeUiEvent.OnMovieClick(movieId))
-                                    }
-                                )
+                            when {
+                                section.type == "continue_watching" || section.id == "continue_watching" -> {
+                                    ContinueWatchingSectionRow(
+                                        title = section.title,
+                                        movies = section.items,
+                                        onMovieClick = { movieId ->
+                                            onEvent(HomeUiEvent.OnMovieClick(movieId))
+                                        }
+                                    )
+                                }
+
+                                section.type == "top_10" || section.title.contains("Top 10", ignoreCase = true) || section.title.contains("Trending", ignoreCase = true) -> {
+                                    Top10SectionRow(
+                                        title = section.title,
+                                        movies = section.items,
+                                        onMovieClick = { movieId ->
+                                            onEvent(HomeUiEvent.OnMovieClick(movieId))
+                                        }
+                                    )
+                                }
+
+                                else -> {
+                                    MovieSectionRow(
+                                        title = section.title,
+                                        movies = section.items,
+                                        onMovieClick = { movieId ->
+                                            onEvent(HomeUiEvent.OnMovieClick(movieId))
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -163,6 +220,49 @@ fun HomeScreenContent(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun CategoryFilterRow(
+    categories: List<String>,
+    selectedCategory: String,
+    onSelectCategory: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        items(categories) { category ->
+            val isSelected = category == selectedCategory
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelectCategory(category) },
+                label = {
+                    Text(
+                        text = category,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isSelected,
+                    borderColor = Color.Transparent,
+                    selectedBorderColor = Color.Transparent
+                ),
+                shape = RoundedCornerShape(20.dp)
+            )
+        }
     }
 }
 

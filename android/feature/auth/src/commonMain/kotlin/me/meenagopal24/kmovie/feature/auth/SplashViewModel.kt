@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import me.meenagopal24.kmovie.domain.config.usecase.GetAppConfigUseCase
 import me.meenagopal24.kmovie.domain.store.SessionManager
 
 sealed class SplashEffect {
@@ -13,7 +14,8 @@ sealed class SplashEffect {
 }
 
 class SplashViewModel(
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val getAppConfigUseCase: GetAppConfigUseCase
 ) : ViewModel() {
 
     private val _event = MutableSharedFlow<SplashEffect>()
@@ -21,6 +23,11 @@ class SplashViewModel(
 
     fun checkNavigationTarget() {
         viewModelScope.launch {
+            // Pre-fetch app configuration at splash screen launch
+            launch {
+                getAppConfigUseCase(forceRefresh = true).collect {}
+            }
+
             val user = sessionManager.getUser()
             val isSkipped = sessionManager.isLoginSkipped()
 

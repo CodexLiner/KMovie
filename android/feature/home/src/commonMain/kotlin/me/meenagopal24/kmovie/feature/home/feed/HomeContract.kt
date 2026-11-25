@@ -1,6 +1,7 @@
 package me.meenagopal24.kmovie.feature.home.feed
 
 import androidx.compose.runtime.Immutable
+import me.meenagopal24.kmovie.domain.movie.models.AppConfigData
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 
 /**
@@ -11,6 +12,8 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val homeData: HomeData? = null,
+    val appConfig: AppConfigData? = null,
+    val categories: List<String> = emptyList(),
     val errorMessage: String? = null,
     val isNetworkError: Boolean = false
 ) {

@@ -12,10 +12,12 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.domain.config.usecase.GetAppConfigUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.GetHomeFeedUseCase
 
 class HomeViewModel(
-    private val getHomeFeedUseCase: GetHomeFeedUseCase
+    private val getHomeFeedUseCase: GetHomeFeedUseCase,
+    private val getAppConfigUseCase: GetAppConfigUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -25,6 +27,7 @@ class HomeViewModel(
     val uiEffect: Flow<HomeUiEffect> = _uiEffect.receiveAsFlow()
 
     private var fetchJob: Job? = null
+    private var configJob: Job? = null
 
     init {
         onEvent(HomeUiEvent.LoadFeed)
@@ -32,12 +35,48 @@ class HomeViewModel(
 
     fun onEvent(event: HomeUiEvent) {
         when (event) {
-            HomeUiEvent.LoadFeed -> loadHomeFeed(isRefreshing = false)
-            HomeUiEvent.RefreshFeed -> loadHomeFeed(isRefreshing = true)
-            HomeUiEvent.Retry -> loadHomeFeed(isRefreshing = false)
+            HomeUiEvent.LoadFeed -> {
+                loadAppConfig(forceRefresh = false)
+                loadHomeFeed(isRefreshing = false)
+            }
+            HomeUiEvent.RefreshFeed -> {
+                loadAppConfig(forceRefresh = true)
+                loadHomeFeed(isRefreshing = true)
+            }
+            HomeUiEvent.Retry -> {
+                loadAppConfig(forceRefresh = false)
+                loadHomeFeed(isRefreshing = false)
+            }
             is HomeUiEvent.OnMovieClick -> {
                 viewModelScope.launch {
                     _uiEffect.send(HomeUiEffect.NavigateToMovieDetails(event.movieId))
+                }
+            }
+        }
+    }
+
+    private fun loadAppConfig(forceRefresh: Boolean) {
+        configJob?.cancel()
+        configJob = viewModelScope.launch {
+            getAppConfigUseCase(forceRefresh = forceRefresh).collect { result ->
+                if (result is ResponseResult.Success) {
+                    val config = result.data
+                    val catalogCategories = config.contentCatalog?.categories.orEmpty().map { it.name }
+                    val catalogGenres = config.contentCatalog?.genres.orEmpty().map { it.name }
+
+                    val filterCategories = config.searchFilters?.categories.orEmpty().map { it.name }
+                    val filterGenres = config.searchFilters?.genres.orEmpty().map { it.name }
+
+                    val combinedList = (listOf("All", "Movies", "Series") + catalogCategories + catalogGenres + filterCategories + filterGenres)
+                        .filter { it.isNotBlank() && !it.contains("Test", ignoreCase = true) }
+                        .distinct()
+
+                    _uiState.update {
+                        it.copy(
+                            appConfig = config,
+                            categories = combinedList
+                        )
+                    }
                 }
             }
         }
