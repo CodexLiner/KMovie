@@ -23,7 +23,6 @@ fun HomeSkeleton() {
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        // Hero Carousel Skeleton (540.dp) with centered bottom metadata & action buttons
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -63,7 +62,6 @@ fun HomeSkeleton() {
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Category Filter Chips Row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -81,7 +79,6 @@ fun HomeSkeleton() {
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Carousel Sections matching MovieCardItem (125.dp x 185.dp)
         repeat(2) {
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 Row(

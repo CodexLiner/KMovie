@@ -17,10 +17,12 @@ import me.meenagopal24.kmovie.domain.config.usecase.GetAppConfigUseCase
 import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.usecase.GetHomeFeedUseCase
+import me.meenagopal24.kmovie.domain.movie.usecase.RemoveFromContinueWatchingUseCase
 
 class HomeViewModel(
     private val getHomeFeedUseCase: GetHomeFeedUseCase,
-    private val getAppConfigUseCase: GetAppConfigUseCase
+    private val getAppConfigUseCase: GetAppConfigUseCase,
+    private val removeFromContinueWatchingUseCase: RemoveFromContinueWatchingUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -83,6 +85,29 @@ class HomeViewModel(
             is HomeUiEvent.OnSeeAllClick -> {
                 viewModelScope.launch {
                     _uiEffect.send(HomeUiEffect.NavigateToSeeAll(event.sectionId, event.title))
+                }
+            }
+            is HomeUiEvent.RemoveFromContinueWatching -> {
+                _uiState.update { state ->
+                    val updatedHomeData = state.homeData?.let { data ->
+                        data.copy(
+                            sections = data.sections.mapNotNull { section ->
+                                if (section.type == "continue_watching" || section.id == "continue_watching") {
+                                    val filtered = section.items.filterNot { it.id == event.movieId }
+                                    if (filtered.isNotEmpty()) section.copy(items = filtered) else null
+                                } else {
+                                    section
+                                }
+                            }
+                        )
+                    }
+                    state.copy(
+                        homeData = updatedHomeData,
+                        visibleSections = filterSections(updatedHomeData, state.selectedCategory)
+                    )
+                }
+                viewModelScope.launch {
+                    removeFromContinueWatchingUseCase(event.movieId).collect { }
                 }
             }
         }

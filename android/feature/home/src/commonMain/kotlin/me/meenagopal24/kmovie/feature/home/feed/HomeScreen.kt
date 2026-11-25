@@ -189,6 +189,9 @@ fun HomeScreenContent(
                                         movies = section.items,
                                         onPlayClick = { movieId, title, startPosMs, episodeId ->
                                             onEvent(HomeUiEvent.OnPlayClick(movieId, title, startPosMs, episodeId))
+                                        },
+                                        onRemoveClick = { movieId ->
+                                            onEvent(HomeUiEvent.RemoveFromContinueWatching(movieId))
                                         }
                                     )
                                 }

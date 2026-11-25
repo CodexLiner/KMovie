@@ -24,9 +24,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -99,7 +101,8 @@ fun ContinueWatchingSectionRow(
     title: String,
     movies: List<Movie>,
     onPlayClick: (movieId: String, title: String, startPositionMs: Long?, episodeId: String?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRemoveClick: ((String) -> Unit)? = null
 ) {
     if (movies.isEmpty()) return
 
@@ -122,7 +125,8 @@ fun ContinueWatchingSectionRow(
                 val episodeId = movie.watchProgress?.episodeId
                 ContinueWatchingCardItem(
                     movie = movie,
-                    onMovieClick = { onPlayClick(movie.id, movie.title, startPosMs, episodeId) }
+                    onMovieClick = { onPlayClick(movie.id, movie.title, startPosMs, episodeId) },
+                    onRemoveClick = onRemoveClick?.let { callback -> { callback(movie.id) } }
                 )
             }
         }
@@ -287,7 +291,8 @@ private fun Top10CardItem(
 @Composable
 private fun ContinueWatchingCardItem(
     movie: Movie,
-    onMovieClick: (String) -> Unit
+    onMovieClick: (String) -> Unit,
+    onRemoveClick: (() -> Unit)? = null
 ) {
     val backdropUrl = movie.fullBackdropUrl(NetworkClientConfig.baseUrl)
         ?: movie.fullPosterUrl(NetworkClientConfig.baseUrl)
@@ -337,7 +342,6 @@ private fun ContinueWatchingCardItem(
             .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
             .clickable { onMovieClick(movie.id) }
     ) {
-        // 16:9 Thumbnail with centered play button and bottom progress bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -377,7 +381,6 @@ private fun ContinueWatchingCardItem(
                 }
             }
 
-            // Subtle bottom scrim so progress bar & play icon pop cleanly
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -392,7 +395,6 @@ private fun ContinueWatchingCardItem(
                     )
             )
 
-            // Centered frosted play button
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -410,7 +412,6 @@ private fun ContinueWatchingCardItem(
                 )
             }
 
-            // Season & Episode tag on poster
             if (footerTag != null) {
                 Box(
                     modifier = Modifier
@@ -432,7 +433,25 @@ private fun ContinueWatchingCardItem(
                 }
             }
 
-            // Flush progress bar at bottom of thumbnail
+            if (onRemoveClick != null) {
+                IconButton(
+                    onClick = onRemoveClick,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.65f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Remove",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -457,7 +476,6 @@ private fun ContinueWatchingCardItem(
             }
         }
 
-        // Attached Card Footer
         Column(
             modifier = Modifier
                 .fillMaxWidth()

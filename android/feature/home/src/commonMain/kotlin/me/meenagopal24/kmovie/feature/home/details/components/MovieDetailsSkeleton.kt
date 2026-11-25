@@ -23,7 +23,6 @@ fun MovieDetailsSkeleton() {
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        // Upper Backdrop Header (420.dp) with centered title & metadata at bottom
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -53,7 +52,6 @@ fun MovieDetailsSkeleton() {
             }
         }
 
-        // Primary Full-Width Play Button Row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -70,7 +68,6 @@ fun MovieDetailsSkeleton() {
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Action Dock Row (Watchlist, Like, Share, More)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -95,7 +92,6 @@ fun MovieDetailsSkeleton() {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Overview Section
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             SkeletonBox(width = 96.dp, height = 18.dp)
             Spacer(modifier = Modifier.height(10.dp))
@@ -107,7 +103,6 @@ fun MovieDetailsSkeleton() {
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Cast Row
             SkeletonBox(width = 110.dp, height = 18.dp)
             Spacer(modifier = Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

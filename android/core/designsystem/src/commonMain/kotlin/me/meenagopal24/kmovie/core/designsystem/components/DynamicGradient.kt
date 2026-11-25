@@ -105,7 +105,6 @@ fun extractPaletteFromPixels(pixels: IntArray, fallback: CinematicPalette): Cine
         val g = (argb ushr 8) and 0xFF
         val b = argb and 0xFF
 
-        // Quantize to 4 bits per channel (4096 buckets)
         val key = ((r ushr 4) shl 8) or ((g ushr 4) shl 4) or (b ushr 4)
         val bucket = buckets.getOrPut(key) { ColorBucket() }
         bucket.count++
@@ -121,7 +120,6 @@ fun extractPaletteFromPixels(pixels: IntArray, fallback: CinematicPalette): Cine
         val avgB = (bucket.bSum / bucket.count).toInt() / 255f
 
         val (h, s, l) = rgbToHsl(avgR, avgG, avgB)
-        // Skip near-black, near-white, and desaturated grays so real image colors stand out
         if (l < 0.08f || l > 0.90f || s < 0.14f) continue
 
         val score = bucket.count.toFloat() * (0.35f + s * 1.8f)
@@ -141,7 +139,6 @@ fun extractPaletteFromPixels(pixels: IntArray, fallback: CinematicPalette): Cine
     candidates.sortByDescending { it.score }
     val top = candidates.first()
 
-    // Preserve the extracted hue while ensuring rich OTT visibility against dark backgrounds
     val primary = colorFromHsl(
         hue = top.hue,
         saturation = top.saturation.coerceIn(0.45f, 0.92f),

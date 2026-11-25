@@ -23,7 +23,6 @@ class SplashViewModel(
 
     fun checkNavigationTarget() {
         viewModelScope.launch {
-            // Pre-fetch app configuration at splash screen launch
             launch {
                 getAppConfigUseCase(forceRefresh = true).collect {}
             }

@@ -110,6 +110,8 @@ fun MovieDetailsScreen(
     movieId: String,
     onBackClick: () -> Unit,
     onMovieClick: (String) -> Unit = {},
+    onPersonClick: (personId: String, name: String) -> Unit = { _, _ -> },
+    onGenreClick: (genreId: String, name: String) -> Unit = { _, _ -> },
     onPlayClick: (movieId: String, title: String, episodeId: String?) -> Unit = { _, _, _ -> },
     onTrailerClick: (movieId: String, title: String, videoUrl: String) -> Unit = { _, _, _ -> },
     viewModel: MovieDetailsViewModel = koinViewModel()
@@ -187,6 +189,8 @@ fun MovieDetailsScreen(
                 isInWatchlist = uiState.isInWatchlist,
                 isLiked = uiState.isLiked,
                 onEvent = viewModel::onEvent,
+                onPersonClick = onPersonClick,
+                onGenreClick = onGenreClick,
                 onPlayClick = onPlayClick,
                 onTrailerClick = onTrailerClick
             )
@@ -205,6 +209,8 @@ fun MovieDetailsContent(
     isInWatchlist: Boolean,
     isLiked: Boolean,
     onEvent: (MovieDetailsUiEvent) -> Unit,
+    onPersonClick: (personId: String, name: String) -> Unit = { _, _ -> },
+    onGenreClick: (genreId: String, name: String) -> Unit = { _, _ -> },
     onPlayClick: (movieId: String, title: String, episodeId: String?) -> Unit = { _, _, _ -> },
     onTrailerClick: (movieId: String, title: String, videoUrl: String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
@@ -221,6 +227,7 @@ fun MovieDetailsContent(
     ) {
         UpperMovieDetailsHeader(
             details = details,
+            onGenreClick = onGenreClick,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -371,7 +378,10 @@ fun MovieDetailsContent(
             }
 
             details.cast.takeIf { it.isNotEmpty() }?.let { castList ->
-                MovieDetailsCastSection(cast = castList)
+                MovieDetailsCastSection(
+                    cast = castList,
+                    onPersonClick = onPersonClick
+                )
             }
         }
 
@@ -389,6 +399,7 @@ fun MovieDetailsContent(
 @Composable
 private fun UpperMovieDetailsHeader(
     details: MovieDetailsData,
+    onGenreClick: (genreId: String, name: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val movie = details.movie
@@ -452,11 +463,9 @@ private fun UpperMovieDetailsHeader(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            val genreNames = movie.genres.take(2).joinToString(", ") { it.name }
             val metaParts = listOfNotNull(
                 details.displayYear.takeIf { it.isNotEmpty() },
-                details.formattedRuntime.takeIf { it.isNotEmpty() },
-                genreNames.takeIf { it.isNotEmpty() }
+                details.formattedRuntime.takeIf { it.isNotEmpty() }
             )
 
             if (metaParts.isNotEmpty()) {
@@ -466,6 +475,31 @@ private fun UpperMovieDetailsHeader(
                     color = Color.White.copy(alpha = 0.8f),
                     textAlign = TextAlign.Center
                 )
+            }
+
+            if (movie.genres.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    movie.genres.take(3).forEach { genre ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
+                                .clickable { onGenreClick(genre.id?.toString() ?: genre.name, genre.name) }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = genre.name,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -659,6 +693,7 @@ private fun MovieDetailsTechnicalSpecsCard(
 @Composable
 private fun MovieDetailsCastSection(
     cast: List<CastMember>,
+    onPersonClick: (personId: String, name: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -674,7 +709,10 @@ private fun MovieDetailsCastSection(
                 items = cast,
                 key = { castMember -> castMember.id ?: castMember.name }
             ) { castMember ->
-                CastItem(cast = castMember)
+                CastItem(
+                    cast = castMember,
+                    onClick = { onPersonClick(castMember.id ?: castMember.name, castMember.name) }
+                )
             }
         }
     }
@@ -757,12 +795,15 @@ private fun MovieDetailsErrorView(
 @Composable
 private fun CastItem(
     cast: CastMember,
+    onClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val profileUrl = cast.fullProfileUrl(NetworkClientConfig.baseUrl)
 
     Column(
-        modifier = modifier.width(92.dp),
+        modifier = modifier
+            .width(92.dp)
+            .clickable { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(

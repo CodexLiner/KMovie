@@ -125,7 +125,6 @@ fun SearchScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        // Sleek Search Header with Back Button, Pill Search Bar + Filter Button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -228,7 +227,6 @@ fun SearchScreen(
             }
         }
 
-        // Single Clean Genre Pill Row (matching HomeScreen CategoryFilterRow)
         if (uiState.genres.isNotEmpty()) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
@@ -291,7 +289,6 @@ fun SearchScreen(
             }
         }
 
-        // Instant Suggestions Overlay Card
         if (uiState.showSuggestions && uiState.suggestions.isNotEmpty()) {
             Surface(
                 shape = RoundedCornerShape(14.dp),

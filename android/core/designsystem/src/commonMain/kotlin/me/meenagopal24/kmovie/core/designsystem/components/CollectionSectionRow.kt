@@ -107,7 +107,6 @@ fun CollectionCardItem(
         modifier = modifier
             .clickable(onClick = onClick)
     ) {
-        // Subtle stacked-card deck accent above the main card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -175,7 +174,6 @@ fun CollectionCardItem(
                 }
             }
 
-            // Bottom gradient scrim for legible title
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -190,7 +188,6 @@ fun CollectionCardItem(
                     )
             )
 
-            // Top badges
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -228,7 +225,6 @@ fun CollectionCardItem(
                 }
             }
 
-            // Bottom title & description
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)

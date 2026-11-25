@@ -41,6 +41,7 @@ sealed interface HomeUiEvent {
         val episodeId: String? = null
     ) : HomeUiEvent
     data class OnSeeAllClick(val sectionId: String, val title: String) : HomeUiEvent
+    data class RemoveFromContinueWatching(val movieId: String) : HomeUiEvent
 }
 
 /**
