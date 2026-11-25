@@ -1,5 +1,6 @@
 import { Database } from '../../database/pool';
 import { NotFoundError, ConflictError } from '../../core/errors';
+import { MovieFormatUtil } from '../movies/movie-format.util';
 
 export interface CreateCollectionInput {
   title: string;
@@ -194,7 +195,7 @@ export class CollectionService {
        JOIN collection_movies cm ON m.id = cm.movie_id
        LEFT JOIN movie_assets ma_p ON m.poster_asset_id = ma_p.id
        LEFT JOIN movie_assets ma_b ON m.backdrop_asset_id = ma_b.id
-       WHERE cm.collection_id = $1
+       WHERE cm.collection_id = $1 AND m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')}
        ORDER BY cm.sort_order ASC, m.release_date DESC
        LIMIT $2 OFFSET $3`,
       [collection.id, limit, offset]
@@ -216,7 +217,7 @@ export class CollectionService {
        FROM movies m
        LEFT JOIN playback_sessions ps ON m.id = ps.movie_id 
             AND ps.created_at >= NOW() - INTERVAL '7 days'
-       WHERE m.status = 'LIVE'
+       WHERE m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')}
        GROUP BY m.id
        ORDER BY stream_count DESC, m.release_date DESC
        LIMIT $1`,
@@ -227,8 +228,8 @@ export class CollectionService {
 
   static async getLatestReleasesRail(limit: number = 10) {
     const res = await Database.query(
-      `SELECT * FROM movies 
-       WHERE status = 'LIVE' 
+      `SELECT * FROM movies m
+       WHERE m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')} 
        ORDER BY release_date DESC NULLS LAST, published_at DESC 
        LIMIT $1`,
       [limit]

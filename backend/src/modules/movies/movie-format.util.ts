@@ -30,6 +30,26 @@ export interface MovieCardDTO {
 }
 
 export class MovieFormatUtil {
+  /**
+   * Shared SQL predicate ensuring a title is actually playable:
+   * - SERIES must have at least one LIVE episode with an uploaded video_file_id
+   * - MOVIE must have at least one transcoded video rendition
+   */
+  static playableFilterSql(alias: string = 'm'): string {
+    return `(
+      (${alias}.content_type = 'SERIES' AND EXISTS (
+        SELECT 1 FROM episodes e
+        WHERE e.series_id = ${alias}.id AND e.status = 'LIVE' AND e.video_file_id IS NOT NULL
+      ))
+      OR
+      (${alias}.content_type != 'SERIES' AND EXISTS (
+        SELECT 1 FROM video_renditions vr
+        JOIN video_files vf ON vr.video_file_id = vf.id
+        WHERE vf.movie_id = ${alias}.id
+      ))
+    )`;
+  }
+
   static formatMovieCard(row: any, userContext?: { watchlistIds?: Set<string>; continueWatchingMap?: Map<string, any> }): MovieCardDTO {
     const releaseDate = row.release_date ? new Date(row.release_date).toISOString().split('T')[0] : null;
     const releaseYear = releaseDate ? parseInt(releaseDate.split('-')[0], 10) : null;
@@ -89,7 +109,10 @@ export class MovieFormatUtil {
       };
     }
 
-    const playbackAvailable = row.rendition_count != null ? parseInt(row.rendition_count, 10) > 0 : true;
+    const isSeries = row.content_type === 'SERIES';
+    const playbackAvailable = isSeries
+      ? (row.has_playable_episode != null ? row.has_playable_episode === true : true)
+      : (row.rendition_count != null ? parseInt(row.rendition_count, 10) > 0 : true);
 
     return {
       id: row.id,

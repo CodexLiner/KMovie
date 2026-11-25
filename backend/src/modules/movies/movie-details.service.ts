@@ -260,7 +260,9 @@ export class MovieDetailsService {
     // 6b. Fetch Seasons & Episodes if this is a Web Series
     let seasons: MovieFullDetailsResponse['seasons'] = [];
     if (movie.content_type === 'SERIES') {
-      const epWhere = isAdmin ? 'e.season_id = s.id' : "e.season_id = s.id AND e.status = 'LIVE'";
+      const epWhere = isAdmin
+        ? 'e.season_id = s.id'
+        : "e.season_id = s.id AND e.status = 'LIVE' AND e.video_file_id IS NOT NULL";
       const seasonsRes = await Database.query(
         `SELECT s.*,
                 COALESCE((
@@ -282,15 +284,20 @@ export class MovieDetailsService {
          ORDER BY s.season_number ASC`,
         [movieId]
       );
-      seasons = seasonsRes.rows.map((s) => ({
-        id: s.id,
-        seasonNumber: Number(s.season_number),
-        title: s.title,
-        overview: s.overview || null,
-        posterUrl: s.poster_storage_key || null,
-        episodeCount: Number(s.episode_count || (Array.isArray(s.episodes) ? s.episodes.length : 0)),
-        episodes: Array.isArray(s.episodes) ? s.episodes : [],
-      }));
+      seasons = seasonsRes.rows
+        .map((s) => {
+          const eps = Array.isArray(s.episodes) ? s.episodes : [];
+          return {
+            id: s.id,
+            seasonNumber: Number(s.season_number),
+            title: s.title,
+            overview: s.overview || null,
+            posterUrl: s.poster_storage_key || null,
+            episodeCount: isAdmin ? Number(s.episode_count || eps.length) : eps.length,
+            episodes: eps,
+          };
+        })
+        .filter((s) => isAdmin || s.episodes.length > 0);
     }
 
     // 7. Contextual Related Content Sections
@@ -325,7 +332,7 @@ export class MovieDetailsService {
                 ) as genres,
                 (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
          FROM movies m
-         WHERE m.status = 'LIVE' AND m.director = $1 AND m.id != $2
+         WHERE m.status = 'LIVE' AND m.director = $1 AND m.id != $2 AND ${MovieFormatUtil.playableFilterSql('m')}
          ORDER BY m.rating DESC
          LIMIT 10`,
         [movie.director, movieId]
@@ -363,7 +370,7 @@ export class MovieDetailsService {
                 (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
          FROM movies m
          JOIN movie_cast mc ON m.id = mc.movie_id
-         WHERE m.status = 'LIVE' AND mc.name = $1 AND m.id != $2
+         WHERE m.status = 'LIVE' AND mc.name = $1 AND m.id != $2 AND ${MovieFormatUtil.playableFilterSql('m')}
          ORDER BY m.rating DESC
          LIMIT 10`,
         [topActor.name, movieId]
@@ -412,8 +419,12 @@ export class MovieDetailsService {
         isFeatured: movie.is_featured === true,
         isPremium: movie.is_premium === true,
         contentType: movie.content_type === 'SERIES' ? 'SERIES' : 'MOVIE',
-        totalSeasons: movie.content_type === 'SERIES' ? Number(movie.total_seasons || seasons.length || 1) : 0,
-        totalEpisodes: movie.content_type === 'SERIES' ? Number(movie.total_episodes || 0) : 0,
+        totalSeasons: movie.content_type === 'SERIES'
+          ? (isAdmin ? Number(movie.total_seasons || seasons.length || 1) : seasons.length)
+          : 0,
+        totalEpisodes: movie.content_type === 'SERIES'
+          ? (isAdmin ? Number(movie.total_episodes || 0) : seasons.reduce((acc, s) => acc + s.episodes.length, 0))
+          : 0,
         imdbId: movie.imdb_id,
         tmdbId: movie.external_id,
         genres: genresRes.rows,

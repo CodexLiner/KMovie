@@ -114,7 +114,7 @@ export class RecommendationService {
               (SELECT array_agg(name) FROM movie_cast WHERE movie_id = m.id) as cast_names,
               (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
        FROM movies m
-       WHERE m.status = 'LIVE' AND m.id != $1
+       WHERE m.status = 'LIVE' AND m.id != $1 AND ${MovieFormatUtil.playableFilterSql('m')}
        LIMIT 100`,
       [movieId]
     );
@@ -219,7 +219,7 @@ export class RecommendationService {
     }
 
     const countRes = await Database.query(
-      `SELECT COUNT(*) as total FROM movies m WHERE m.status = 'LIVE' ${extraWhere}`
+      `SELECT COUNT(*) as total FROM movies m WHERE m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')} ${extraWhere}`
     );
     const total = parseInt(countRes.rows[0].total, 10);
 
@@ -233,7 +233,7 @@ export class RecommendationService {
               ) as genres,
               (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
        FROM movies m
-       WHERE m.status = 'LIVE' ${extraWhere}
+       WHERE m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')} ${extraWhere}
        ORDER BY ${orderBy}
        LIMIT $1 OFFSET $2`,
       [limit, offset]
@@ -322,7 +322,7 @@ export class RecommendationService {
                 (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
          FROM movies m
          JOIN movie_genres mg ON m.id = mg.movie_id
-         WHERE m.status = 'LIVE' AND mg.genre_id = $1
+         WHERE m.status = 'LIVE' AND mg.genre_id = $1 AND ${MovieFormatUtil.playableFilterSql('m')}
          ORDER BY m.rating DESC, m.view_count DESC
          LIMIT 15`,
         [favoriteGenre.id]
@@ -358,7 +358,7 @@ export class RecommendationService {
                 ) as genres,
                 (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
          FROM movies m
-         WHERE m.status = 'LIVE' AND m.director = $1
+         WHERE m.status = 'LIVE' AND m.director = $1 AND ${MovieFormatUtil.playableFilterSql('m')}
          ORDER BY m.rating DESC
          LIMIT 10`,
         [favoriteDirector]
@@ -393,7 +393,7 @@ export class RecommendationService {
               ) as genres,
               (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
        FROM movies m
-       WHERE m.status = 'LIVE'
+       WHERE m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')}
        ORDER BY m.rating DESC, m.view_count DESC
        LIMIT 20`
     );

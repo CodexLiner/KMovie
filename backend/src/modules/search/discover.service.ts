@@ -45,7 +45,7 @@ export class DiscoverService {
     const offset = (page - 1) * limit;
     const userContext = await RecommendationService.getUserContext(options.userId);
 
-    const conditions: string[] = ["m.status = 'LIVE'"];
+    const conditions: string[] = ["m.status = 'LIVE'", MovieFormatUtil.playableFilterSql('m')];
     const params: any[] = [];
     let pIdx = 1;
 

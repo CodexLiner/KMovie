@@ -70,7 +70,7 @@ export class GenresCategoriesService {
        FROM movies m
        JOIN movie_genres mg ON m.id = mg.movie_id
        JOIN genres g ON mg.genre_id = g.id
-       WHERE m.status = 'LIVE' AND (${where})`,
+       WHERE m.status = 'LIVE' AND (${where}) AND ${MovieFormatUtil.playableFilterSql('m')}`,
       params
     );
     const total = parseInt(countRes.rows[0].total, 10);
@@ -91,7 +91,7 @@ export class GenresCategoriesService {
        FROM movies m
        JOIN movie_genres mg ON m.id = mg.movie_id
        JOIN genres g ON mg.genre_id = g.id
-       WHERE m.status = 'LIVE' AND (${where})
+       WHERE m.status = 'LIVE' AND (${where}) AND ${MovieFormatUtil.playableFilterSql('m')}
        ORDER BY m.rating DESC, m.release_date DESC
        LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       queryParams
@@ -173,7 +173,7 @@ export class GenresCategoriesService {
        FROM movies m
        JOIN movie_categories mc ON m.id = mc.movie_id
        JOIN categories c ON mc.category_id = c.id
-       WHERE m.status = 'LIVE' AND (${where})`,
+       WHERE m.status = 'LIVE' AND (${where}) AND ${MovieFormatUtil.playableFilterSql('m')}`,
       params
     );
     const total = parseInt(countRes.rows[0].total, 10);
@@ -194,7 +194,7 @@ export class GenresCategoriesService {
        FROM movies m
        JOIN movie_categories mc ON m.id = mc.movie_id
        JOIN categories c ON mc.category_id = c.id
-       WHERE m.status = 'LIVE' AND (${where})
+       WHERE m.status = 'LIVE' AND (${where}) AND ${MovieFormatUtil.playableFilterSql('m')}
        ORDER BY m.rating DESC, m.release_date DESC
        LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       queryParams

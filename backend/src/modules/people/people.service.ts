@@ -50,7 +50,7 @@ export class PeopleService {
       `SELECT COUNT(DISTINCT m.id) as total
        FROM movies m
        JOIN movie_cast mc ON m.id = mc.movie_id
-       WHERE m.status = 'LIVE' AND mc.name ILIKE $1`,
+       WHERE m.status = 'LIVE' AND mc.name ILIKE $1 AND ${MovieFormatUtil.playableFilterSql('m')} AND ${MovieFormatUtil.playableFilterSql('m')}`,
       [personName]
     );
     const total = parseInt(countRes.rows[0].total, 10);
@@ -66,7 +66,7 @@ export class PeopleService {
               (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
        FROM movies m
        JOIN movie_cast mc ON m.id = mc.movie_id
-       WHERE m.status = 'LIVE' AND mc.name ILIKE $1
+       WHERE m.status = 'LIVE' AND mc.name ILIKE $1 AND ${MovieFormatUtil.playableFilterSql('m')}
        ORDER BY m.rating DESC, m.release_date DESC
        LIMIT $2 OFFSET $3`,
       [personName, limit, offset]
@@ -132,7 +132,7 @@ export class PeopleService {
     }
 
     const countRes = await Database.query(
-      `SELECT COUNT(*) as total FROM movies m WHERE m.status = 'LIVE' AND m.director ILIKE $1 ${excludeClause}`,
+      `SELECT COUNT(*) as total FROM movies m WHERE m.status = 'LIVE' AND m.director ILIKE $1 AND ${MovieFormatUtil.playableFilterSql('m')} ${excludeClause}`,
       excludeMovieId ? [`%${directorName}%`, excludeMovieId] : [`%${directorName}%`]
     );
     const movieCount = parseInt(countRes.rows[0].total, 10);
@@ -147,7 +147,7 @@ export class PeopleService {
               ) as genres,
               (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
        FROM movies m
-       WHERE m.status = 'LIVE' AND m.director ILIKE $1 ${excludeClause}
+       WHERE m.status = 'LIVE' AND m.director ILIKE $1 AND ${MovieFormatUtil.playableFilterSql('m')} ${excludeClause}
        ORDER BY m.rating DESC, m.release_date DESC
        LIMIT $2 OFFSET $3`,
       queryParams

@@ -60,7 +60,7 @@ export class HomeService {
               (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count,
               (SELECT COUNT(*) FROM trailers t WHERE t.movie_id = m.id) as trailer_count
        FROM movies m
-       WHERE m.status = 'LIVE' AND (m.is_featured = TRUE OR m.rating >= 8.0)
+       WHERE m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')} AND (m.is_featured = TRUE OR m.rating >= 8.0)
        ORDER BY m.is_featured DESC, m.rating DESC, m.release_date DESC
        LIMIT 6`
     );
@@ -78,7 +78,7 @@ export class HomeService {
                 ) as genres,
                 (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
          FROM movies m
-         WHERE m.status = 'LIVE'
+         WHERE m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')}
          ORDER BY m.rating DESC, m.created_at DESC
          LIMIT 4`
       );
@@ -123,6 +123,11 @@ export class HomeService {
       if (sectionData && sectionData.items.length >= (sec.query_type === 'continue_watching' ? 1 : 2)) {
         sections.push(sectionData);
       }
+    }
+
+    const comingSoon = await this.getComingSoonSection(userContext, 1, 10, sections.length + 1);
+    if (comingSoon && comingSoon.items.length > 0) {
+      sections.push(comingSoon);
     }
 
     return {
@@ -232,7 +237,7 @@ export class HomeService {
            FROM movies m
            JOIN movie_genres mg ON m.id = mg.movie_id
            JOIN genres g ON mg.genre_id = g.id
-           WHERE m.status = 'LIVE' AND g.slug = $1
+           WHERE m.status = 'LIVE' AND g.slug = $1 AND ${MovieFormatUtil.playableFilterSql('m')}
            ORDER BY m.rating DESC, m.view_count DESC
            LIMIT $2 OFFSET $3`,
           [genreSlug, limit, offset]
@@ -252,7 +257,7 @@ export class HomeService {
 
       case 'recently_added': {
         const countRes = await Database.query(
-          `SELECT COUNT(*) as total FROM movies WHERE status = 'LIVE'`
+          `SELECT COUNT(*) as total FROM movies m WHERE m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')}`
         );
         const total = parseInt(countRes.rows[0].total, 10);
 
@@ -266,7 +271,7 @@ export class HomeService {
                   ) as genres,
                   (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
            FROM movies m
-           WHERE m.status = 'LIVE'
+           WHERE m.status = 'LIVE' AND ${MovieFormatUtil.playableFilterSql('m')}
            ORDER BY m.published_at DESC NULLS LAST, m.created_at DESC
            LIMIT $1 OFFSET $2`,
           [limit, offset]
@@ -309,7 +314,7 @@ export class HomeService {
                   ) as genres,
                   (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
            FROM movies m
-           WHERE m.status = 'LIVE' AND m.is_premium = TRUE
+           WHERE m.status = 'LIVE' AND m.is_premium = TRUE AND ${MovieFormatUtil.playableFilterSql('m')}
            ORDER BY m.rating DESC, m.view_count DESC
            LIMIT $1 OFFSET $2`,
           [limit, offset]
@@ -336,7 +341,7 @@ export class HomeService {
                   ) as genres,
                   (SELECT COUNT(*) FROM video_renditions vr JOIN video_files vf ON vr.video_file_id = vf.id WHERE vf.movie_id = m.id) as rendition_count
            FROM movies m
-           WHERE m.status = 'LIVE' AND m.is_premium = FALSE
+           WHERE m.status = 'LIVE' AND m.is_premium = FALSE AND ${MovieFormatUtil.playableFilterSql('m')}
            ORDER BY m.rating DESC, m.view_count DESC
            LIMIT $1 OFFSET $2`,
           [limit, offset]
@@ -382,6 +387,18 @@ export class HomeService {
     limit: number = 20,
     userId?: string
   ): Promise<HomeSectionDTO> {
+    const userContext = await RecommendationService.getUserContext(userId);
+    if (sectionId === 'coming_soon') {
+      return (await this.getComingSoonSection(userContext, page, limit, 999)) || {
+        id: 'coming_soon',
+        title: 'Coming Soon',
+        type: 'movie_carousel',
+        displayOrder: 999,
+        items: [],
+        hasMore: false,
+      };
+    }
+
     const secRes = await Database.query(
       `SELECT * FROM home_sections WHERE id = $1 AND is_active = TRUE`,
       [sectionId]
@@ -391,7 +408,6 @@ export class HomeService {
       throw new NotFoundError(`Home screen section '${sectionId}' not found`);
     }
 
-    const userContext = await RecommendationService.getUserContext(userId);
     const section = await this.resolveSectionData(secRes.rows[0], userId, userContext, page, limit);
 
     if (!section) {
@@ -406,5 +422,50 @@ export class HomeService {
     }
 
     return section;
+  }
+
+  /**
+   * Returns LIVE titles that do not yet have playable video (for the "Coming Soon" rail).
+   */
+  private static async getComingSoonSection(
+    userContext: { watchlistIds: Set<string>; continueWatchingMap: Map<string, any> },
+    page: number = 1,
+    limit: number = 10,
+    displayOrder: number = 999
+  ): Promise<HomeSectionDTO | null> {
+    const offset = (page - 1) * limit;
+    const countRes = await Database.query(
+      `SELECT COUNT(*) as total FROM movies m WHERE m.status = 'LIVE' AND NOT ${MovieFormatUtil.playableFilterSql('m')}`
+    );
+    const total = parseInt(countRes.rows[0]?.total || '0', 10);
+    if (total === 0) return null;
+
+    const res = await Database.query(
+      `SELECT m.*,
+              COALESCE(
+                (SELECT json_agg(g.name)
+                 FROM movie_genres mg
+                 JOIN genres g ON mg.genre_id = g.id
+                 WHERE mg.movie_id = m.id), '[]'::json
+              ) as genres,
+              0 as rendition_count,
+              FALSE as has_playable_episode
+       FROM movies m
+       WHERE m.status = 'LIVE' AND NOT ${MovieFormatUtil.playableFilterSql('m')}
+       ORDER BY m.release_date DESC NULLS LAST, m.created_at DESC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset]
+    );
+
+    const items = res.rows.map((r) => MovieFormatUtil.formatMovieCard(r, userContext));
+    return {
+      id: 'coming_soon',
+      title: 'Coming Soon',
+      type: 'movie_carousel',
+      displayOrder,
+      items,
+      totalAvailable: total,
+      hasMore: total > page * limit,
+    };
   }
 }
