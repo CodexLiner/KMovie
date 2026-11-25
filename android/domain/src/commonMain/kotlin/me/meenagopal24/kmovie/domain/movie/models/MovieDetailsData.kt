@@ -34,6 +34,24 @@ data class SubtitleLanguageInfo(
 )
 
 @Serializable
+data class TrailerInfo(
+    val id: String = "",
+    val title: String = "",
+    val durationSeconds: Int? = null,
+    val thumbnailUrl: String? = null,
+    val streamUrl: String? = null,
+    val isDefault: Boolean = false
+) {
+    fun fullStreamUrl(baseUrl: String): String? {
+        return formatAssetUrl(streamUrl, baseUrl)
+    }
+
+    fun fullThumbnailUrl(baseUrl: String): String? {
+        return formatAssetUrl(thumbnailUrl, baseUrl)
+    }
+}
+
+@Serializable
 data class MovieDetailsRaw(
     val id: String = "",
     val title: String = "",
@@ -70,7 +88,7 @@ data class MovieMedia(
     val streamingQualities: List<String> = emptyList(),
     val audioLanguages: List<AudioLanguageInfo> = emptyList(),
     val subtitleLanguages: List<SubtitleLanguageInfo> = emptyList(),
-    val trailers: List<String> = emptyList(),
+    val trailers: List<TrailerInfo> = emptyList(),
     val requiresSubscription: Boolean = false,
     val canPlay: Boolean = false
 )
