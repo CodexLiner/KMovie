@@ -95,4 +95,13 @@
     <string name="resume_percent_left">Resume • %1$d% left</string>
     <string name="percent_completed">%1$d%% completed</string>
     <string name="play">Play</string>
+    <string name="play_series">Play Series</string>
+    <string name="featured_badge">FEATURED</string>
+    <string name="top_10_badge">TOP 10</string>
+    <string name="resume">Resume</string>
+    <string name="remaining_mins">%1$dm remaining</string>
+    <string name="category_all">All</string>
+    <string name="category_movies">Movies</string>
+    <string name="category_series">Series</string>
+    <string name="restart">Restart</string>
 </resources>
