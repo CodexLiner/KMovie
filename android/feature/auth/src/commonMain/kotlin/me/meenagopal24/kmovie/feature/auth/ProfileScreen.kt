@@ -297,7 +297,7 @@ fun ProfileScreen(navController: NavHostController) {
                 Spacer(modifier = Modifier.weight(1f, fill = true))
                 Spacer(modifier = Modifier.height(28.dp))
 
-                OutlinedButton(
+                Button(
                     onClick = {
                         viewModel.logout(loggedOutMessage) {
                             navController.navigate(Screens.Login) {
@@ -305,16 +305,13 @@ fun ProfileScreen(navController: NavHostController) {
                             }
                         }
                     },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(
-                        brush = SolidColor(MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
+                        .height(52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     Icon(
@@ -325,7 +322,7 @@ fun ProfileScreen(navController: NavHostController) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(Res.string.sign_out),
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                     )
                 }
             }
