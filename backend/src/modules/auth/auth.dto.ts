@@ -23,6 +23,13 @@ export const UserLoginSchema = z.object({
   deviceType: z.nativeEnum(DeviceType).default(DeviceType.WEB),
 });
 
+export const GoogleSignInSchema = z.object({
+  idToken: z.string().min(10),
+  deviceId: z.string().min(3).default('default_device'),
+  deviceName: z.string().min(2).default('Default Client Device'),
+  deviceType: z.nativeEnum(DeviceType).default(DeviceType.ANDROID_MOBILE),
+});
+
 export const TokenRefreshSchema = z.object({
   refreshToken: z.string().min(10),
   deviceId: z.string().min(3),

@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
 import { Database } from '../../database/pool';
 import { CryptoUtil } from '../../core/crypto';
 import { config } from '../../config';
@@ -20,6 +21,8 @@ import {
 } from '../../core/enums';
 
 export class AuthService {
+  private static googleClient = new OAuth2Client();
+
   private static generateAccessToken(payload: Omit<TokenPayload, 'iat' | 'exp'>): string {
     return jwt.sign(payload, config.jwt.secret, {
       expiresIn: config.jwt.accessTtl as any,
@@ -137,14 +140,23 @@ export class AuthService {
     );
 
     const user = userRes.rows[0];
+    return this.issueUserSession(user, {
+      deviceId: data.deviceId,
+      deviceName: data.deviceName,
+      deviceType: data.deviceType,
+    });
+  }
 
-    // Register Device
+  private static async issueUserSession(
+    user: { id: string; email: string; full_name: string | null; is_premium: boolean },
+    device: { deviceId: string; deviceName: string; deviceType: string }
+  ) {
     await Database.query(
       `INSERT INTO devices (user_id, device_id, device_name, device_type)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (user_id, device_id) 
        DO UPDATE SET last_active_at = CURRENT_TIMESTAMP, device_name = $3`,
-      [user.id, data.deviceId, data.deviceName, data.deviceType]
+      [user.id, device.deviceId, device.deviceName, device.deviceType]
     );
 
     const accessToken = this.generateAccessToken({
@@ -152,10 +164,10 @@ export class AuthService {
       email: user.email,
       type: PrincipalType.USER,
       isPremium: user.is_premium,
-      deviceId: data.deviceId,
+      deviceId: device.deviceId,
     });
 
-    const refreshToken = await this.issueRefreshToken(user.id, data.deviceId);
+    const refreshToken = await this.issueRefreshToken(user.id, device.deviceId);
 
     return {
       accessToken,
@@ -192,40 +204,91 @@ export class AuthService {
       throw new ForbiddenError('Your account has been suspended. Please contact support.');
     }
 
+    if (!user.password_hash) {
+      throw new UnauthorizedError('This account uses Google Sign-In. Please sign in with Google.');
+    }
+
     const match = await CryptoUtil.comparePassword(data.password, user.password_hash);
     if (!match) {
       throw new UnauthorizedError('Invalid email or password');
     }
 
-    // Register / Update Device
-    await Database.query(
-      `INSERT INTO devices (user_id, device_id, device_name, device_type)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (user_id, device_id) 
-       DO UPDATE SET last_active_at = CURRENT_TIMESTAMP, device_name = $3`,
-      [user.id, data.deviceId, data.deviceName, data.deviceType]
+    return this.issueUserSession(user, {
+      deviceId: data.deviceId,
+      deviceName: data.deviceName,
+      deviceType: data.deviceType,
+    });
+  }
+
+  static async googleSignIn(data: {
+    idToken: string;
+    deviceId: string;
+    deviceName: string;
+    deviceType: string;
+  }) {
+    let payload;
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: data.idToken,
+        audience: config.google.clientIds.length > 0 ? config.google.clientIds : undefined,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedError('Invalid or expired Google ID token');
+    }
+
+    if (!payload || !payload.sub || !payload.email || payload.email_verified === false) {
+      throw new UnauthorizedError('Google account email is not verified');
+    }
+
+    const googleId = payload.sub;
+    const normalizedEmail = payload.email.toLowerCase().trim();
+    const fullName = payload.name || null;
+    const avatarUrl = payload.picture || null;
+
+    const existingRes = await Database.query(
+      `SELECT id, email, full_name, avatar_url, status, is_premium, google_id
+       FROM users
+       WHERE google_id = $1 OR email = $2
+       LIMIT 1`,
+      [googleId, normalizedEmail]
     );
 
-    const accessToken = this.generateAccessToken({
-      sub: user.id,
-      email: user.email,
-      type: PrincipalType.USER,
-      isPremium: user.is_premium,
+    let user;
+    if (existingRes.rowCount && existingRes.rowCount > 0) {
+      user = existingRes.rows[0];
+      if (user.status === UserStatus.SUSPENDED) {
+        throw new ForbiddenError('Your account has been suspended. Please contact support.');
+      }
+
+      if (!user.google_id || (!user.avatar_url && avatarUrl) || (!user.full_name && fullName)) {
+        const updatedRes = await Database.query(
+          `UPDATE users
+           SET google_id = COALESCE(google_id, $1),
+               avatar_url = COALESCE(avatar_url, $2),
+               full_name = COALESCE(full_name, $3),
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $4
+           RETURNING id, email, full_name, is_premium`,
+          [googleId, avatarUrl, fullName, user.id]
+        );
+        user = updatedRes.rows[0];
+      }
+    } else {
+      const insertedRes = await Database.query(
+        `INSERT INTO users (email, password_hash, full_name, avatar_url, google_id, auth_provider, status, is_premium)
+         VALUES ($1, NULL, $2, $3, $4, 'GOOGLE', $5, FALSE)
+         RETURNING id, email, full_name, is_premium`,
+        [normalizedEmail, fullName, avatarUrl, googleId, UserStatus.ACTIVE]
+      );
+      user = insertedRes.rows[0];
+    }
+
+    return this.issueUserSession(user, {
       deviceId: data.deviceId,
+      deviceName: data.deviceName,
+      deviceType: data.deviceType,
     });
-
-    const refreshToken = await this.issueRefreshToken(user.id, data.deviceId);
-
-    return {
-      accessToken,
-      refreshToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.full_name,
-        isPremium: user.is_premium,
-      },
-    };
   }
 
   static async refreshToken(rawRefreshToken: string, deviceId: string) {

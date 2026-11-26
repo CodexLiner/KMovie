@@ -29,6 +29,12 @@ export const config = {
     maxConcurrentStreams: parseInt(process.env.MAX_CONCURRENT_STREAMS || '2', 10),
     heartbeatTimeoutSeconds: parseInt(process.env.HEARTBEAT_TIMEOUT_SECONDS || '90', 10),
   },
+  google: {
+    clientIds: (process.env.GOOGLE_CLIENT_IDS || process.env.GOOGLE_CLIENT_ID || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  },
   transcoding: {
     maxConcurrentJobs: parseInt(process.env.TRANSCODING_MAX_CONCURRENT_JOBS || '2', 10),
     maxConcurrentRenditions: parseInt(process.env.TRANSCODING_MAX_CONCURRENT_RENDITIONS || '2', 10),

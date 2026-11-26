@@ -11,6 +11,7 @@ import {
   AdminLoginSchema,
   UserRegisterSchema,
   UserLoginSchema,
+  GoogleSignInSchema,
   TokenRefreshSchema,
   UserStatusUpdateSchema,
 } from './auth.dto';
@@ -62,6 +63,19 @@ authRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await AuthService.userLogin(req.body);
+      return ResponseUtil.success(res, result, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+authRouter.post(
+  '/user/google',
+  validate(GoogleSignInSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await AuthService.googleSignIn(req.body);
       return ResponseUtil.success(res, result, 200);
     } catch (err) {
       next(err);

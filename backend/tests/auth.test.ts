@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { OAuth2Client } from 'google-auth-library';
 import { createApp } from '../src/app';
 import { Database } from '../src/database/pool';
 import { runMigrations } from '../src/database/migrate';
@@ -165,6 +166,65 @@ describe('1. Authentication & RBAC Test Suite', () => {
         deviceId: 'admin-portal',
       });
     expect(refreshRes.status).toBe(401);
+  });
+
+  it('should sign in or register a user with a valid Google ID token', async () => {
+    const googleEmail = `testuser_google_${Date.now()}@kmovie.com`;
+    const verifySpy = jest
+      .spyOn(OAuth2Client.prototype, 'verifyIdToken' as any)
+      .mockImplementation(async () => ({
+        getPayload: () => ({
+          sub: `google-sub-${Date.now()}`,
+          email: googleEmail,
+          email_verified: true,
+          name: 'Google Test User',
+          picture: 'https://example.com/avatar.png',
+        }),
+      }));
+
+    try {
+      const res = await request(app)
+        .post('/api/v1/auth/user/google')
+        .send({
+          idToken: 'mock-valid-google-id-token-12345',
+          deviceId: 'device-google-001',
+          deviceName: 'Pixel 9',
+          deviceType: 'ANDROID_MOBILE',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.email).toBe(googleEmail);
+      expect(res.body.data.user.fullName).toBe('Google Test User');
+      expect(res.body.data.accessToken).toBeDefined();
+      expect(res.body.data.refreshToken).toBeDefined();
+    } finally {
+      verifySpy.mockRestore();
+    }
+  });
+
+  it('should reject an invalid Google ID token with 401', async () => {
+    const verifySpy = jest
+      .spyOn(OAuth2Client.prototype, 'verifyIdToken' as any)
+      .mockImplementation(async () => {
+        throw new Error('Invalid token');
+      });
+
+    try {
+      const res = await request(app)
+        .post('/api/v1/auth/user/google')
+        .send({
+          idToken: 'invalid-google-id-token-12345',
+          deviceId: 'device-google-002',
+          deviceName: 'Pixel 9',
+          deviceType: 'ANDROID_MOBILE',
+        });
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    } finally {
+      verifySpy.mockRestore();
+    }
   });
 });
 
