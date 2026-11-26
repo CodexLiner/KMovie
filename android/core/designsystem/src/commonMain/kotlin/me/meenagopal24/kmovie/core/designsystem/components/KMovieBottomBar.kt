@@ -39,6 +39,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 data class KMovieBottomNavItem(
     val label: String,
@@ -48,10 +52,17 @@ data class KMovieBottomNavItem(
     val onClick: () -> Unit
 )
 
+private val BottomBarHazeStyle = HazeStyle(
+    backgroundColor = Color.Transparent,
+    tint = HazeTint(Color(0xFF14141C).copy(alpha = 0.35f)),
+    blurRadius = 14.dp
+)
+
 @Composable
 fun KMovieBottomBar(
     items: List<KMovieBottomNavItem>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null,
 ) {
     val pillShape = RoundedCornerShape(32.dp)
 
@@ -73,12 +84,29 @@ fun KMovieBottomBar(
                     spotColor = Color.Black.copy(alpha = 0.8f)
                 )
                 .clip(pillShape)
+                .then(
+                    if (hazeState != null) {
+                        Modifier.hazeEffect(
+                            state = hazeState,
+                            style = BottomBarHazeStyle
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF22222B).copy(alpha = 0.80f),
-                            Color(0xFF141419).copy(alpha = 0.90f)
-                        )
+                        colors = if (hazeState != null) {
+                            listOf(
+                                Color(0xFF22222B).copy(alpha = 0.40f),
+                                Color(0xFF141419).copy(alpha = 0.55f)
+                            )
+                        } else {
+                            listOf(
+                                Color(0xFF22222B).copy(alpha = 0.80f),
+                                Color(0xFF141419).copy(alpha = 0.90f)
+                            )
+                        }
                     )
                 )
                 .border(

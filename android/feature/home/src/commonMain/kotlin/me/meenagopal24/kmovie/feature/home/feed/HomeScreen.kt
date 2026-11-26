@@ -309,6 +309,7 @@ fun HomeScreenContent(
 
         KMovieBottomBar(
             modifier = Modifier.align(Alignment.BottomCenter),
+            hazeState = hazeState,
             items = listOf(
                 KMovieBottomNavItem(
                     label = stringResource(Res.string.nav_home),
