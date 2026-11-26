@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -27,6 +28,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +44,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import me.meenagopal24.kmovie.core.designsystem.components.CollectionSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.ContinueWatchingSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
@@ -50,6 +54,7 @@ import me.meenagopal24.kmovie.core.designsystem.components.KMovieBottomBar
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieBottomIcons
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieBottomNavItem
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
+import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBarBackdrop
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.core.designsystem.components.Top10SectionRow
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
@@ -126,6 +131,14 @@ fun HomeScreenContent(
     onProfileClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+    val hazeState = rememberHazeState()
+    val isScrolled by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 40
+        }
+    }
+
     val firstHero = uiState.homeData?.hero?.items?.firstOrNull()
     var activeHeroSeed by remember(firstHero?.id) {
         mutableStateOf(
@@ -161,7 +174,10 @@ fun HomeScreenContent(
                     val sections = uiState.visibleSections
 
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .hazeSource(state = hazeState),
                         contentPadding = PaddingValues(bottom = 104.dp)
                     ) {
                         if (heroItems.isNotEmpty()) {
@@ -262,8 +278,16 @@ fun HomeScreenContent(
             }
         }
 
+        KMovieTopBarBackdrop(
+            hazeState = hazeState,
+            isScrolled = isScrolled,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
         KMovieTopBar(
             modifier = Modifier.align(Alignment.TopCenter),
+            backgroundBrush = null,
+            backgroundColor = Color.Transparent,
             actions = {
                 Box(
                     modifier = Modifier

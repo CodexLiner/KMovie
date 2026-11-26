@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,12 +69,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.common.utils.ShareHelper
 import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
 import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieDropdownMenu
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
+import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBarBackdrop
 import me.meenagopal24.kmovie.core.designsystem.components.MovieSectionRow
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.domain.movie.models.CastMember
@@ -171,6 +177,15 @@ fun MovieDetailsScreen(
     }
 
     val movieSeed = uiState.details?.fullBackdropUrl(NetworkClientConfig.baseUrl) ?: uiState.details?.movie?.title ?: movieId
+    val scrollState = rememberScrollState()
+    val hazeState = rememberHazeState()
+    val titleThresholdPx = with(LocalDensity.current) { 260.dp.roundToPx() }
+    val isScrolled by remember {
+        derivedStateOf { scrollState.value > 40 }
+    }
+    val showTopBarTitle by remember(titleThresholdPx) {
+        derivedStateOf { scrollState.value > titleThresholdPx }
+    }
 
     DynamicGradientContainer(
         seedKey = movieSeed,
@@ -198,13 +213,24 @@ fun MovieDetailsScreen(
                     onPersonClick = onPersonClick,
                     onGenreClick = onGenreClick,
                     onPlayClick = onPlayClick,
-                    onTrailerClick = onTrailerClick
+                    onTrailerClick = onTrailerClick,
+                    scrollState = scrollState,
+                    modifier = Modifier.hazeSource(state = hazeState)
                 )
             }
         }
 
+        KMovieTopBarBackdrop(
+            hazeState = hazeState,
+            isScrolled = isScrolled,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
         KMovieTopBar(
+            title = if (showTopBarTitle) uiState.details?.movie?.title else null,
             onBackClick = onBackClick,
+            backgroundBrush = null,
+            backgroundColor = Color.Transparent,
             modifier = Modifier.align(Alignment.TopCenter)
         )
     }
@@ -220,6 +246,7 @@ fun MovieDetailsContent(
     onGenreClick: (genreId: String, name: String) -> Unit = { _, _ -> },
     onPlayClick: (movieId: String, title: String, episodeId: String?) -> Unit = { _, _, _ -> },
     onTrailerClick: (movieId: String, title: String, videoUrl: String) -> Unit = { _, _, _ -> },
+    scrollState: ScrollState = rememberScrollState(),
     modifier: Modifier = Modifier
 ) {
     val movie = details.movie
@@ -230,7 +257,7 @@ fun MovieDetailsContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
     ) {
         UpperMovieDetailsHeader(
             details = details,

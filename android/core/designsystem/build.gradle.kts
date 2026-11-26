@@ -43,6 +43,7 @@ kotlin {
             api(libs.koinComposeViewModel)
             api(libs.coil.compose)
             api(libs.coil.network.ktor3)
+            api(libs.haze)
         }
     }
 }
