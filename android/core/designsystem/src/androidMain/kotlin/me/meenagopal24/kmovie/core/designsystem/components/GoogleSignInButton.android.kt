@@ -32,41 +32,31 @@ actual class GoogleSignInLauncher(
         val activity = context.findActivity() ?: context
         val credentialManager = CredentialManager.create(activity)
 
-        val signInRequest = GetCredentialRequest.Builder()
+        val googleIdRequest = GetCredentialRequest.Builder()
             .addCredentialOption(
-                GetSignInWithGoogleOption.Builder(serverClientId).build()
+                GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(serverClientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
             )
             .build()
 
         return try {
-            extractGoogleIdToken(credentialManager.getCredential(request = signInRequest, context = activity).credential)
+            extractGoogleIdToken(credentialManager.getCredential(request = googleIdRequest, context = activity).credential)
         } catch (e: GetCredentialCancellationException) {
-            Log.w(TAG, "Google Sign-In cancelled: ${e.message}", e)
-            val msg = e.message.orEmpty()
-            if (msg.contains("reauth failed", ignoreCase = true) || msg.contains("[16]")) {
-                Result.failure(
-                    IllegalStateException(
-                        "Google OAuth Android client (package + SHA-1) is not configured in Google Cloud Console."
-                    )
-                )
-            } else {
-                Result.failure(CancellationException(msg))
-            }
+            handleCancellation(e)
         } catch (e: NoCredentialException) {
-            Log.w(TAG, "GetSignInWithGoogleOption NoCredentialException, trying GetGoogleIdOption", e)
+            Log.w(TAG, "GetGoogleIdOption NoCredentialException, falling back to GetSignInWithGoogleOption", e)
+            val signInRequest = GetCredentialRequest.Builder()
+                .addCredentialOption(
+                    GetSignInWithGoogleOption.Builder(serverClientId).build()
+                )
+                .build()
             try {
-                val oneTapRequest = GetCredentialRequest.Builder()
-                    .addCredentialOption(
-                        GetGoogleIdOption.Builder()
-                            .setFilterByAuthorizedAccounts(false)
-                            .setServerClientId(serverClientId)
-                            .setAutoSelectEnabled(false)
-                            .build()
-                    )
-                    .build()
-                extractGoogleIdToken(credentialManager.getCredential(request = oneTapRequest, context = activity).credential)
+                extractGoogleIdToken(credentialManager.getCredential(request = signInRequest, context = activity).credential)
             } catch (fallbackError: GetCredentialCancellationException) {
-                Result.failure(CancellationException(fallbackError.message))
+                handleCancellation(fallbackError)
             } catch (fallbackError: Exception) {
                 Log.e(TAG, "Google Sign-In fallback failed: ${fallbackError.message}", fallbackError)
                 Result.failure(
@@ -78,6 +68,20 @@ actual class GoogleSignInLauncher(
         } catch (e: Exception) {
             Log.e(TAG, "Google Sign-In failed: ${e::class.simpleName}: ${e.message}", e)
             Result.failure(IllegalStateException("${e::class.simpleName}: ${e.message ?: "Google Sign-In failed"}"))
+        }
+    }
+
+    private fun handleCancellation(e: GetCredentialCancellationException): Result<String> {
+        Log.w(TAG, "Google Sign-In cancelled: ${e.message}", e)
+        val msg = e.message.orEmpty()
+        return if (msg.contains("reauth failed", ignoreCase = true) || msg.contains("[16]")) {
+            Result.failure(
+                IllegalStateException(
+                    "Google OAuth Android client (package + SHA-1) is not configured in Google Cloud Console."
+                )
+            )
+        } else {
+            Result.failure(CancellationException(msg))
         }
     }
 
