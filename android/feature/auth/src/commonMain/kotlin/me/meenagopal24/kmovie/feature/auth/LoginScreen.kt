@@ -32,6 +32,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,17 +47,23 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import me.meenagopal24.kmovie.core.designsystem.components.DynamicGradientContainer
+import me.meenagopal24.kmovie.core.designsystem.components.GoogleSignInButton
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.navigation.Screens
 import me.meenagopal24.kmovie.feature.auth.presentation.LoginEffect
 import me.meenagopal24.kmovie.feature.auth.presentation.LoginUiState
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.continue_button
+import me.meenagopal24.kmovie.resources.continue_with_google
 import me.meenagopal24.kmovie.resources.dont_have_account
 import me.meenagopal24.kmovie.resources.email_address
+import me.meenagopal24.kmovie.resources.google_sign_in_failed
+import me.meenagopal24.kmovie.resources.google_web_client_id
+import me.meenagopal24.kmovie.resources.hide_email_password
 import me.meenagopal24.kmovie.resources.password
 import me.meenagopal24.kmovie.resources.sign_in_subtitle
 import me.meenagopal24.kmovie.resources.skip
+import me.meenagopal24.kmovie.resources.use_email_password
 import me.meenagopal24.kmovie.resources.welcome_to_kmovie
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -108,6 +117,8 @@ fun LoginScreen(navController: NavHostController) {
                     .fillMaxSize()
                     .padding(horizontal = 20.dp)
             ) {
+                var showEmailForm by remember { mutableStateOf(false) }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -115,15 +126,46 @@ fun LoginScreen(navController: NavHostController) {
                 ) {
                     LoginHeader()
                     Spacer(modifier = Modifier.height(8.dp))
-                    LoginForm(
-                        uiState = uiState,
-                        onEmailChange = viewModel::onEmailChanged,
-                        onPasswordChange = viewModel::onPasswordChanged,
-                        onTogglePasswordVisibility = viewModel::togglePasswordVisibility
+                    val googleFailedMsg = stringResource(Res.string.google_sign_in_failed)
+                    GoogleSignInButton(
+                        label = stringResource(Res.string.continue_with_google),
+                        serverClientId = stringResource(Res.string.google_web_client_id),
+                        isLoading = uiState.isLoading,
+                        onIdTokenReceived = viewModel::loginWithGoogle,
+                        onError = { msg -> viewModel.showError(msg.ifBlank { googleFailedMsg }) }
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    TextButton(
+                        onClick = { showEmailForm = !showEmailForm },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (showEmailForm) Res.string.hide_email_password
+                                else Res.string.use_email_password
+                            ),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showEmailForm) {
+                        Column {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            LoginForm(
+                                uiState = uiState,
+                                onEmailChange = viewModel::onEmailChanged,
+                                onPasswordChange = viewModel::onPasswordChanged,
+                                onTogglePasswordVisibility = viewModel::togglePasswordVisibility
+                            )
+                        }
+                    }
                 }
 
                 LoginFooter(
+                    showContinueButton = showEmailForm,
                     isLoading = uiState.isLoading,
                     enabled = uiState.email.isNotEmpty() && uiState.password.isNotEmpty(),
                     onContinue = viewModel::login,
@@ -232,6 +274,7 @@ private fun LoginForm(
 
 @Composable
 private fun LoginFooter(
+    showContinueButton: Boolean,
     isLoading: Boolean,
     enabled: Boolean,
     onContinue: () -> Unit,
@@ -244,7 +287,8 @@ private fun LoginFooter(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Button(
+        if (showContinueButton) {
+            Button(
             onClick = { if (!isLoading) onContinue() },
             enabled = enabled && !isLoading,
             shape = RoundedCornerShape(14.dp),
@@ -270,6 +314,7 @@ private fun LoginFooter(
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                 )
             }
+        }
         }
 
         TextButton(onClick = onSignUpClick) {

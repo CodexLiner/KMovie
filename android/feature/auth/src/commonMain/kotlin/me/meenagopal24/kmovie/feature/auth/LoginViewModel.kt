@@ -10,7 +10,9 @@ import kotlinx.coroutines.launch
 import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.common.utils.withError
 import me.meenagopal24.kmovie.common.utils.withSuccess
+import me.meenagopal24.kmovie.domain.auth.models.GoogleSignInRequest
 import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
+import me.meenagopal24.kmovie.domain.auth.usecase.GoogleSignInUseCase
 import me.meenagopal24.kmovie.domain.auth.usecase.LoginUseCase
 import me.meenagopal24.kmovie.domain.store.SessionManager
 import me.meenagopal24.kmovie.feature.auth.presentation.LoginAction
@@ -20,6 +22,7 @@ import me.meenagopal24.kmovie.feature.auth.presentation.LoginUiState
 
 class LoginViewModel(
     private val loginUseCase: LoginUseCase,
+    private val googleSignInUseCase: GoogleSignInUseCase,
     private val sessionManager: SessionManager,
     private val globalUiManager: GlobalUiManager
 ) : ViewModel() {
@@ -94,5 +97,34 @@ class LoginViewModel(
                 dispatch(LoginAction.SetLoading(false))
             }
         }
+    }
+
+    fun loginWithGoogle(idToken: String) {
+        viewModelScope.launch {
+            dispatch(LoginAction.SetLoading(true))
+            dispatch(LoginAction.SetError(null))
+            try {
+                googleSignInUseCase(GoogleSignInRequest(idToken = idToken)).collect { result ->
+                    result.withSuccess {
+                        _event.emit(LoginEffect.LoginSuccess)
+                        globalUiManager.showToast("Login successful!")
+                    }
+                    result.withError { error ->
+                        dispatch(LoginAction.SetError(error.message))
+                        globalUiManager.showToast(error.message)
+                    }
+                }
+            } catch (e: Exception) {
+                dispatch(LoginAction.SetError(e.message ?: "Google Sign-In failed"))
+                globalUiManager.showToast(e.message ?: "Google Sign-In failed")
+            } finally {
+                dispatch(LoginAction.SetLoading(false))
+            }
+        }
+    }
+
+    fun showError(message: String) {
+        dispatch(LoginAction.SetError(message))
+        globalUiManager.showToast(message)
     }
 }

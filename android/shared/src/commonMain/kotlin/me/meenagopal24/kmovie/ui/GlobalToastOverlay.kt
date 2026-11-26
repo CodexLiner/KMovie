@@ -80,7 +80,7 @@ fun GlobalToastOverlay(
             exit = fadeOut() + slideOutVertically { -it }
         ) {
             activeToast?.let { toast ->
-                val shape = RoundedCornerShape(12.dp)
+                val shape = RoundedCornerShape(14.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -88,8 +88,8 @@ fun GlobalToastOverlay(
                         .clip(shape)
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
                         .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
-                        .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -106,18 +106,18 @@ fun GlobalToastOverlay(
                     if (!actionLabel.isNullOrBlank() && onAction != null) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(9.dp))
                                 .background(MaterialTheme.colorScheme.primary)
                                 .clickable {
                                     activeToast = null
                                     onAction()
                                 }
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = actionLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                         }
@@ -125,7 +125,7 @@ fun GlobalToastOverlay(
 
                     Box(
                         modifier = Modifier
-                            .size(26.dp)
+                            .size(28.dp)
                             .clip(CircleShape)
                             .clickable { activeToast = null },
                         contentAlignment = Alignment.Center
@@ -134,7 +134,7 @@ fun GlobalToastOverlay(
                             imageVector = Icons.Default.Close,
                             contentDescription = stringResource(Res.string.close),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }

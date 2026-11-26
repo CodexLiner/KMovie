@@ -159,14 +159,14 @@ class HomeViewModel(
                     }
 
                     is ResponseResult.Success -> {
-                        val isGuest = sessionManager.getUser() == null
+                        val requiresSignIn = sessionManager.getUser() == null
                         _uiState.update { state ->
                             val categories = buildCategories(result.data, state.appConfig)
                             val selected = if (state.selectedCategory in categories) state.selectedCategory else "All"
                             state.copy(
                                 isLoading = false,
                                 isRefreshing = false,
-                                isGuest = isGuest,
+                                requiresSignIn = requiresSignIn,
                                 homeData = result.data,
                                 categories = categories,
                                 selectedCategory = selected,
@@ -203,13 +203,13 @@ class HomeViewModel(
         }
     }
 
-    fun promptGuestSignIn(message: String, actionLabel: String) {
+    fun promptSignIn(message: String, actionLabel: String) {
         globalUiManager.showSignInPrompt(message, actionLabel) {
             onEvent(HomeUiEvent.SilentRefresh)
         }
     }
 
-    fun dismissGuestPrompt() {
+    fun dismissSignInPrompt() {
         globalUiManager.dismissToast()
     }
 

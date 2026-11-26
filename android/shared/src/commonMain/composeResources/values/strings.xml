@@ -193,4 +193,6 @@
     <string name="or_continue_with_email">or continue with email</string>
     <string name="google_sign_in_failed">Google Sign-In failed. Please try again.</string>
     <string name="google_web_client_id">293144242823-8a09qs8kb5qvet9ks823viut9dee853k.apps.googleusercontent.com</string>
+    <string name="use_email_password">Use Email &amp; Password</string>
+    <string name="hide_email_password">Hide Email Sign-In</string>
 </resources>

@@ -1,5 +1,6 @@
 package me.meenagopal24.kmovie.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +29,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,14 +55,15 @@ import me.meenagopal24.kmovie.resources.email_address
 import me.meenagopal24.kmovie.resources.email_password_empty
 import me.meenagopal24.kmovie.resources.google_sign_in_failed
 import me.meenagopal24.kmovie.resources.google_web_client_id
+import me.meenagopal24.kmovie.resources.hide_email_password
 import me.meenagopal24.kmovie.resources.network_error
-import me.meenagopal24.kmovie.resources.or_continue_with_email
 import me.meenagopal24.kmovie.resources.password
 import me.meenagopal24.kmovie.resources.sign_in
 import me.meenagopal24.kmovie.resources.sign_in_and_continue
 import me.meenagopal24.kmovie.resources.sign_in_failed
 import me.meenagopal24.kmovie.resources.sign_in_overlay_subtitle
 import me.meenagopal24.kmovie.resources.signed_in_successfully
+import me.meenagopal24.kmovie.resources.use_email_password
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -129,6 +131,7 @@ private fun GlobalSignInSheetContent(
     modifier: Modifier = Modifier
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
+    var showEmailForm by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -174,29 +177,23 @@ private fun GlobalSignInSheetContent(
             onError = onGoogleError
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            HorizontalDivider(
-                modifier = Modifier.weight(1f),
-                color = Color.White.copy(alpha = 0.12f)
-            )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        TextButton(onClick = { showEmailForm = !showEmailForm }) {
             Text(
-                text = stringResource(Res.string.or_continue_with_email),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            HorizontalDivider(
-                modifier = Modifier.weight(1f),
-                color = Color.White.copy(alpha = 0.12f)
+                text = stringResource(
+                    if (showEmailForm) Res.string.hide_email_password
+                    else Res.string.use_email_password
+                ),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary
             )
         }
 
-        OutlinedTextField(
+        AnimatedVisibility(visible = showEmailForm) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
             value = uiState.email,
             onValueChange = onEmailChanged,
             label = { Text(stringResource(Res.string.email_address)) },
@@ -294,6 +291,8 @@ private fun GlobalSignInSheetContent(
                     text = stringResource(Res.string.sign_in_and_continue),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
+            }
+        }
             }
         }
     }
