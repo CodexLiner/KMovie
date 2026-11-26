@@ -1,0 +1,115 @@
+package me.meenagopal24.kmovie.core.designsystem.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+expect class GoogleSignInLauncher {
+    suspend fun launch(serverClientId: String): Result<String>
+}
+
+@Composable
+expect fun rememberGoogleSignInLauncher(): GoogleSignInLauncher
+
+/**
+ * Priority Google Sign-In button using platform Credential Manager.
+ */
+@Composable
+fun GoogleSignInButton(
+    label: String,
+    serverClientId: String,
+    isLoading: Boolean,
+    onIdTokenReceived: (String) -> Unit,
+    onError: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val launcher = rememberGoogleSignInLauncher()
+    val scope = rememberCoroutineScope()
+
+    Button(
+        onClick = {
+            if (!isLoading) {
+                scope.launch {
+                    val result = launcher.launch(serverClientId)
+                    result.onSuccess { idToken ->
+                        onIdTokenReceived(idToken)
+                    }.onFailure { throwable ->
+                        if (throwable !is CancellationException) {
+                            onError(throwable.message ?: "")
+                        }
+                    }
+                }
+            }
+        },
+        enabled = enabled && !isLoading,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.White,
+            contentColor = Color(0xFF111115),
+            disabledContainerColor = Color.White.copy(alpha = 0.6f),
+            disabledContentColor = Color(0xFF111115).copy(alpha = 0.6f)
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(20.dp),
+                color = Color(0xFF111115)
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF111115)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "G",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+    }
+}

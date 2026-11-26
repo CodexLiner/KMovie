@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.onEach
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.common.utils.device.DeviceManager
 import me.meenagopal24.kmovie.domain.auth.models.DeviceInfo
+import me.meenagopal24.kmovie.domain.auth.models.GoogleSignInRequest
 import me.meenagopal24.kmovie.domain.auth.models.LoginData
 import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
 import me.meenagopal24.kmovie.domain.auth.models.ProfileData
@@ -22,16 +23,23 @@ class AuthRepositoryImpl(
 ) : AuthRepository {
 
     override fun login(request: LoginRequest): Flow<ResponseResult<LoginData>> {
-        return remoteDataSource.login(request).onEach { result ->
-            if (result is ResponseResult.Success) {
-                val data = result.data
-                val session = UserSession(
+        return remoteDataSource.login(request).onEach(::saveAuthResult)
+    }
+
+    override fun googleSignIn(request: GoogleSignInRequest): Flow<ResponseResult<LoginData>> {
+        return remoteDataSource.googleSignIn(request).onEach(::saveAuthResult)
+    }
+
+    private suspend fun saveAuthResult(result: ResponseResult<LoginData>) {
+        if (result is ResponseResult.Success) {
+            val data = result.data
+            sessionManager.saveUser(
+                UserSession(
                     accessToken = data.accessToken,
                     refreshToken = data.refreshToken,
                     user = data.user
                 )
-                sessionManager.saveUser(session)
-            }
+            )
         }
     }
 

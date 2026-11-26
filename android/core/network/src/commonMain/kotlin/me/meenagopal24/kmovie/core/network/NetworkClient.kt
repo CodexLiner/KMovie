@@ -47,7 +47,9 @@ object KMovieNetwork {
                     header(HttpHeaders.Accept, ContentType.Application.Json)
 
                     val path = url.build().encodedPath
-                    val isAuthEndpoint = path.contains("auth/token/refresh") || path.contains("auth/user/login")
+                    val isAuthEndpoint = path.contains("auth/token/refresh") ||
+                        path.contains("auth/user/login") ||
+                        path.contains("auth/user/google")
                     if (!isAuthEndpoint) {
                         headers.remove(HttpHeaders.Authorization)
                         val token = runCatching { runBlocking { tokenRefreshHandler?.getCurrentToken() } }.getOrNull()
@@ -75,7 +77,9 @@ object KMovieNetwork {
             }.also { client ->
                 client.plugin(HttpSend).intercept { request ->
                     val path = request.url.build().encodedPath
-                    val isAuthEndpoint = path.contains("auth/token/refresh") || path.contains("auth/user/login")
+                    val isAuthEndpoint = path.contains("auth/token/refresh") ||
+                        path.contains("auth/user/login") ||
+                        path.contains("auth/user/google")
 
                     if (isAuthEndpoint) {
                         return@intercept execute(request)

@@ -45,5 +45,10 @@ kotlin {
             api(libs.coil.network.ktor3)
             api(libs.haze)
         }
+        androidMain.dependencies {
+            implementation(libs.androidx.credentials)
+            implementation(libs.androidx.credentials.play.services.auth)
+            implementation(libs.google.identity.googleid)
+        }
     }
 }
