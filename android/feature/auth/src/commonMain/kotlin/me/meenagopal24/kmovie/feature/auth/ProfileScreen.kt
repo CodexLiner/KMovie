@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import me.meenagopal24.kmovie.core.designsystem.components.BadgeChip
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
+import me.meenagopal24.kmovie.core.designsystem.components.SignInPrompt
 import me.meenagopal24.kmovie.core.navigation.Screens
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.active_devices_title
@@ -70,9 +71,12 @@ import me.meenagopal24.kmovie.resources.max_streams
 import me.meenagopal24.kmovie.resources.membership_label
 import me.meenagopal24.kmovie.resources.my_profile
 import me.meenagopal24.kmovie.resources.premium_member
+import me.meenagopal24.kmovie.resources.profile_sign_in_subtitle
+import me.meenagopal24.kmovie.resources.profile_sign_in_title
 import me.meenagopal24.kmovie.resources.profile_update_failed
 import me.meenagopal24.kmovie.resources.profile_updated
 import me.meenagopal24.kmovie.resources.save
+import me.meenagopal24.kmovie.resources.sign_in
 import me.meenagopal24.kmovie.resources.sign_out
 import me.meenagopal24.kmovie.resources.standard_member
 import me.meenagopal24.kmovie.resources.status
@@ -112,6 +116,13 @@ fun ProfileScreen(navController: NavHostController) {
             ) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
+        } else if (uiState.requiresSignIn) {
+            SignInPrompt(
+                title = stringResource(Res.string.profile_sign_in_title),
+                subtitle = stringResource(Res.string.profile_sign_in_subtitle),
+                actionLabel = stringResource(Res.string.sign_in),
+                onSignInClick = viewModel::requestSignIn
+            )
         } else {
             val profile = uiState.profile
             Column(

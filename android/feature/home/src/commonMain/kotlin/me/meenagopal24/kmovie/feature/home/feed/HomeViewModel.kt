@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.domain.config.models.AppConfigData
 import me.meenagopal24.kmovie.domain.config.usecase.GetAppConfigUseCase
@@ -18,11 +19,14 @@ import me.meenagopal24.kmovie.domain.movie.models.HomeData
 import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 import me.meenagopal24.kmovie.domain.movie.usecase.GetHomeFeedUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.RemoveFromContinueWatchingUseCase
+import me.meenagopal24.kmovie.domain.store.SessionManager
 
 class HomeViewModel(
     private val getHomeFeedUseCase: GetHomeFeedUseCase,
     private val getAppConfigUseCase: GetAppConfigUseCase,
-    private val removeFromContinueWatchingUseCase: RemoveFromContinueWatchingUseCase
+    private val removeFromContinueWatchingUseCase: RemoveFromContinueWatchingUseCase,
+    private val sessionManager: SessionManager,
+    private val globalUiManager: GlobalUiManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -155,12 +159,14 @@ class HomeViewModel(
                     }
 
                     is ResponseResult.Success -> {
+                        val requiresSignIn = sessionManager.getUser() == null
                         _uiState.update { state ->
                             val categories = buildCategories(result.data, state.appConfig)
                             val selected = if (state.selectedCategory in categories) state.selectedCategory else "All"
                             state.copy(
                                 isLoading = false,
                                 isRefreshing = false,
+                                requiresSignIn = requiresSignIn,
                                 homeData = result.data,
                                 categories = categories,
                                 selectedCategory = selected,
@@ -195,6 +201,16 @@ class HomeViewModel(
                 }
             }
         }
+    }
+
+    fun promptSignIn(message: String, actionLabel: String) {
+        globalUiManager.showSignInPrompt(message, actionLabel) {
+            onEvent(HomeUiEvent.SilentRefresh)
+        }
+    }
+
+    fun dismissSignInPrompt() {
+        globalUiManager.dismissToast()
     }
 
     private fun buildCategories(homeData: HomeData?, config: AppConfigData?): List<String> {

@@ -18,6 +18,7 @@ import me.meenagopal24.kmovie.domain.store.SessionManager
 data class ProfileUiState(
     val isLoading: Boolean = false,
     val isUpdating: Boolean = false,
+    val requiresSignIn: Boolean = false,
     val profile: ProfileData? = null,
     val errorMessage: String? = null
 )
@@ -39,11 +40,21 @@ class ProfileViewModel(
 
     fun loadProfile() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            if (sessionManager.getUser() == null) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    requiresSignIn = true,
+                    profile = null,
+                    errorMessage = null
+                )
+                return@launch
+            }
+            _uiState.value = _uiState.value.copy(isLoading = true, requiresSignIn = false, errorMessage = null)
             getUserProfileUseCase().collect { result ->
                 result.withSuccess { success ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
+                        requiresSignIn = false,
                         profile = success.data
                     )
                 }
@@ -55,6 +66,10 @@ class ProfileViewModel(
                 }
             }
         }
+    }
+
+    fun requestSignIn() {
+        globalUiManager.showSignInDialog { loadProfile() }
     }
 
     fun updateProfile(

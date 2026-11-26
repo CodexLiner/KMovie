@@ -12,6 +12,7 @@ import me.meenagopal24.kmovie.domain.movie.models.HomeSection
 data class HomeUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
+    val requiresSignIn: Boolean = false,
     val homeData: HomeData? = null,
     val appConfig: AppConfigData? = null,
     val categories: List<String> = emptyList(),

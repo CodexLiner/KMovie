@@ -184,4 +184,9 @@
     <string name="replay_video">Replay</string>
     <string name="playing_now">Playing</string>
     <string name="suggestions_label">More Like This</string>
+    <string name="profile_sign_in_title">Sign in to view your profile</string>
+    <string name="profile_sign_in_subtitle">Access your account details, active devices, and synced progress.</string>
+    <string name="watchlist_sign_in_title">Sign in to view your list</string>
+    <string name="watchlist_sign_in_subtitle">Save movies and series to watch them across all your devices.</string>
+    <string name="home_sign_in_prompt">Sign in to stream &amp; sync progress</string>
 </resources>

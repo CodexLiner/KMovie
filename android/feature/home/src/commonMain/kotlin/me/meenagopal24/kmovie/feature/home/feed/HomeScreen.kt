@@ -61,12 +61,14 @@ import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
 import me.meenagopal24.kmovie.feature.home.feed.components.HomeSkeleton
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.failed_to_load_content
+import me.meenagopal24.kmovie.resources.home_sign_in_prompt
 import me.meenagopal24.kmovie.resources.nav_home
 import me.meenagopal24.kmovie.resources.nav_my_list
 import me.meenagopal24.kmovie.resources.nav_search
 import me.meenagopal24.kmovie.resources.oops
 import me.meenagopal24.kmovie.resources.remove_from_continue_watching
 import me.meenagopal24.kmovie.resources.retry
+import me.meenagopal24.kmovie.resources.sign_in
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -84,20 +86,37 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     var skipInitialResume by remember { mutableStateOf(true) }
+    var hasShownSignInPrompt by remember { mutableStateOf(false) }
+    val homeSignInPrompt = stringResource(Res.string.home_sign_in_prompt)
+    val signInLabel = stringResource(Res.string.sign_in)
+
+    LaunchedEffect(uiState.requiresSignIn, uiState.homeData) {
+        if (uiState.requiresSignIn && uiState.homeData != null && !hasShownSignInPrompt) {
+            hasShownSignInPrompt = true
+            viewModel.promptSignIn(homeSignInPrompt, signInLabel)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (skipInitialResume) {
-                    skipInitialResume = false
-                } else {
-                    viewModel.onEvent(HomeUiEvent.SilentRefresh)
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    if (skipInitialResume) {
+                        skipInitialResume = false
+                    } else {
+                        viewModel.onEvent(HomeUiEvent.SilentRefresh)
+                    }
                 }
+                Lifecycle.Event.ON_PAUSE -> {
+                    viewModel.dismissSignInPrompt()
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.dismissSignInPrompt()
         }
     }
 

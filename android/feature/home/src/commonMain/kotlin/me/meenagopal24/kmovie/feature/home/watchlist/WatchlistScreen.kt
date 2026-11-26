@@ -21,10 +21,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.meenagopal24.kmovie.core.designsystem.components.KMovieTopBar
 import me.meenagopal24.kmovie.core.designsystem.components.MovieCardItem
+import me.meenagopal24.kmovie.core.designsystem.components.SignInPrompt
 import me.meenagopal24.kmovie.feature.home.seeall.components.SectionSeeAllCardSkeleton
 import me.meenagopal24.kmovie.feature.home.seeall.components.SectionSeeAllSkeleton
 import me.meenagopal24.kmovie.resources.Res
@@ -52,6 +53,9 @@ import me.meenagopal24.kmovie.resources.my_list_empty_title
 import me.meenagopal24.kmovie.resources.my_list_title
 import me.meenagopal24.kmovie.resources.remove_from_list
 import me.meenagopal24.kmovie.resources.retry
+import me.meenagopal24.kmovie.resources.sign_in
+import me.meenagopal24.kmovie.resources.watchlist_sign_in_subtitle
+import me.meenagopal24.kmovie.resources.watchlist_sign_in_title
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -99,6 +103,16 @@ fun WatchlistScreen(
         when {
             uiState.isLoading && uiState.items.isEmpty() -> {
                 SectionSeeAllSkeleton()
+            }
+
+            uiState.requiresSignIn -> {
+                SignInPrompt(
+                    title = stringResource(Res.string.watchlist_sign_in_title),
+                    subtitle = stringResource(Res.string.watchlist_sign_in_subtitle),
+                    actionLabel = stringResource(Res.string.sign_in),
+                    icon = Icons.Default.BookmarkBorder,
+                    onSignInClick = viewModel::requestSignIn
+                )
             }
 
             uiState.errorMessage != null && uiState.items.isEmpty() -> {

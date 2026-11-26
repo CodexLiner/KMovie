@@ -1,15 +1,24 @@
 package me.meenagopal24.kmovie.common.utils
 
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+data class ToastMessage(
+    val message: String,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null
+)
 
 class GlobalUiManager {
     private val _loaderState = MutableStateFlow(false)
     val loaderState: StateFlow<Boolean> = _loaderState.asStateFlow()
 
-    private val _toastState = MutableStateFlow<String?>(null)
-    val toastState: StateFlow<String?> = _toastState.asStateFlow()
+    private val _toastEvents = MutableSharedFlow<ToastMessage?>(extraBufferCapacity = 8)
+    val toastEvents: SharedFlow<ToastMessage?> = _toastEvents.asSharedFlow()
 
     private val _signInDialogState = MutableStateFlow(false)
     val signInDialogState: StateFlow<Boolean> = _signInDialogState.asStateFlow()
@@ -25,11 +34,28 @@ class GlobalUiManager {
     }
 
     fun showToast(message: String) {
-        _toastState.value = message
+        _toastEvents.tryEmit(ToastMessage(message = message))
     }
 
-    fun hideToast() {
-        _toastState.value = null
+    /**
+     * Emits a global sign-in prompt toast whose action opens [GlobalSignInOverlay].
+     */
+    fun showSignInPrompt(
+        message: String,
+        actionLabel: String,
+        onAuthSuccess: (() -> Unit)? = null
+    ) {
+        _toastEvents.tryEmit(
+            ToastMessage(
+                message = message,
+                actionLabel = actionLabel,
+                onAction = { showSignInDialog(onAuthSuccess) }
+            )
+        )
+    }
+
+    fun dismissToast() {
+        _toastEvents.tryEmit(null)
     }
 
     fun showSignInDialog(onSuccess: (() -> Unit)? = null) {

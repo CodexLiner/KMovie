@@ -8,16 +8,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.common.utils.ResponseResult
 import me.meenagopal24.kmovie.domain.movie.models.Movie
 import me.meenagopal24.kmovie.domain.movie.usecase.GetWatchlistUseCase
 import me.meenagopal24.kmovie.domain.movie.usecase.RemoveFromWatchlistUseCase
+import me.meenagopal24.kmovie.domain.store.SessionManager
 
 @Immutable
 data class WatchlistUiState(
     val items: List<Movie> = emptyList(),
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
+    val requiresSignIn: Boolean = false,
     val hasMore: Boolean = false,
     val currentPage: Int = 1,
     val errorMessage: String? = null
@@ -25,7 +28,9 @@ data class WatchlistUiState(
 
 class WatchlistViewModel(
     private val getWatchlistUseCase: GetWatchlistUseCase,
-    private val removeFromWatchlistUseCase: RemoveFromWatchlistUseCase
+    private val removeFromWatchlistUseCase: RemoveFromWatchlistUseCase,
+    private val sessionManager: SessionManager,
+    private val globalUiManager: GlobalUiManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WatchlistUiState())
@@ -56,8 +61,26 @@ class WatchlistViewModel(
         }
     }
 
+    fun requestSignIn() {
+        globalUiManager.showSignInDialog { refresh() }
+    }
+
     private fun loadPage(page: Int) {
         viewModelScope.launch {
+            if (sessionManager.getUser() == null) {
+                _uiState.update {
+                    it.copy(
+                        items = emptyList(),
+                        isLoading = false,
+                        isLoadingMore = false,
+                        requiresSignIn = true,
+                        hasMore = false,
+                        errorMessage = null
+                    )
+                }
+                return@launch
+            }
+            _uiState.update { it.copy(requiresSignIn = false) }
             getWatchlistUseCase(page = page, limit = pageSize).collect { result ->
                 when (result) {
                     is ResponseResult.Loading -> {
