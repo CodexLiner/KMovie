@@ -15,6 +15,14 @@ data class LoginRequest(
 )
 
 @Serializable
+data class GoogleSignInRequest(
+    val idToken: String,
+    val deviceId: String = DeviceManager.getDeviceId(),
+    val deviceName: String = DeviceManager.getDeviceName(),
+    val deviceType: String = DeviceManager.getDeviceType()
+)
+
+@Serializable
 data class LoginData(
     val accessToken: String = "",
     val refreshToken: String = "",

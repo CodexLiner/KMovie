@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.meenagopal24.kmovie.common.utils.GlobalUiManager
 import me.meenagopal24.kmovie.common.utils.ResponseResult
+import me.meenagopal24.kmovie.domain.auth.models.GoogleSignInRequest
 import me.meenagopal24.kmovie.domain.auth.models.LoginRequest
+import me.meenagopal24.kmovie.domain.auth.usecase.GoogleSignInUseCase
 import me.meenagopal24.kmovie.domain.auth.usecase.LoginUseCase
 
 @Immutable
@@ -24,7 +26,8 @@ data class GlobalAuthState(
 
 class GlobalAuthViewModel(
     private val globalUiManager: GlobalUiManager,
-    private val loginUseCase: LoginUseCase
+    private val loginUseCase: LoginUseCase,
+    private val googleSignInUseCase: GoogleSignInUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GlobalAuthState())
@@ -78,40 +81,74 @@ class GlobalAuthViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSigningIn = true, errorMessage = null) }
+            handleAuthFlow(
+                flow = loginUseCase(LoginRequest(email = email, password = password)),
+                successMsg = successMsg,
+                failedMsg = failedMsg,
+                networkErrorMsg = networkErrorMsg
+            )
+        }
+    }
 
-            loginUseCase(LoginRequest(email = email, password = password)).collect { result ->
-                when (result) {
-                    is ResponseResult.Loading -> {
-                        _uiState.update { it.copy(isSigningIn = true) }
+    fun signInWithGoogle(
+        idToken: String,
+        successMsg: String = "Signed in successfully!",
+        failedMsg: String = "Google Sign-In failed.",
+        networkErrorMsg: String = "Network connection failed. Try again."
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSigningIn = true, errorMessage = null) }
+            handleAuthFlow(
+                flow = googleSignInUseCase(GoogleSignInRequest(idToken = idToken)),
+                successMsg = successMsg,
+                failedMsg = failedMsg,
+                networkErrorMsg = networkErrorMsg
+            )
+        }
+    }
+
+    fun showError(message: String) {
+        _uiState.update { it.copy(errorMessage = message) }
+    }
+
+    private suspend fun handleAuthFlow(
+        flow: kotlinx.coroutines.flow.Flow<ResponseResult<me.meenagopal24.kmovie.domain.auth.models.LoginData>>,
+        successMsg: String,
+        failedMsg: String,
+        networkErrorMsg: String
+    ) {
+        flow.collect { result ->
+            when (result) {
+                is ResponseResult.Loading -> {
+                    _uiState.update { it.copy(isSigningIn = true) }
+                }
+                is ResponseResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSigningIn = false,
+                            isVisible = false,
+                            email = "",
+                            password = "",
+                            errorMessage = null
+                        )
                     }
-                    is ResponseResult.Success -> {
-                        _uiState.update {
-                            it.copy(
-                                isSigningIn = false,
-                                isVisible = false,
-                                email = "",
-                                password = "",
-                                errorMessage = null
-                            )
-                        }
-                        globalUiManager.showToast(successMsg)
-                        globalUiManager.notifyAuthSuccess()
+                    globalUiManager.showToast(successMsg)
+                    globalUiManager.notifyAuthSuccess()
+                }
+                is ResponseResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isSigningIn = false,
+                            errorMessage = result.message.ifEmpty { failedMsg }
+                        )
                     }
-                    is ResponseResult.Error -> {
-                        _uiState.update {
-                            it.copy(
-                                isSigningIn = false,
-                                errorMessage = result.message.ifEmpty { failedMsg }
-                            )
-                        }
-                    }
-                    ResponseResult.NetworkError -> {
-                        _uiState.update {
-                            it.copy(
-                                isSigningIn = false,
-                                errorMessage = networkErrorMsg
-                            )
-                        }
+                }
+                ResponseResult.NetworkError -> {
+                    _uiState.update {
+                        it.copy(
+                            isSigningIn = false,
+                            errorMessage = networkErrorMsg
+                        )
                     }
                 }
             }

@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,11 +46,16 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.meenagopal24.kmovie.core.designsystem.components.GoogleSignInButton
 import me.meenagopal24.kmovie.resources.Res
 import me.meenagopal24.kmovie.resources.close
+import me.meenagopal24.kmovie.resources.continue_with_google
 import me.meenagopal24.kmovie.resources.email_address
 import me.meenagopal24.kmovie.resources.email_password_empty
+import me.meenagopal24.kmovie.resources.google_sign_in_failed
+import me.meenagopal24.kmovie.resources.google_web_client_id
 import me.meenagopal24.kmovie.resources.network_error
+import me.meenagopal24.kmovie.resources.or_continue_with_email
 import me.meenagopal24.kmovie.resources.password
 import me.meenagopal24.kmovie.resources.sign_in
 import me.meenagopal24.kmovie.resources.sign_in_and_continue
@@ -83,11 +89,21 @@ fun GlobalSignInOverlay(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             modifier = modifier
         ) {
+            val googleFailedMsg = stringResource(Res.string.google_sign_in_failed)
             GlobalSignInSheetContent(
                 uiState = uiState,
                 onEmailChanged = viewModel::onEmailChanged,
                 onPasswordChanged = viewModel::onPasswordChanged,
                 onDismiss = viewModel::dismissDialog,
+                onGoogleIdToken = { idToken ->
+                    viewModel.signInWithGoogle(
+                        idToken = idToken,
+                        successMsg = successMsg,
+                        failedMsg = googleFailedMsg,
+                        networkErrorMsg = networkErrorMsg
+                    )
+                },
+                onGoogleError = { msg -> viewModel.showError(msg.ifBlank { googleFailedMsg }) },
                 onSubmit = {
                     viewModel.submitSignIn(
                         emptyCredentialsMsg = emptyCredentialsMsg,
@@ -107,6 +123,8 @@ private fun GlobalSignInSheetContent(
     onEmailChanged: (String) -> Unit,
     onPasswordChanged: (String) -> Unit,
     onDismiss: () -> Unit,
+    onGoogleIdToken: (String) -> Unit,
+    onGoogleError: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -147,6 +165,36 @@ private fun GlobalSignInSheetContent(
         }
 
         Spacer(modifier = Modifier.height(20.dp))
+
+        GoogleSignInButton(
+            label = stringResource(Res.string.continue_with_google),
+            serverClientId = stringResource(Res.string.google_web_client_id),
+            isLoading = uiState.isSigningIn,
+            onIdTokenReceived = onGoogleIdToken,
+            onError = onGoogleError
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HorizontalDivider(
+                modifier = Modifier.weight(1f),
+                color = Color.White.copy(alpha = 0.12f)
+            )
+            Text(
+                text = stringResource(Res.string.or_continue_with_email),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            HorizontalDivider(
+                modifier = Modifier.weight(1f),
+                color = Color.White.copy(alpha = 0.12f)
+            )
+        }
 
         OutlinedTextField(
             value = uiState.email,
