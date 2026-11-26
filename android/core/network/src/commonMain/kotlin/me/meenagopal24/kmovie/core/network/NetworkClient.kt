@@ -11,18 +11,28 @@ import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.plugins.logging.SIMPLE
 import io.ktor.client.plugins.plugin
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import me.meenagopal24.kmovie.core.network.models.NetworkClientConfig
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 object KMovieNetwork {
 
     var httpCodeMapper: (Int) -> String? = { null }
     private var mKtorClient: HttpClient? = null
     var tokenRefreshHandler: TokenRefreshHandler? = null
+    private val refreshMutex = Mutex()
+    private var skipProactiveForToken: String? = null
 
     val ktorClient: HttpClient
         get() {
@@ -71,18 +81,21 @@ object KMovieNetwork {
                         return@intercept execute(request)
                     }
 
+                    val handler = tokenRefreshHandler
+                    val didProactiveRefresh = if (handler != null) {
+                        ensureFreshTokenIfNeeded(request, handler)
+                    } else {
+                        false
+                    }
+
                     var response = execute(request)
-                    if (response.response.status.value == 401) {
-                        val handler = tokenRefreshHandler
-                        if (handler != null) {
+                    if (response.response.status.value == 401 && handler != null) {
+                        if (didProactiveRefresh) {
+                            handler.logout()
+                        } else {
                             val failedToken = handler.getCurrentToken()
-                            val refreshed = handler.refreshToken(failedToken)
+                            val refreshed = refreshAndUpdateAuthHeader(request, handler, failedToken)
                             if (refreshed) {
-                                val newToken = handler.getCurrentToken()
-                                if (!newToken.isNullOrBlank()) {
-                                    request.headers.remove(HttpHeaders.Authorization)
-                                    request.headers.append(HttpHeaders.Authorization, "Bearer $newToken")
-                                }
                                 response = execute(request)
                             } else {
                                 handler.logout()
@@ -94,6 +107,91 @@ object KMovieNetwork {
                 mKtorClient = client
             }
         }
+
+    /**
+     * Proactively refreshes an expired or soon-to-expire JWT before executing the request so
+     * optional-auth endpoints (such as Home) still receive personalized data instead of silently
+     * falling back to an anonymous 200 response.
+     *
+     * @return true if a token refresh was actually performed for this request.
+     */
+    private suspend fun ensureFreshTokenIfNeeded(
+        request: HttpRequestBuilder,
+        handler: TokenRefreshHandler
+    ): Boolean {
+        val currentToken = handler.getCurrentToken()
+        if (
+            currentToken.isNullOrBlank() ||
+            currentToken == skipProactiveForToken ||
+            !isJwtExpiredOrExpiringSoon(currentToken)
+        ) {
+            return false
+        }
+
+        return refreshMutex.withLock {
+            val latestToken = handler.getCurrentToken()
+            if (latestToken.isNullOrBlank() || latestToken == skipProactiveForToken) {
+                return@withLock false
+            }
+
+            if (!isJwtExpiredOrExpiringSoon(latestToken)) {
+                applyBearerToken(request, latestToken)
+                return@withLock false
+            }
+
+            if (handler.refreshToken(latestToken)) {
+                val newToken = handler.getCurrentToken()
+                if (!newToken.isNullOrBlank()) {
+                    applyBearerToken(request, newToken)
+                    // Guard against device clock skew where a freshly issued token still looks expired locally.
+                    skipProactiveForToken = if (isJwtExpiredOrExpiringSoon(newToken)) newToken else null
+                }
+                true
+            } else {
+                skipProactiveForToken = latestToken
+                false
+            }
+        }
+    }
+
+    private suspend fun refreshAndUpdateAuthHeader(
+        request: HttpRequestBuilder,
+        handler: TokenRefreshHandler,
+        failedToken: String?
+    ): Boolean = refreshMutex.withLock {
+        val refreshed = handler.refreshToken(failedToken)
+        if (refreshed) {
+            handler.getCurrentToken()
+                ?.takeIf { it.isNotBlank() }
+                ?.let { applyBearerToken(request, it) }
+        }
+        refreshed
+    }
+
+    private fun applyBearerToken(request: HttpRequestBuilder, token: String) {
+        request.headers.remove(HttpHeaders.Authorization)
+        request.headers.append(HttpHeaders.Authorization, "Bearer $token")
+    }
+
+    private fun isJwtExpiredOrExpiringSoon(token: String, bufferSeconds: Long = 30L): Boolean {
+        val parts = token.split('.')
+        if (parts.size != 3) return false
+
+        return runCatching {
+            val payloadBytes = Base64.UrlSafe
+                .withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
+                .decode(parts[1])
+            val payloadJson = payloadBytes.decodeToString()
+            val expSeconds = NetworkClientConfig.jsonConfig
+                .parseToJsonElement(payloadJson)
+                .jsonObject["exp"]
+                ?.jsonPrimitive
+                ?.longOrNull ?: return false
+
+            val nowSeconds = Clock.System.now().epochSeconds
+            expSeconds <= nowSeconds + bufferSeconds
+        }.getOrDefault(false)
+    }
 
     fun httpCodeMapper(block: (Int) -> String?) {
         httpCodeMapper = block
