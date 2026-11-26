@@ -84,7 +84,7 @@ export class ApiClient {
     return this.refreshPromise;
   }
 
-  private static async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  private static async requestRaw<T>(endpoint: string, options: RequestOptions = {}): Promise<{ data: T; meta?: any }> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       ...(options.headers as Record<string, string>),
@@ -103,11 +103,10 @@ export class ApiClient {
       headers,
     });
 
-    // Handle token expiration & automatic refresh
     if (response.status === 401 && !options._isRetry && this.refreshToken && !endpoint.includes('/auth/')) {
       const newToken = await this.refreshAccessToken();
       if (newToken) {
-        return this.request<T>(endpoint, {
+        return this.requestRaw<T>(endpoint, {
           ...options,
           _isRetry: true,
           headers: {
@@ -125,7 +124,12 @@ export class ApiClient {
       throw new Error(errorMsg);
     }
 
-    return json.data;
+    return { data: json.data, meta: json.meta };
+  }
+
+  private static async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+    const res = await this.requestRaw<T>(endpoint, options);
+    return res.data;
   }
 
   // System Config & Branding
@@ -171,9 +175,39 @@ export class ApiClient {
   }
 
   // Movies
-  static async listMovies(params: { status?: string; search?: string; page?: number } = {}) {
-    const qs = new URLSearchParams(params as any).toString();
+  static async listMovies(params: { status?: string; contentType?: string; search?: string; page?: number; limit?: number } = {}) {
+    const cleanParams: Record<string, string> = {};
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') cleanParams[k] = String(v);
+    });
+    const qs = new URLSearchParams(cleanParams).toString();
     return this.request<any[]>(`/movies/admin/list?${qs}`);
+  }
+
+  static async listMoviesPaginated(params: {
+    status?: string;
+    contentType?: 'MOVIE' | 'SERIES';
+    search?: string;
+    sortBy?: string;
+    sortOrder?: 'ASC' | 'DESC';
+    page?: number;
+    limit?: number;
+  } = {}) {
+    const cleanParams: Record<string, string> = {};
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') cleanParams[k] = String(v);
+    });
+    const qs = new URLSearchParams(cleanParams).toString();
+    const res = await this.requestRaw<any[]>(`/movies/admin/list?${qs}`);
+    return {
+      items: res.data || [],
+      meta: (res.meta || { page: params.page || 1, limit: params.limit || 20, total: 0, totalPages: 1 }) as {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      },
+    };
   }
 
   static async getMovie(id: string) {

@@ -142,6 +142,7 @@ movieRouter.get(
           page,
           limit,
           status: req.query.status as string,
+          contentType: req.query.contentType as any,
           search: req.query.search as string,
           sortBy: req.query.sortBy as any,
           sortOrder: req.query.sortOrder as any,

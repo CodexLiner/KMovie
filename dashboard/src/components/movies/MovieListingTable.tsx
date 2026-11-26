@@ -14,6 +14,7 @@ import {
   Archive,
   XCircle,
   Film,
+  Tv,
   Star,
   Play,
   Edit,
@@ -33,6 +34,18 @@ import { MovieTableSkeleton } from '../common/Skeleton';
 interface Props {
   movies: Movie[];
   loading: boolean;
+  contentType: 'ALL' | 'MOVIE' | 'SERIES';
+  onContentTypeChange: (type: 'ALL' | 'MOVIE' | 'SERIES') => void;
+  searchQuery: string;
+  onSearchQueryChange: (q: string) => void;
+  statusFilterValue: string;
+  onStatusFilterChange: (s: string) => void;
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
   onRefresh: () => void;
   onSelectMovie: (movie: Movie) => void;
   onEditMovie: (movie: Movie) => void;
@@ -51,6 +64,18 @@ interface Props {
 export const MovieListingTable: React.FC<Props> = ({
   movies,
   loading,
+  contentType,
+  onContentTypeChange,
+  searchQuery,
+  onSearchQueryChange,
+  statusFilterValue,
+  onStatusFilterChange,
+  page,
+  pageSize,
+  totalItems,
+  totalPages,
+  onPageChange,
+  onPageSizeChange,
   onRefresh,
   onSelectMovie,
   onEditMovie,
@@ -66,10 +91,7 @@ export const MovieListingTable: React.FC<Props> = ({
   onCreateMovie,
 }) => {
   // Search & Filter state
-  const [searchTitle, setSearchTitle] = useState('');
   const [searchTmdbId, setSearchTmdbId] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'ALL' | 'MOVIE' | 'SERIES'>('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
   const [genreFilter, setGenreFilter] = useState('ALL');
   const [languageFilter, setLanguageFilter] = useState('ALL');
   const [yearFilter, setYearFilter] = useState('ALL');
@@ -80,10 +102,6 @@ export const MovieListingTable: React.FC<Props> = ({
 
   // Multi-selection state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-
-  // Pagination state
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(15);
 
   // Active contextual menu dropdown (fixed viewport coordinates to prevent clipping)
   const [activeMenu, setActiveMenu] = useState<{
@@ -129,19 +147,11 @@ export const MovieListingTable: React.FC<Props> = ({
     }
   };
 
-  // Filter movies in client
+  // Filter movies in client (additional sub-filters on current page)
   const filteredMovies = movies.filter((m) => {
-    if (searchTitle.trim()) {
-      const q = searchTitle.toLowerCase();
-      const matchTitle = m.title.toLowerCase().includes(q);
-      const matchDir = m.director ? m.director.toLowerCase().includes(q) : false;
-      if (!matchTitle && !matchDir) return false;
-    }
     if (searchTmdbId.trim()) {
       if (!m.external_id || !String(m.external_id).includes(searchTmdbId.trim())) return false;
     }
-    if (typeFilter !== 'ALL' && (m.content_type || 'MOVIE') !== typeFilter) return false;
-    if (statusFilter !== 'ALL' && m.status !== statusFilter) return false;
     if (genreFilter !== 'ALL') {
       const hasG = m.genres?.some((g) => g.name.toLowerCase() === genreFilter.toLowerCase());
       if (!hasG) return false;
@@ -175,10 +185,8 @@ export const MovieListingTable: React.FC<Props> = ({
       : new Date(bVal).getTime() - new Date(aVal).getTime();
   });
 
-  // Paginate
-  const totalItems = sortedMovies.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const paginatedMovies = sortedMovies.slice((page - 1) * pageSize, page * pageSize);
+  // Current page items (already paginated by server)
+  const paginatedMovies = sortedMovies;
 
   // Selection handlers
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -246,15 +254,16 @@ export const MovieListingTable: React.FC<Props> = ({
   };
 
   const resetFilters = () => {
-    setSearchTitle('');
+    onSearchQueryChange('');
     setSearchTmdbId('');
-    setStatusFilter('ALL');
+    onStatusFilterChange('ALL');
+    onContentTypeChange('ALL');
     setGenreFilter('ALL');
     setLanguageFilter('ALL');
     setYearFilter('ALL');
     setTierFilter('ALL');
     setFeaturedFilter('ALL');
-    setPage(1);
+    onPageChange(1);
   };
 
   const getStatusBadge = (status: Movie['status']) => {
@@ -342,6 +351,51 @@ export const MovieListingTable: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* Movies / Series Separation Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+          <button
+            type="button"
+            onClick={() => onContentTypeChange('ALL')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+              contentType === 'ALL'
+                ? 'bg-white text-slate-900 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            All Catalog
+          </button>
+          <button
+            type="button"
+            onClick={() => onContentTypeChange('MOVIE')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+              contentType === 'MOVIE'
+                ? 'bg-white text-slate-900 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Film className="h-3.5 w-3.5 text-purple-600" />
+            Movies
+          </button>
+          <button
+            type="button"
+            onClick={() => onContentTypeChange('SERIES')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+              contentType === 'SERIES'
+                ? 'bg-white text-slate-900 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Tv className="h-3.5 w-3.5 text-purple-600" />
+            Web Series
+          </button>
+        </div>
+
+        <span className="text-xs text-slate-500 font-medium">
+          {totalItems} {contentType === 'SERIES' ? 'series' : contentType === 'MOVIE' ? 'movies' : 'titles'} total
+        </span>
+      </div>
+
       {/* Filter and Search Bar */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -350,11 +404,8 @@ export const MovieListingTable: React.FC<Props> = ({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
-              value={searchTitle}
-              onChange={(e) => {
-                setSearchTitle(e.target.value);
-                setPage(1);
-              }}
+              value={searchQuery}
+              onChange={(e) => onSearchQueryChange(e.target.value)}
               placeholder="Search by title or director..."
               className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-purple-600 focus:outline-none shadow-2xs"
             />
@@ -366,10 +417,7 @@ export const MovieListingTable: React.FC<Props> = ({
             <input
               type="text"
               value={searchTmdbId}
-              onChange={(e) => {
-                setSearchTmdbId(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setSearchTmdbId(e.target.value)}
               placeholder="Filter by TMDB ID..."
               className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-purple-600 focus:outline-none shadow-2xs"
             />
@@ -377,11 +425,8 @@ export const MovieListingTable: React.FC<Props> = ({
 
           {/* Publication status filter */}
           <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
+            value={statusFilterValue}
+            onChange={(e) => onStatusFilterChange(e.target.value)}
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-purple-600 focus:outline-none shadow-2xs"
           >
             <option value="ALL">All Publication States</option>
@@ -398,10 +443,7 @@ export const MovieListingTable: React.FC<Props> = ({
           {/* Tier filter */}
           <select
             value={tierFilter}
-            onChange={(e) => {
-              setTierFilter(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setTierFilter(e.target.value)}
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-purple-600 focus:outline-none shadow-2xs"
           >
             <option value="ALL">All Tiers (Free & Premium)</option>
@@ -413,27 +455,10 @@ export const MovieListingTable: React.FC<Props> = ({
         {/* Secondary filters row */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100 text-xs">
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Type filter (Movie vs Series) */}
-            <select
-              value={typeFilter}
-              onChange={(e) => {
-                setTypeFilter(e.target.value as any);
-                setPage(1);
-              }}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none shadow-2xs hover:border-slate-300 transition-colors"
-            >
-              <option value="ALL">All Content Types</option>
-              <option value="MOVIE">Movies Only</option>
-              <option value="SERIES">Web Series Only</option>
-            </select>
-
             {/* Featured filter */}
             <select
               value={featuredFilter}
-              onChange={(e) => {
-                setFeaturedFilter(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setFeaturedFilter(e.target.value)}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none shadow-2xs hover:border-slate-300 transition-colors"
             >
               <option value="ALL">Featured & Standard</option>
@@ -444,10 +469,7 @@ export const MovieListingTable: React.FC<Props> = ({
             {/* Language filter */}
             <select
               value={languageFilter}
-              onChange={(e) => {
-                setLanguageFilter(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setLanguageFilter(e.target.value)}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none shadow-2xs hover:border-slate-300 transition-colors"
             >
               <option value="ALL">All Languages</option>
@@ -795,10 +817,7 @@ export const MovieListingTable: React.FC<Props> = ({
               <span>Per page:</span>
               <select
                 value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => onPageSizeChange(Number(e.target.value))}
                 className="rounded-lg border border-slate-200 bg-white pl-2.5 pr-6 py-0.5 text-xs font-medium text-slate-700 focus:outline-none shadow-2xs"
               >
                 <option value={10}>10</option>
@@ -811,7 +830,7 @@ export const MovieListingTable: React.FC<Props> = ({
 
           <div className="flex items-center gap-1.5">
             <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() => onPageChange(Math.max(1, page - 1))}
               disabled={page <= 1}
               className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition"
             >
@@ -821,7 +840,7 @@ export const MovieListingTable: React.FC<Props> = ({
               Page {page} of {totalPages}
             </span>
             <button
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              onClick={() => onPageChange(Math.min(totalPages, page + 1))}
               disabled={page >= totalPages}
               className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition"
             >

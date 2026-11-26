@@ -12,6 +12,14 @@ export const MoviesView: React.FC = () => {
   const navigate = useNavigate();
   const [movies, setMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
+  const [contentType, setContentType] = useState<'ALL' | 'MOVIE' | 'SERIES'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -34,12 +42,28 @@ export const MoviesView: React.FC = () => {
   const [scheduleDate, setScheduleDate] = useState('');
   const [scheduling, setScheduling] = useState(false);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   const fetchMovies = async () => {
     try {
       setLoading(true);
       setError(null);
-      const res = await ApiClient.listMovies();
-      setMovies(res || []);
+      const res = await ApiClient.listMoviesPaginated({
+        contentType: contentType === 'ALL' ? undefined : contentType,
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        search: debouncedSearch || undefined,
+        page,
+        limit: pageSize,
+      });
+      setMovies(res.items || []);
+      setTotalItems(res.meta?.total || 0);
+      setTotalPages(Math.max(1, res.meta?.totalPages || 1));
     } catch (err: any) {
       setError(err.message || 'Failed to fetch movie catalog');
     } finally {
@@ -49,7 +73,7 @@ export const MoviesView: React.FC = () => {
 
   useEffect(() => {
     fetchMovies();
-  }, []);
+  }, [contentType, statusFilter, debouncedSearch, page, pageSize]);
 
   // Publishing Handlers
   const handlePublish = async (m: Movie) => {
@@ -197,6 +221,27 @@ export const MoviesView: React.FC = () => {
       <MovieListingTable
         movies={movies}
         loading={loading}
+        contentType={contentType}
+        onContentTypeChange={(next) => {
+          setContentType(next);
+          setPage(1);
+        }}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        statusFilterValue={statusFilter}
+        onStatusFilterChange={(next) => {
+          setStatusFilter(next);
+          setPage(1);
+        }}
+        page={page}
+        pageSize={pageSize}
+        totalItems={totalItems}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
         onRefresh={fetchMovies}
         onSelectMovie={(m) => navigate(`/movies/${m.id}`)}
         onEditMovie={(m) => setEditMovie(m)}
